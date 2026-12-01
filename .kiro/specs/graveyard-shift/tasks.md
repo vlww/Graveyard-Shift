@@ -175,21 +175,21 @@ are optional and may be skipped for a faster MVP.
   - [x] 12.3 Checkpoint - compare the CRT look against reference
     - Compare scanlines, curvature, glow, and legibility of the on-screen game against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
-- [ ] 13. Implement screen-driven lighting
-  - [ ] 13.1 Implement the screen-color sampler in `src/crt/screenColor.ts`
+- [x] 13. Implement screen-driven lighting
+  - [x] 13.1 Implement the screen-color sampler in `src/crt/screenColor.ts`
     - `createScreenSampler(ctx)` reuses one 8x6 buffer, draws the source down, converts to linear, averages, normalizes by the largest channel (EPS guard), and returns `{ color, luminance }`; no per-frame typed-array allocation
     - _Requirements: 9.1, 9.2, 23.4_
-  - [ ]* 13.2 Write a unit test for screen-color averaging
+  - [x]* 13.2 Write a unit test for screen-color averaging
     - Assert `srgbToLinear` + largest-channel normalization yields the expected hue and a luminance in `[0, 1]` for known inputs
     - _Requirements: 9.1, 9.2_
-  - [ ] 13.3 Implement screen-driven lights in `src/scene/screenLight.ts`
+  - [x] 13.3 Implement screen-driven lights in `src/scene/screenLight.ts`
     - `createScreenLights(cabinet)` creates a screen-sized RectAreaLight 3 cm in front at `14 * I`, a SpotLight (angle 0.6, penumbra 0.7, decay 2, distance 7) at `30 * I` aimed 2 m out and 1.6 m down with a 1024 shadow map, and a warm `#ff9a50` marquee RectAreaLight 0.6x0.2 at intensity 3; orient RectAreaLight and SpotLight with `lookAt` along the world screen normal
     - `update(sample, power, bootLight, dt)` computes `I = (0.35 + luminance*5.5) * power * bootLight`, smooths color and intensity at `dt*10`, and guards against NaN
     - _Requirements: 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
-  - [ ] 13.4 Wire the sampler and lights into the render loop
+  - [x] 13.4 Wire the sampler and lights into the render loop
     - After `draw`, call `sampler.sample()` then `lights.update(...)`; advance `bootLight` toward 1 each frame
     - _Requirements: 9.1, 9.3_
-  - [ ] 13.5 Checkpoint - compare screen-driven lighting against reference
+  - [x] 13.5 Checkpoint - compare screen-driven lighting against reference
     - Confirm the CRT glow is the dominant light source spilling onto the panel, bezel, floor, and flanking machines against `01-attract-row.png` and `02-play-night1-ghosts.png`. Ask the user if it does not match.
 
 - [ ] 14. Implement the camera rig and keyboard/mouse input

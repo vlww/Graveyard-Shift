@@ -18,13 +18,22 @@ import { buildCabinet } from "./scene/cabinet";
 import { buildRoom } from "./scene/room";
 import { createCrtMaterial, type CrtMaterial } from "./crt/crtMaterial";
 import type { Cabinet, CabinetFrame } from "./scene/cabinet";
+import {
+  createScreenSample,
+  createScreenSampler,
+  type ScreenSample,
+  type ScreenSampler,
+} from "./crt/screenColor";
+import { createScreenLights, type ScreenLights } from "./scene/screenLight";
+import { bootLightLevel } from "./crt/barrel";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
 // post-processing stack (src/scene/renderer.ts) with the room (src/scene/room.ts)
-// and the hero cabinet (src/scene/cabinet.ts). The CRT shader, screen-driven
-// The hero screen uses the CRT shader (src/crt/crtMaterial.ts). Screen-driven
-// lights, camera rig, audio, and the real src/input layer arrive in later tasks.
+// and the hero cabinet (src/scene/cabinet.ts). The hero screen uses the CRT
+// shader (src/crt/crtMaterial.ts). Screen-driven lights (src/scene/screenLight.ts)
+// follow the game image; the camera rig, audio, and the real src/input layer
+// arrive in later tasks.
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
 
 // -- Font loading ------------------------------------------------------------
@@ -157,6 +166,8 @@ function startScene(): SceneRenderer | null {
 const sr = startScene();
 let hero: Cabinet | null = null;
 let crt: CrtMaterial | null = null;
+let lights: ScreenLights | null = null;
+let sampler: ScreenSampler | null = null;
 const cover = sr ? createLoadingCover(document.body) : null;
 cover?.dismissAfterFrames(4);
 
@@ -175,6 +186,11 @@ if (sr) {
     maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy(),
   });
   sr.scene.add(hero.group);
+  // Screen-driven lights (src/scene/screenLight.ts): the CRT lights the room.
+  // They also own the hero marquee's emissive (flicker x power). Task 13.4
+  // finalizes this wiring.
+  lights = createScreenLights(hero, sr.scene);
+  sampler = createScreenSampler(r2d.canvas);
   // The CRT shader replaces the cabinet's placeholder screen material. The
   // marquee reflection stays at its faint default (MARQUEE_STRENGTH).
   crt = createCrtMaterial(gameTex);
@@ -193,13 +209,26 @@ if (sr) {
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights };
   }
 }
 
 // -- Render loop -------------------------------------------------------------
+//
+// Per-frame order (design "Screen-driven lighting"):
+//   step -> explosionFlash pokes r2d.flash() -> r2d.draw -> gameTex.needsUpdate
+//   -> sampler.sample() (every 2nd frame) -> lights.update -> crt.setFrame
+//   -> render.
+// The explosion flash is painted into the game canvas by r2d.draw, so the
+// sampler reads it in the same frame and the screen lights pulse warm with it.
 
 let last = performance.now();
+/**
+ * Screen-light power-on level, 0 -> 1. Tied to the CRT power-on clock
+ * (bootLightLevel mirrors the visible picture of the 1.4 s reveal), so the room
+ * light comes up with the picture. Only ever moves toward 1.
+ */
+let bootLight = 0;
 /** Wall-clock ms of the first rendered frame; the CRT power-on starts here. */
 let bootStart = -1;
 /** Coin-slot flash, 1 on a coin event, decays to 0 over COIN_FLASH_SECONDS. */
@@ -209,6 +238,12 @@ const COIN_FLASH_SECONDS = 0.6;
 const GLITCH_BROWNOUT_SECONDS = 0.7;
 /** Reused per-frame cabinet drive values (no per-frame allocation). */
 const heroFrame: CabinetFrame = { time: 0, power: 1, attract: true, joystick: 0, firePressed: false, coinFlash: 0 };
+/** Rendered-frame counter (drives the every-2nd-frame screen sampling). */
+let frameNo = 0;
+/** Latest screen sample (the sampler returns the same object each call). */
+let lastSample: ScreenSample = createScreenSample();
+/** Reused per-frame input command (no per-frame allocation). */
+const cmd: InputCommand = { moveLeft: false, moveRight: false, fire: false, insertCoin: false, toggleCamera: false };
 
 function frame(now: number): void {
   // Clamp dt to the sim's maximum step (requirement 23.5) so a long pause
@@ -216,26 +251,26 @@ function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
 
-  const cmd: InputCommand = {
-    moveLeft: held.moveLeft,
-    moveRight: held.moveRight,
-    fire: held.fire,
-    insertCoin: coinPulse,
-    toggleCamera: held.toggleCamera,
-  };
+  cmd.moveLeft = held.moveLeft;
+  cmd.moveRight = held.moveRight;
+  cmd.fire = held.fire;
+  cmd.insertCoin = coinPulse;
+  cmd.toggleCamera = held.toggleCamera;
 
-  const { state: next, events } = step(state, cmd, dt);
-  state = next;
+  const result = step(state, cmd, dt);
+  state = result.state;
+  const events = result.events;
 
   // Clear the one-frame coin pulse now that this step has consumed it.
   coinPulse = false;
 
-  // Minimal event handling for now: pulse the renderer flash on an
-  // explosion. Audio and screen-driven lights are wired in later tasks.
+  // Explosion flashes go into the game canvas BEFORE draw/sample, so the warm
+  // tint reaches the screen lights this frame (brief §5). Audio is a later task.
   coinFlash = Math.max(0, coinFlash - dt / COIN_FLASH_SECONDS);
-  for (const e of events) {
-    if (e.kind === "explosionFlash") r2d.flash?.();
-    else if (e.kind === "coin") coinFlash = 1;
+  for (let i = 0; i < events.length; i++) {
+    const kind = events[i]!.kind;
+    if (kind === "explosionFlash") r2d.flash();
+    else if (kind === "coin") coinFlash = 1;
   }
 
   r2d.draw(state);
@@ -244,10 +279,22 @@ function frame(now: number): void {
   if (sr) {
     if (bootStart < 0) bootStart = now;
     const time = now / 1000;
+    const bootSeconds = (now - bootStart) / 1000;
+    bootLight = Math.max(bootLight, bootLightLevel(bootSeconds));
+    if (lights && sampler) {
+      // Sample every 2nd frame. The 2D game canvas is GPU-backed, so reading it
+      // forces a readback ("GPU stall due to ReadPixels"; ~1.1 ms per read in
+      // headless Chromium). The lights smooth at dt*10 (~0.1 s), so a 2-frame
+      // hold is invisible, and a 0.15 s explosion flash still spans several
+      // samples. Between samples the last result is reused.
+      if ((frameNo & 1) === 0) lastSample = sampler.sample();
+      lights.update(lastSample, state.power, bootLight, dt, time);
+    }
+    frameNo++;
     // Hit brownout drives tearing / static / aberration. The lights, marquee
     // and buttons brownout is wired in task 16.
     const glitch = Math.min(Math.max(state.brownoutT / GLITCH_BROWNOUT_SECONDS, 0), 1);
-    crt?.setFrame(time, state.power, glitch, (now - bootStart) / 1000);
+    crt?.setFrame(time, state.power, glitch, bootSeconds);
     if (hero) {
       heroFrame.time = time;
       heroFrame.power = state.power;

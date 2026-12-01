@@ -1,0 +1,160 @@
+/**
+ * Screen-driven lights (brief §5, design "Screen-driven lighting"): the CRT is
+ * the main light in the dark arcade.
+ *
+ * - `rectArea`: a screen-sized RectAreaLight 3 cm in front of the screen,
+ *   facing out along the screen normal, intensity `14 * I`. Lights the control
+ *   panel and the bezel.
+ * - `spot`: a shadow-casting SpotLight just in front of the screen, aimed 2 m
+ *   out along the normal and 1.6 m down, intensity `30 * I`. Lights the floor
+ *   in front of the machine; only the panel's front edge is in the cone, so
+ *   the panel itself mostly gets the RectAreaLight (see design.md "Tuning
+ *   deviations (r187)" for why the cone was not widened over the panel).
+ * - `marquee`: a warm RectAreaLight under the marquee aimed down at
+ *   (0, 1.0, 1.2), flickering like a failing fluorescent tube.
+ *
+ * Orientation (brief §13, verified against three 0.187.0): lights' `lookAt`
+ * points their local -Z at the target (Object3D.lookAt special-cases
+ * `isLight`), and the RectAreaLight shader only lights the local -Z side
+ * ("light shines in local neg z direction", lights_physical_pars_fragment).
+ * So `lookAt(position + normal)` makes the panel face outward. RectAreaLight
+ * only affects MeshStandardMaterial / MeshPhysicalMaterial;
+ * `RectAreaLightUniformsLib.init()` runs in renderer.ts.
+ *
+ * Self-shadowing: the spot sits 0.8 cm in front of the bezel plane (the bulged
+ * screen is 2.2 cm behind it), and its cone axis is about 44° below the screen
+ * normal, so the bezel plane lies outside the 0.6 rad shadow frustum; the
+ * screen mesh and tube do not cast.
+ *
+ * Marquee emissive owner: ScreenLights. `update()` sets the hero marquee
+ * face's `emissiveIntensity = marqueeBaseEmissive * flicker * power`, so the
+ * face and its light dim together. `Cabinet.setFrame()` leaves the hero
+ * marquee alone (it still drives dead machines, whose base is 0).
+ *
+ * `update()` is allocation-free.
+ */
+import * as THREE from "three";
+
+import type { ScreenSample } from "../crt/screenColor";
+import type { Cabinet } from "./cabinet";
+import { MARQUEE, SCREEN } from "./cabinetParts";
+import {
+  createMarqueeFlicker,
+  screenIntensity,
+  smoothFactor,
+  smoothToward,
+  type MarqueeFlicker,
+} from "./screenLightMath";
+
+export interface ScreenLights {
+  rectArea: THREE.RectAreaLight;
+  spot: THREE.SpotLight;
+  marquee: THREE.RectAreaLight;
+  /** The marquee flicker state (factor in [0.15, 1]). */
+  flicker: MarqueeFlicker;
+  /**
+   * Drive the lights for one frame. `time` is accepted for API symmetry; the
+   * flicker advances by `dt`.
+   */
+  update(sample: ScreenSample, power: number, bootLight: number, dt: number, time?: number): void;
+}
+
+export const RECT_AREA_GAIN = 14;
+export const SPOT_GAIN = 30;
+export const RECT_AREA_OFFSET = 0.03;
+/** Spot origin in front of the bulged screen center (0.8 cm past the bezel plane). */
+export const SPOT_OFFSET = 0.03;
+export const SPOT = { angle: 0.6, penumbra: 0.7, decay: 2, distance: 7 } as const;
+export const SPOT_AIM_OUT = 2.0;
+export const SPOT_AIM_DOWN = 1.6;
+export const MARQUEE_LIGHT = {
+  color: 0xff9a50,
+  intensity: 3,
+  width: 0.6,
+  height: 0.2,
+  target: [0, 1.0, 1.2] as const,
+} as const;
+
+function clamp01(v: number): number {
+  return Number.isFinite(v) ? (v < 0 ? 0 : v > 1 ? 1 : v) : 0;
+}
+
+export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): ScreenLights {
+  cabinet.group.updateMatrixWorld(true);
+  const center = cabinet.screenCenterWorld(new THREE.Vector3());
+  const normal = cabinet.screenNormalWorld(new THREE.Vector3());
+  const tmp = new THREE.Vector3();
+
+  // -- Screen RectAreaLight
+  const rectArea = new THREE.RectAreaLight(0xffffff, 0, SCREEN.width, SCREEN.height);
+  rectArea.name = "ScreenRectLight";
+  rectArea.position.copy(center).addScaledVector(normal, RECT_AREA_OFFSET);
+  // Keep the light's +Y aligned with the screen's up so width/height match it.
+  cabinet.bezelGroup.updateWorldMatrix(true, false);
+  rectArea.up.set(0, 1, 0).transformDirection(cabinet.bezelGroup.matrixWorld);
+  rectArea.lookAt(tmp.copy(rectArea.position).add(normal));
+  scene.add(rectArea);
+
+  // -- Screen SpotLight
+  const spot = new THREE.SpotLight(0xffffff, 0, SPOT.distance, SPOT.angle, SPOT.penumbra, SPOT.decay);
+  spot.name = "ScreenSpot";
+  spot.position.copy(center).addScaledVector(normal, SPOT_OFFSET);
+  spot.target.name = "ScreenSpotTarget";
+  spot.target.position.copy(center).addScaledVector(normal, SPOT_AIM_OUT);
+  spot.target.position.y -= SPOT_AIM_DOWN;
+  // lookAt along the computed direction too (the spot itself aims via target).
+  spot.lookAt(spot.target.position);
+  spot.castShadow = true;
+  spot.shadow.mapSize.set(1024, 1024);
+  spot.shadow.camera.near = 0.03;
+  spot.shadow.camera.far = SPOT.distance;
+  // Small biases: no acne on the panel slab, no peter-panning of the stick.
+  spot.shadow.bias = -0.0004;
+  spot.shadow.normalBias = 0.01;
+  scene.add(spot, spot.target);
+  spot.target.updateMatrixWorld();
+
+  // -- Marquee RectAreaLight: just under and in front of the marquee face.
+  const marquee = new THREE.RectAreaLight(
+    MARQUEE_LIGHT.color,
+    MARQUEE_LIGHT.intensity,
+    MARQUEE_LIGHT.width,
+    MARQUEE_LIGHT.height,
+  );
+  marquee.name = "MarqueeLight";
+  marquee.position.set(0, MARQUEE.y - MARQUEE.height / 2 - 0.01, MARQUEE.z + 0.015);
+  cabinet.group.localToWorld(marquee.position);
+  const [mtx, mty, mtz] = MARQUEE_LIGHT.target;
+  marquee.lookAt(mtx, mty, mtz);
+  scene.add(marquee);
+
+  const flicker = createMarqueeFlicker();
+  const marqueeMat = cabinet.marqueeMaterial;
+  const marqueeBase = cabinet.marqueeBaseEmissive;
+
+  // Smoothed state (start dark and neutral; boot fades it in).
+  const cur = new THREE.Color(1, 1, 1);
+  let curI = 0;
+
+  const update = (sample: ScreenSample, power: number, bootLight: number, dt: number): void => {
+    const k = smoothFactor(dt);
+    const target = screenIntensity(sample.luminance, power, bootLight);
+    curI = smoothToward(curI, target, k);
+    if (!(curI >= 0)) curI = 0;
+    const c = sample.color;
+    cur.r = clamp01(smoothToward(cur.r, c.r, k));
+    cur.g = clamp01(smoothToward(cur.g, c.g, k));
+    cur.b = clamp01(smoothToward(cur.b, c.b, k));
+    rectArea.color.copy(cur);
+    spot.color.copy(cur);
+    rectArea.intensity = RECT_AREA_GAIN * curI;
+    spot.intensity = SPOT_GAIN * curI;
+
+    const p = clamp01(power);
+    const fl = flicker.step(dt);
+    marquee.intensity = MARQUEE_LIGHT.intensity * fl * p;
+    marqueeMat.emissiveIntensity = marqueeBase * fl * p;
+  };
+
+  return { rectArea, spot, marquee, flicker, update };
+}

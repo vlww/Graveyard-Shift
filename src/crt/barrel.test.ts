@@ -3,6 +3,7 @@ import fc from "fast-check";
 import {
   barrel,
   BOOT_DURATION,
+  bootLightLevel,
   cornerMask,
   GLASS_CORNER_RADIUS,
   GLASS_CORNER_SOFT,
@@ -81,6 +82,23 @@ describe("powerOnCurve", () => {
   });
 });
 
+describe("bootLightLevel", () => {
+  it("starts near 0, is 1 once the picture is complete, and handles bad input", () => {
+    expect(bootLightLevel(0)).toBeLessThan(0.05);
+    expect(bootLightLevel(BOOT_DURATION)).toBe(1);
+    expect(bootLightLevel(Number.NaN)).toBe(1);
+    expect(bootLightLevel(-1)).toBe(bootLightLevel(0));
+  });
+  it("is non-decreasing and within [0, 1] over the reveal", () => {
+    let prev = 0;
+    for (let i = 0; i <= 200; i++) {
+      const v = bootLightLevel((i / 200) * BOOT_DURATION * 1.2);
+      expect(v).toBeGreaterThanOrEqual(prev);
+      expect(v).toBeLessThanOrEqual(1);
+      prev = v;
+    }
+  });
+});
 describe("scanlineFade", () => {
   it("is full when lines are resolved and zero when a pixel spans a line", () => {
     expect(scanlineFade(0.1)).toBe(1);

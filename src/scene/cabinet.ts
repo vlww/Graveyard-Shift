@@ -22,7 +22,7 @@
  * green fire button pressing 4 mm and lighting, the attract pulse sequence,
  * the coin-slot flash (task 14.3), and power dimming of marquee, buttons and
  * coin slots (task 16.2). Screen lights (task 13) use `screenNormalWorld()` /
- * `screenCenterWorld()`.
+ * `screenCenterWorld()`, and own the hero marquee's emissive (flicker x power).
  *
  * Verified against three 0.187.0: ExtrudeGeometry puts caps in group 0 and
  * side walls (incl. bevel) in group 1, and accepts `UVGenerator`;
@@ -113,7 +113,8 @@ export interface CoinSlots {
 export interface CabinetFrame {
   /** Seconds, for the attract pulse. */
   time: number;
-  /** Cabinet power in [0, 1] (brownouts dim marquee, buttons, coin slots). */
+  /** Cabinet power in [0, 1] (brownouts dim buttons and coin slots; the hero
+   * marquee is dimmed by ScreenLights, dead marquees here). */
   power: number;
   /** Attract mode: buttons pulse in sequence. */
   attract: boolean;
@@ -1010,8 +1011,12 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
     const power = Number.isFinite(f.power) ? Math.max(0, Math.min(1, f.power)) : 1;
     setJoystick(f.joystick);
     setFirePressed(f.firePressed);
-    marqueeMaterial.emissiveIntensity = marqueeBaseEmissive * power;
-    if (!hero) return;
+    // The hero marquee's emissive is owned by ScreenLights (screenLight.ts),
+    // which applies flicker x power to the face and its light together.
+    if (!hero) {
+      marqueeMaterial.emissiveIntensity = marqueeBaseEmissive * power;
+      return;
+    }
     for (let i = 0; i < pulseOrder.length; i++) {
       const b = pulseOrder[i]!;
       let e = b.baseEmissive;

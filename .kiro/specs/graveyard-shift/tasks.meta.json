@@ -449,6 +449,73 @@
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796165253666
       }
+    ],
+    "13.1 Implement the screen-color sampler in `src/crt/screenColor.ts`": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796165264509
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796165354471
+      }
+    ],
+    "13.2 Write a unit test for screen-color averaging": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796165364101
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796165374696
+      }
+    ],
+    "13.3 Implement screen-driven lights in `src/scene/screenLight.ts`": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796165364802
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796165715537
+      }
+    ],
+    "13.4 Wire the sampler and lights into the render loop": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796165715574
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796166856862
+      }
+    ],
+    "13.5 Checkpoint - compare screen-driven lighting against reference": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796166856904
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167212800
+      }
+    ],
+    "13. Implement screen-driven lighting": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167212833
+      }
     ]
   }
 }

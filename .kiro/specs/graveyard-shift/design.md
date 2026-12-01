@@ -739,6 +739,60 @@ Changes made while comparing the rendered CRT against the reference images
   the tube stays black as in reference 03.
 - Both masks use one GLSL `cornerMask()`, mirrored by `cornerMask()` in
   `src/crt/barrel.ts` for tests.
+
+Screen-driven lighting (task 13.4 / checkpoint 13.5):
+
+- **Screen SpotLight aim: kept at the brief's values** (angle 0.6, penumbra
+  0.7, target 2 m out along the normal and 1.6 m down, `30 * I`). The screen
+  normal tilts 13.7° up, so this aim puts the cone axis 30.6° below horizontal.
+  The panel's front edge sits in the penumbra (0.45 rad off-axis, 0.18 rad is
+  full strength) and the buttons (0.63 rad) and joystick (0.76 rad, it is off to
+  the side at x = -0.17) are outside the cone, so they cast no spot shadows.
+  Alternatives tried in the play view:
+  - Less down offset (1.0-1.2 m) raises the axis to 16-21° below horizontal,
+    which moves the cone *away* from the panel (the panel lies below the axis).
+  - A wider cone (0.7, 0.75, 0.85) or a steeper aim (2.0 m down) puts the
+    buttons/joystick inside, but the panel is ~0.3 m from the spot versus
+    ~1.8 m for the floor (inverse-square ratio ~36x), so at `30 * I` the panel
+    blows out to white and the buttons wash out. Already at 0.7 rad the panel
+    is white across the button row.
+  With the brief's values the panel is lit soft purple by the RectAreaLight,
+  with one hot spot on its front edge as in `01-attract-row.png`; the floor
+  gets a pool of screen light in front of the machine, and the panel's own
+  shadow (cast by the spot) darkens the floor right at the cabinet's foot.
+  **Decision (checkpoint 13.5): the brief's spot values are kept** (angle 0.6,
+  penumbra 0.7, 2 m out / 1.6 m down, `30 * I`), and no light is added (brief
+  §12 lists the only lights to use). Consequence: joystick/button spot shadows
+  on the panel are minimal, because the panel lies outside the cone (only its
+  front edge is in the penumbra). Floor shadows cast by the panel and cabinet
+  work as intended.
+- **Screen light on the dead machines: none visible, no change made**
+  (checkpoint 13.5). A/B shots with the screen RectAreaLight and spot hidden
+  (attract view and a close view of the x = -0.95 machine) are identical on
+  the neighbours' orange edges, panels and glass. Cause: the RectAreaLight is
+  a one-sided plane facing +Z along the screen normal, and the neighbours sit
+  0.95 m to the side at almost the same depth (z offset 0.02-0.09 m), so
+  their front faces are coplanar with the emitter and their inner side faces
+  are at ~70-90° to its normal; the spot's cone (axis 30.6° below horizontal,
+  half-angle 0.6 rad) points at the floor, about 58° away from them. Raising
+  either gain enough to show on the neighbours blows out the hero panel
+  (spot x20 test: panel white, neighbours unchanged), and brief §12 rules out
+  adding a light. The floor pool in front of the hero (z ≈ 0.9-2.5 m) is
+  clearly screen-coloured; it is below the attract camera's frame, which
+  meets the floor at the cabinets' feet. Known gap versus brief §4 ("the hero
+  machine's light falls on them") and `01-attract-row.png`.
+- **bootLight follows the CRT power-on.** `bootLight = bootLightLevel(boot)`
+  (`src/crt/barrel.ts`): the visible picture fraction of the 1.4 s reveal times
+  its brightness boost, capped at 1 (about 0.03 at the thin line, 0.46 halfway,
+  1 from ~85% on), instead of a linear 1 s ramp. It only moves toward 1.
+- **Screen sampled every 2nd frame.** The 320x240 game canvas is a GPU-backed
+  2D canvas, so `drawImage` into the 8x6 read-back canvas forces a GPU
+  readback (Chromium logs "GPU stall due to ReadPixels"). Measured in headless
+  Chromium: ~1.1 ms per read from a GPU canvas vs ~0.02 ms from a CPU canvas.
+  `main.ts` now samples on even frames and reuses the last sample in between.
+  The lights smooth at `dt * 10` (~0.1 s), so the hold is not visible, and a
+  0.15 s explosion flash still spans several samples (the spot color was seen
+  swinging warm, `e0b5ff` -> `f1b0d9`, during play).
 ### Cabinet geometry builder (`src/scene/cabinet.ts`)
 
 ```typescript

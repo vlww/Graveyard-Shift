@@ -106,6 +106,26 @@ export function powerOnCurve(boot: number): PowerOnCurve {
   return { halfHeight, boost, white: w, done: false };
 }
 
+/**
+ * Screen-light level during power-on, 0..1, so the room light comes up with
+ * the picture (brief §5 `bootLight`). It is the visible picture fraction
+ * (band height / full height) times the boot brightness boost, capped at 1:
+ * about 0.03 at the thin line, ~0.46 halfway, 1 from ~85% of the reveal on.
+ * Same input handling as `powerOnCurve` (negative -> 0, non-finite -> done).
+ * Allocation-free (called every frame).
+ */
+export function bootLightLevel(boot: number): number {
+  if (!Number.isFinite(boot) || boot >= BOOT_DURATION) return 1;
+  const p = Math.min(Math.max(boot / BOOT_DURATION, 0), 1);
+  const q = 1 - p;
+  const halfHeight = BOOT_LINE_HALF + (0.56 - BOOT_LINE_HALF) * p * p;
+  // The fading boost makes the raw product dip slightly in the first few
+  // percent; floor it at the starting value so the level never decreases.
+  const start = 2 * BOOT_LINE_HALF * (1 + BOOT_FLASH);
+  const level = Math.max(start, 2 * halfHeight * (1 + BOOT_FLASH * q * q));
+  return level < 1 ? level : 1;
+}
+
 /** GLSL smoothstep. */
 export function smoothstep(e0: number, e1: number, x: number): number {
   const t = Math.min(Math.max((x - e0) / (e1 - e0), 0), 1);
