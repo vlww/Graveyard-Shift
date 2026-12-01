@@ -571,6 +571,37 @@
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796167746811
       }
+    ],
+    "15.1 Implement the audio engine in `src/audio/sfx.ts`": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167757274
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167923310
+      }
+    ],
+    "15.2 Wire audio events into the render loop": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167923880
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167933302
+      }
+    ],
+    "15. Implement core synthesized audio": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167933328
+      }
     ]
   }
 }

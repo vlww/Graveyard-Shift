@@ -29,6 +29,7 @@ import {
 } from "./crt/screenColor";
 import { createScreenLights, type ScreenLights } from "./scene/screenLight";
 import { bootLightLevel } from "./crt/barrel";
+import { createAudioEngine } from "./audio/sfx";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -37,7 +38,7 @@ import { bootLightLevel } from "./crt/barrel";
 // shader (src/crt/crtMaterial.ts). Screen-driven lights (src/scene/screenLight.ts)
 // follow the game image. Input comes from src/input (keyboard + mouse), the
 // camera from the rig (src/scene/camera.ts), and the DOM overlay from
-// src/overlay.ts. Audio arrives in a later task.
+// src/overlay.ts. Sound effects come from src/audio/sfx.ts (Web Audio, no files).
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
 
 // -- Font loading ------------------------------------------------------------
@@ -209,7 +210,21 @@ const STICK_RATE = 30;
 /** Screen shake on a hit (brief §8), meters. */
 const HIT_SHAKE = 0.008;
 
-/** Coin-insert hook. Audio (task 15) plays the coin sound here. */
+/**
+ * Synthesized audio (src/audio/sfx.ts). Browsers only allow an AudioContext to
+ * start from a user gesture, so start it on the first key or pointer press.
+ * Every GameEvent from `step` goes to audio.play (the coin sound included).
+ */
+const audio = createAudioEngine();
+function startAudioOnce(): void {
+  window.removeEventListener("keydown", startAudioOnce);
+  window.removeEventListener("pointerdown", startAudioOnce);
+  audio.start();
+}
+window.addEventListener("keydown", startAudioOnce, { passive: true });
+window.addEventListener("pointerdown", startAudioOnce, { passive: true });
+
+/** Coin-insert hook (the coin sound plays via audio.play in the event loop). */
 function onCoinInserted(): void {
   coinFlash = 1;
   rig.setView("play");
@@ -229,10 +244,13 @@ function frame(now: number): void {
   const events = result.events;
 
   // Explosion flashes go into the game canvas BEFORE draw/sample, so the warm
-  // tint reaches the screen lights this frame (brief §5). Audio is a later task.
+  // tint reaches the screen lights this frame (brief §5). Each event also goes
+  // to the audio engine (silent kinds are ignored there).
   coinFlash = Math.max(0, coinFlash - dt / COIN_FLASH_SECONDS);
   for (let i = 0; i < events.length; i++) {
-    const kind = events[i]!.kind;
+    const ev = events[i]!;
+    audio.play(ev);
+    const kind = ev.kind;
     if (kind === "explosionFlash") r2d.flash();
     else if (kind === "coin") onCoinInserted();
     else if (kind === "playerHit") rig.addShake(HIT_SHAKE);

@@ -205,11 +205,11 @@ are optional and may be skipped for a faster MVP.
   - [x] 14.4 Checkpoint - compare attract and play framing against reference
     - Compare the attract framing against `01-attract-row.png` / `04-attract-title.png` and the play framing against `02-play-night1-ghosts.png` / `03-play-night1-bats.png`. Ask the user if it does not match.
 
-- [ ] 15. Implement core synthesized audio
-  - [ ] 15.1 Implement the audio engine in `src/audio/sfx.ts`
+- [x] 15. Implement core synthesized audio
+  - [x] 15.1 Implement the audio engine in `src/audio/sfx.ts`
     - `createAudioEngine()` starts the Web Audio context on first interaction and routes master gain through a 3.8 kHz lowpass; `play(event)` synthesizes coin (B5 then E6 square), shoot (falling square 1400->380 Hz), kill (noise pop + falling triangle), skullHit (short clank), playerHit (low noise + falling sawtooth), waveStart (rising four-note arpeggio), gameOver (falling four-note triangle)
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9_
-  - [ ] 15.2 Wire audio events into the render loop
+  - [x] 15.2 Wire audio events into the render loop
     - For each `GameEvent` from `step`, call `audio.play(event)`; start the context on the first key/click
     - _Requirements: 19.1_
 
