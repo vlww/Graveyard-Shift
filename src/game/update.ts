@@ -259,6 +259,10 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
       startWave(s, 1, events); // -> "night" banner, then "playing"
     }
   } else if (s.phase === "gameOver") {
+    // Let the final hit's brownout play out (and power recover toward 1)
+    // instead of freezing a mid-flicker power/glitch for the whole game over.
+    // lives === 0 here, so no self-brownout dips start.
+    updatePower(s, dt);
     s.gameOverT -= dt;
     if (s.gameOverT <= 0) {
       const attract = resetToAttract(s);

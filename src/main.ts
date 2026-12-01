@@ -5,6 +5,7 @@ import { createRenderer2D } from "./game/render2d";
 import { loadHiScore } from "./game/hiscore";
 import { createInitialState } from "./game/state";
 import { step } from "./game/update";
+import { BROWNOUT_TIME, glitchAmount } from "./game/power";
 import type { Phase } from "./game/types";
 import { createKeyboardMouse } from "./input";
 import { createCameraRig, type CameraRig } from "./scene/camera";
@@ -20,6 +21,8 @@ import { buildArcade } from "./scene/arcade";
 import { buildCabinet } from "./scene/cabinet";
 import { buildRoom } from "./scene/room";
 import { createCrtMaterial, type CrtMaterial } from "./crt/crtMaterial";
+import { createGhostFaceTexture } from "./crt/ghostFace";
+import { ghostTarget, smoothGhost } from "./crt/ghost";
 import type { Cabinet, CabinetFrame } from "./scene/cabinet";
 import {
   createScreenSample,
@@ -123,6 +126,8 @@ let hero: Cabinet | null = null;
 let crt: CrtMaterial | null = null;
 let lights: ScreenLights | null = null;
 let sampler: ScreenSampler | null = null;
+/** Static ghost-face reflection texture for the CRT glass (brief §8). */
+let ghostTex: THREE.Texture | null = null;
 const cover = sr ? createLoadingCover(document.body) : null;
 cover?.dismissAfterFrames(4);
 
@@ -149,6 +154,8 @@ if (sr) {
   // The CRT shader replaces the cabinet's placeholder screen material. The
   // marquee reflection stays at its faint default (MARQUEE_STRENGTH).
   crt = createCrtMaterial(gameTex);
+  ghostTex = createGhostFaceTexture();
+  crt.setGhost(ghostTex, 0);
   const placeholder = hero.screenMesh.material as THREE.Material;
   hero.screenMesh.material = crt;
   placeholder.dispose();
@@ -189,8 +196,6 @@ let bootStart = -1;
 /** Coin-slot flash, 1 on a coin event, decays to 0 over COIN_FLASH_SECONDS. */
 let coinFlash = 0;
 const COIN_FLASH_SECONDS = 0.6;
-/** Hit brownout length used to normalize brownoutT into the CRT glitch amount. */
-const GLITCH_BROWNOUT_SECONDS = 0.7;
 /** Reused per-frame cabinet drive values (no per-frame allocation). */
 const heroFrame: CabinetFrame = { time: 0, power: 1, attract: true, joystick: 0, firePressed: false, coinFlash: 0 };
 /** Rendered-frame counter (drives the every-2nd-frame screen sampling). */
@@ -209,6 +214,17 @@ let stick = 0;
 const STICK_RATE = 30;
 /** Screen shake on a hit (brief §8), meters. */
 const HIT_SHAKE = 0.008;
+/** Smoothed ghost-in-the-glass strength (0.3 x danger in play, lingers at game over). */
+let ghost = 0;
+/**
+ * DEBUG ONLY (dev builds): `window.__gs.forceGhost = n` forces the ghost
+ * strength for screenshot checks; delete it (or set undefined) to release.
+ */
+function debugForceGhost(): number | undefined {
+  if (!import.meta.env.DEV) return undefined;
+  const v = (window as unknown as { __gs?: { forceGhost?: unknown } }).__gs?.forceGhost;
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
 
 /**
  * Synthesized audio (src/audio/sfx.ts). Browsers only allow an AudioContext to
@@ -224,21 +240,63 @@ function startAudioOnce(): void {
 window.addEventListener("keydown", startAudioOnce, { passive: true });
 window.addEventListener("pointerdown", startAudioOnce, { passive: true });
 
+/**
+ * DEBUG ONLY (dev builds): `window.__gs.forceHit()` queues a fake player hit.
+ * The next frame starts the sim step from a copy of the state with
+ * `brownoutT = 0.7` (so `step` flickers power exactly as after a real hit) and
+ * runs the same main-side hit effects (red flash, shake). Lives are untouched.
+ */
+let debugHitPending = false;
+if (import.meta.env.DEV) {
+  const gs = ((window as unknown as { __gs?: Record<string, unknown> }).__gs ??= {});
+  gs.forceHit = (): void => {
+    debugHitPending = true;
+  };
+}
+/** Main-side effects of a player hit (the sim already set brownoutT/power). */
+function onPlayerHit(): void {
+  r2d.hitFlash(); // before r2d.draw, so the sampler sees the red this frame
+  rig.addShake(HIT_SHAKE);
+}
 /** Coin-insert hook (the coin sound plays via audio.play in the event loop). */
 function onCoinInserted(): void {
   coinFlash = 1;
   rig.setView("play");
 }
 
+/**
+ * Set when the tab becomes visible again. The next frame restarts the clock
+ * (dt = 0) instead of measuring the whole hidden gap.
+ */
+let resetClock = false;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") resetClock = true;
+});
+
 function frame(now: number): void {
+  if (resetClock) {
+    resetClock = false;
+    // One nominal 60 Hz frame, not 0: step() ignores dt <= 0, which would
+    // drop a one-shot input edge (coin, camera) polled on this frame.
+    last = now - 1000 / 60;
+  }
   // Clamp dt to the sim's maximum step (requirement 23.5) so a long pause
-  // (backgrounded tab) can never inject a huge timestep.
-  const dt = Math.min((now - last) / 1000, 0.05);
+  // (backgrounded tab) can never inject a huge timestep. The small positive
+  // floor guards the first frame: a rAF timestamp can be slightly earlier than
+  // the performance.now() that seeded `last`, and a dt <= 0 would make step()
+  // drop that frame's input edges.
+  const dt = Math.min(Math.max(1e-4, (now - last) / 1000), 0.05);
   last = now;
 
   const cmd = input.poll();
   if (cmd.toggleCamera) rig.toggleView();
 
+  let debugHit = false;
+  if (import.meta.env.DEV && debugHitPending) {
+    debugHitPending = false;
+    debugHit = true;
+    state = { ...state, brownoutT: BROWNOUT_TIME };
+  }
   const result = step(state, cmd, dt);
   state = result.state;
   const events = result.events;
@@ -253,8 +311,9 @@ function frame(now: number): void {
     const kind = ev.kind;
     if (kind === "explosionFlash") r2d.flash();
     else if (kind === "coin") onCoinInserted();
-    else if (kind === "playerHit") rig.addShake(HIT_SHAKE);
+    else if (kind === "playerHit") onPlayerHit();
   }
+  if (debugHit) onPlayerHit();
 
   // The camera stays in the play view through game over and returns to the
   // attract view when the sim goes back to attract.
@@ -288,10 +347,19 @@ function frame(now: number): void {
       lights.update(lastSample, state.power, bootLight, dt, time);
     }
     frameNo++;
-    // Hit brownout drives tearing / static / aberration. The lights, marquee
-    // and buttons brownout is wired in task 16.
-    const glitch = Math.min(Math.max(state.brownoutT / GLITCH_BROWNOUT_SECONDS, 0), 1);
+    // Brownout (brief §8): the same state.power dims, this frame, the CRT
+    // (uPower), the screen lights (I x power, above), the marquee face + light
+    // (ScreenLights) and the buttons + coin slots (hero.setFrame, below). Each
+    // consumer multiplies by power exactly once. The hit drives full glitch
+    // (tearing / static / aberration) decaying over 0.7 s; a last-life
+    // self-brownout dip adds a light 0.3 glitch.
+    const glitch = glitchAmount(state);
     crt?.setFrame(time, state.power, glitch, bootSeconds);
+    // Ghost in the glass: the sim's danger is already smoothed; the final
+    // strength is smoothed again so phase changes (play -> game over linger ->
+    // attract) fade instead of popping.
+    ghost = smoothGhost(ghost, ghostTarget(phase, state.danger), dt);
+    crt?.setGhost(ghostTex, debugForceGhost() ?? ghost);
     if (hero) {
       heroFrame.time = time;
       heroFrame.power = state.power;

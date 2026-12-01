@@ -739,6 +739,16 @@ Changes made while comparing the rendered CRT against the reference images
   the tube stays black as in reference 03.
 - Both masks use one GLSL `cornerMask()`, mirrored by `cornerMask()` in
   `src/crt/barrel.ts` for tests.
+- **Ghost in the glass lives in the CRT glass layer, not render2d (task 16.1).**
+  tasks.md / Requirement 17.2 say "Renderer_2D"; the brief (§6 step 8, §8) puts
+  the reflection on the glass. The face is a static `CanvasTexture`
+  (`src/crt/ghostFace.ts`, 256x192, radial gradients + destination-out holes,
+  no `filter: blur`) added in stage 8 at the unwarped `vUv` with strength
+  `uGhost`, under the glass corner mask. So it is not barrel-warped and is not
+  part of the game image or the screen-light sample. Strength
+  (`src/crt/ghost.ts`): target `0.3 * danger` in night/playing, a fixed
+  `0.24` (0.3 x 0.8) for the whole game over, 0 in attract; smoothed again in
+  main (rise 3.5/s, fall 1.2/s) so phase changes fade.
 
 Screen-driven lighting (task 13.4 / checkpoint 13.5):
 

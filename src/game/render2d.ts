@@ -24,6 +24,7 @@ import { GHOST, BAT, SKULL, LANTERN } from "./sprites";
 import { POPUP_LIFETIME, BURST_LIFETIME } from "./collision";
 import { fitText } from "./textfit";
 import type { TextMeasurer } from "./textfit";
+import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
 
 // -- Public shape ------------------------------------------------------------
 
@@ -39,6 +40,14 @@ export interface Renderer2D {
    * `draw` using `state.time` deltas. Requirement 9.9.
    */
   flash(amount?: number): void;
+  /**
+   * Start the red hit flash (brief §8 "the game image flashes red"). The main
+   * loop calls this on a `playerHit` event BEFORE `draw`, so the red reaches
+   * the screen-light sampler in the same frame. Sets the intensity to full
+   * (repeat calls do not stack); `draw` fades it over HIT_FLASH_SECONDS using
+   * `state.time` deltas.
+   */
+  hitFlash(): void;
 }
 
 // -- Virtual-screen constants ------------------------------------------------
@@ -50,7 +59,7 @@ const SCREEN_H = 240;
 const COLOR_SCORE = "#ff8a2a"; // orange SCORE + HI labels and digits
 const COLOR_NIGHT = "#8dffc0"; // mint "NIGHT n"
 // Family names are quoted (with a generic fallback) because they are spliced
-// into CSS font shorthands like `8px ${HUD_FONT_FAMILY}`. Unquoted
+// into CSS font shorthands like HUD_FONT. Unquoted
 // `8px Press Start 2P` is an INVALID shorthand ("2P" is not an identifier), and
 // canvas silently ignores invalid `ctx.font` assignments, so every HUD string
 // was drawn in whatever font was set last (the big Creepster title).
@@ -58,6 +67,78 @@ const HUD_FONT_FAMILY = '"Press Start 2P", monospace';
 
 /** Display font for the big atmospheric titles (attract, banner, game over). */
 const TITLE_FONT_FAMILY = '"Creepster", fantasy';
+
+// -- Per-frame allocation avoidance (requirement 23.2) -----------------------
+//
+// draw() runs every frame, so it avoids building strings, gradients, and
+// objects there: font shorthands are constants, varying alphas go through
+// ctx.globalAlpha over constant colors, gradients are built once per context,
+// and number labels are memoized until the number changes.
+
+/** The HUD font shorthand (every HUD string is 8px Press Start 2P). */
+const HUD_FONT = `8px ${HUD_FONT_FAMILY}`;
+
+const titleFonts = new Map<number, string>();
+/** Creepster shorthand for `size` px, built once per size. */
+function titleFont(size: number): string {
+  let f = titleFonts.get(size);
+  if (f === undefined) {
+    f = `${size}px ${TITLE_FONT_FAMILY}`;
+    titleFonts.set(size, f);
+  }
+  return f;
+}
+
+/** Wrap `format` so it only runs when its number argument changes. */
+function memoLast(format: (n: number) => string): (n: number) => string {
+  let lastN = Number.NaN;
+  let lastS = "";
+  return (n) => {
+    if (n !== lastN) {
+      lastN = n;
+      lastS = format(n);
+    }
+    return lastS;
+  };
+}
+
+const scoreText = memoLast((n) => pad6(n));
+const hiText = memoLast((n) => pad6(n));
+const attractHiText = memoLast((n) => `HI ${pad6(n)}`);
+const gameOverScoreText = memoLast((n) => `SCORE ${pad6(n)}`);
+const nightText = memoLast((n) => `NIGHT ${n}`);
+
+const popupLabels = new Map<number, string>();
+/** Score-popup label; the set of popup values is small (100, 150, 200, ...). */
+function popupText(value: number): string {
+  let s = popupLabels.get(value);
+  if (s === undefined) {
+    s = String(value);
+    if (popupLabels.size < 64) popupLabels.set(value, s);
+  }
+  return s;
+}
+
+type GradientCache = Map<number, CanvasGradient>;
+/** Gradient-cache keys: fog bands use GRAD_KEY_FOG + band. */
+const GRAD_KEY_FOG = 1;
+/** Title words use GRAD_KEY_TITLE + cy * 256 + size (cy, size are small ints). */
+const GRAD_KEY_TITLE = 1 << 20;
+const gradientCaches = new WeakMap<CanvasRenderingContext2D, GradientCache>();
+/**
+ * The gradient cache for `ctx`. Gradients are in canvas space, so a
+ * fixed-position gradient can be built once and reused every frame. (Callers
+ * look up and insert directly; a builder callback would allocate a closure
+ * per call.)
+ */
+function gradientsFor(ctx: CanvasRenderingContext2D): GradientCache {
+  let cache = gradientCaches.get(ctx);
+  if (!cache) {
+    cache = new Map();
+    gradientCaches.set(ctx, cache);
+  }
+  return cache;
+}
 
 /** Title gradient stops (yellow at top -> orange at the base), matching 04. */
 const TITLE_TOP = "#ffe08a";
@@ -112,6 +193,8 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
   // such event. We keep a short-lived intensity here and decay it in `draw`
   // using the delta of `state.time` between frames (deterministic, no timers).
   let flashIntensity = 0;
+  /** Red hit-flash intensity 0..1 (renderer-local, decayed in seconds). */
+  let hitIntensity = 0;
   let lastTime = Number.NaN; // seeded on the first frame
 
   // Cache the fitted GRAVEYARD/SHIFT title sizes. fitText measures per call; the
@@ -119,9 +202,13 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
   let titleSizes: { graveyard: number; shift: number } | null = null;
 
   // Per-sprite+frame+flash raster cache. Rasterizing a string grid every frame
-  // would churn allocations and pixel work; we cache the small canvases keyed by
-  // `${name}#${frame}${flash ? "!" : ""}`.
-  const spriteCache = new Map<string, HTMLCanvasElement>();
+  // would churn allocations and pixel work; we cache the small canvases per
+  // sprite def, indexed by `frame * 2 + (flash ? 1 : 0)` (no key strings).
+  const spriteCache: SpriteCache = new Map();
+
+  // Glow sprites for the lantern and enemy shots, painted once (a radial
+  // gradient per object per frame was the main per-frame garbage here).
+  const fx = createFxSprites();
 
   function draw(state: GameState): void {
     // Advance the renderer-local flash decay from the sim-time delta. First
@@ -131,6 +218,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     if (Number.isFinite(lastTime)) {
       const dt = Math.min(0.1, Math.max(0, state.time - lastTime));
       flashIntensity = Math.max(0, flashIntensity - dt / 0.15);
+      hitIntensity = decayHitFlash(hitIntensity, state.time - lastTime);
     }
     lastTime = state.time;
 
@@ -154,7 +242,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       }
     } else {
       // 3b) PLAY / NIGHT / GAME OVER: the live playfield from 9.1.
-      drawEntities(ctx, state, spriteCache);
+      drawEntities(ctx, state, spriteCache, fx);
 
       // 4) Transient feedback the sim owns (we read, never mutate).
       drawBursts(ctx, state);
@@ -181,6 +269,15 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     //    pulse (poked via `flash()`) with an optional sim-driven field so the
     //    room pulses on kills. Requirement 9.9.
     drawExplosionFlash(ctx, state, flashIntensity);
+
+    // 9) Red hit flash over everything (brief §8). Drawn into the game canvas,
+    //    so the CRT shows it and the screen lights tint the room red.
+    drawHitFlash(ctx, hitIntensity);
+  }
+
+  /** Start the red hit flash. See the interface doc. */
+  function hitFlash(): void {
+    hitIntensity = 1;
   }
 
   /** Poke the warm explosion flash. See the interface doc. Requirement 9.9. */
@@ -206,7 +303,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
   function drawAttractScreen(
     c: CanvasRenderingContext2D,
     state: GameState,
-    cache: Map<string, HTMLCanvasElement>,
+    cache: SpriteCache,
     m: TextMeasurer,
   ): void {
     void m; // measurer is used via ensureTitleSizes() over the shared ctx
@@ -217,8 +314,8 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textAlign = "center";
     c.textBaseline = "top";
     c.fillStyle = COLOR_SCORE;
-    c.font = `8px ${HUD_FONT_FAMILY}`;
-    c.fillText(`HI ${pad6(state.hiScore)}`, SCREEN_W / 2, 6);
+    c.font = HUD_FONT;
+    c.fillText(attractHiText(state.hiScore), SCREEN_W / 2, 6);
     c.restore();
 
     // Stacked GRAVEYARD / SHIFT title with a vertical gradient + glow. The
@@ -232,7 +329,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#d8d2e8";
-    c.font = `8px ${HUD_FONT_FAMILY}`;
+    c.font = HUD_FONT;
     c.fillText("THE NIGHT WATCH NEVER ENDS", SCREEN_W / 2, 108);
     c.restore();
 
@@ -244,7 +341,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#c8b8e0";
-    c.font = `8px ${HUD_FONT_FAMILY}`;
+    c.font = HUD_FONT;
     c.fillText("DIVING FOES SCORE DOUBLE", SCREEN_W / 2, 182);
     c.restore();
 
@@ -254,7 +351,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillStyle = "#ffe08a";
-      c.font = `8px ${HUD_FONT_FAMILY}`;
+      c.font = HUD_FONT;
       c.fillText("INSERT COIN", SCREEN_W / 2, 204);
       c.restore();
     }
@@ -268,7 +365,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
   ): void {
     // Centered "NIGHT n" using the title treatment at a fixed 30px (no
     // auto-fit), as in 02/03.
-    drawTitleWord(c, `NIGHT ${state.wave}`, SCREEN_W / 2, SCREEN_H / 2, 30);
+    drawTitleWord(c, nightText(state.wave), SCREEN_W / 2, SCREEN_H / 2, 30);
   }
 
   // -- GAME OVER -------------------------------------------------------------
@@ -291,7 +388,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.shadowColor = "rgba(255,40,30,0.7)";
     c.shadowBlur = 8;
     c.fillStyle = "#ff2b2b";
-    c.font = `${size}px ${TITLE_FONT_FAMILY}`;
+    c.font = titleFont(size);
     c.fillText("GAME OVER", SCREEN_W / 2, SCREEN_H / 2 - 14);
     c.restore();
 
@@ -300,12 +397,12 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#ffe08a";
-    c.font = `8px ${HUD_FONT_FAMILY}`;
-    c.fillText(`SCORE ${pad6(state.score)}`, SCREEN_W / 2, SCREEN_H / 2 + 22);
+    c.font = HUD_FONT;
+    c.fillText(gameOverScoreText(state.score), SCREEN_W / 2, SCREEN_H / 2 + 22);
     c.restore();
   }
 
-  return { canvas, ctx, draw, flash };
+  return { canvas, ctx, draw, flash, hitFlash };
 }
 
 // -- Canvas helpers ----------------------------------------------------------
@@ -526,22 +623,34 @@ function drawDeadTree(g: CanvasRenderingContext2D): void {
 
 const STAR_COUNT = 70;
 
+/**
+ * Star table, computed once: per star [x, y, phase, speed, size]. The values
+ * are the same stable hashes as before; only the per-frame hashing is gone.
+ */
+const STARS: Float64Array = (() => {
+  const t = new Float64Array(STAR_COUNT * 5);
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const o = i * 5;
+    // Fixed positions in the upper ~2/3 of the sky from a stable hash.
+    t[o] = (hash01(i * 2 + 1) * SCREEN_W) | 0;
+    t[o + 1] = (hash01(i * 2 + 2) * 150) | 0;
+    // Twinkle: brightness oscillates with a per-star phase.
+    t[o + 2] = hash01(i * 7 + 3) * Math.PI * 2;
+    t[o + 3] = 1.5 + hash01(i * 11 + 5) * 2.5;
+    // Most stars are a single pixel; a few are 2px for depth.
+    t[o + 4] = hash01(i * 13 + 7) > 0.85 ? 2 : 1;
+  }
+  return t;
+})();
+
 function drawStars(ctx: CanvasRenderingContext2D, time: number): void {
   ctx.save();
-  for (let i = 0; i < STAR_COUNT; i++) {
-    // Fixed positions in the upper ~2/3 of the sky from a stable hash.
-    const x = hash01(i * 2 + 1) * SCREEN_W;
-    const y = hash01(i * 2 + 2) * 150;
-    // Twinkle: brightness oscillates with a per-star phase.
-    const phase = hash01(i * 7 + 3) * Math.PI * 2;
-    const speed = 1.5 + hash01(i * 11 + 5) * 2.5;
-    const tw = 0.5 + 0.5 * Math.sin(time * speed + phase);
-    const alpha = 0.15 + tw * 0.6;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#e8ecff";
-    // Most stars are a single pixel; a few are 2px for depth.
-    const size = hash01(i * 13 + 7) > 0.85 ? 2 : 1;
-    ctx.fillRect(x | 0, y | 0, size, size);
+  ctx.fillStyle = "#e8ecff";
+  for (let o = 0; o < STARS.length; o += 5) {
+    const tw = 0.5 + 0.5 * Math.sin(time * STARS[o + 3]! + STARS[o + 2]!);
+    ctx.globalAlpha = 0.15 + tw * 0.6;
+    const size = STARS[o + 4]!;
+    ctx.fillRect(STARS[o]!, STARS[o + 1]!, size, size);
   }
   ctx.restore();
 }
@@ -558,12 +667,18 @@ function drawFog(ctx: CanvasRenderingContext2D, time: number): void {
     const speed = 6 + b * 4;
     const drift = (time * speed) % (SCREEN_W + 120);
     const x = -60 + drift;
-    const alpha = 0.06 + b * 0.015;
-
-    const grad = ctx.createLinearGradient(0, y, 0, y + h);
-    grad.addColorStop(0, `rgba(120,140,170,0)`);
-    grad.addColorStop(0.5, `rgba(150,165,190,${alpha})`);
-    grad.addColorStop(1, `rgba(120,140,170,0)`);
+    // The band gradient depends only on the band (vertical, fixed y), so it
+    // is built once per context and reused.
+    const cache = gradientsFor(ctx);
+    let grad = cache.get(GRAD_KEY_FOG + b);
+    if (!grad) {
+      const alpha = 0.06 + b * 0.015;
+      grad = ctx.createLinearGradient(0, y, 0, y + h);
+      grad.addColorStop(0, "rgba(120,140,170,0)");
+      grad.addColorStop(0.5, `rgba(150,165,190,${alpha})`);
+      grad.addColorStop(1, "rgba(120,140,170,0)");
+      cache.set(GRAD_KEY_FOG + b, grad);
+    }
     ctx.fillStyle = grad;
     // Two copies offset by the wrap width give a continuous scroll.
     ctx.fillRect(x - (SCREEN_W + 120), y, SCREEN_W + 120, h);
@@ -601,18 +716,25 @@ function rasterizeSprite(
   return c;
 }
 
+/** Sprite rasters per def, indexed by `frame * 2 + (flash ? 1 : 0)`. */
+type SpriteCache = Map<SpriteDef, Array<HTMLCanvasElement | undefined>>;
+
 function spriteFor(
-  cache: Map<string, HTMLCanvasElement>,
-  name: string,
+  cache: SpriteCache,
   def: SpriteDef,
   frame: number,
   flash: boolean,
 ): HTMLCanvasElement {
-  const key = `${name}#${frame}${flash ? "!" : ""}`;
-  let cached = cache.get(key);
+  let slots = cache.get(def);
+  if (!slots) {
+    slots = [];
+    cache.set(def, slots);
+  }
+  const idx = (frame % def.frames.length) * 2 + (flash ? 1 : 0);
+  let cached = slots[idx];
   if (!cached) {
     cached = rasterizeSprite(def, frame, flash);
-    cache.set(key, cached);
+    slots[idx] = cached;
   }
   return cached;
 }
@@ -622,31 +744,90 @@ function animFrame(time: number): number {
   return Math.floor(time * 4) % 2;
 }
 
-function spriteDefFor(enemy: Enemy): { name: string; def: SpriteDef } {
+function spriteDefFor(enemy: Enemy): SpriteDef {
   switch (enemy.kind) {
     case "ghost":
-      return { name: "ghost", def: GHOST };
+      return GHOST;
     case "bat":
-      return { name: "bat", def: BAT };
+      return BAT;
     case "skull":
-      return { name: "skull", def: SKULL };
+      return SKULL;
   }
 }
 
+// -- Glow sprites (painted once) ---------------------------------------------
+
+interface FxSprites {
+  /** Warm lantern glow, radius 22, centered at (22, 22). Drawn "lighter". */
+  lanternGlow: HTMLCanvasElement;
+  /** Green ectoplasm shot, radius 4, centered at (4, 4). */
+  ectoplasm: HTMLCanvasElement;
+  /** Violet aimed shot with its white core, radius 3.5, centered at (4, 4). */
+  aimed: HTMLCanvasElement;
+}
+
+/** Paint one radial-gradient disc of `radius` into a square canvas. */
+function glowSprite(
+  size: number,
+  radius: number,
+  stops: ReadonlyArray<readonly [number, string]>,
+  inner = 0,
+): HTMLCanvasElement {
+  const c = makeCanvas(size, size);
+  const g = get2d(c);
+  const cx = size / 2;
+  const grad = g.createRadialGradient(cx, cx, inner, cx, cx, radius);
+  for (const [t, color] of stops) grad.addColorStop(t, color);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(cx, cx, radius, 0, Math.PI * 2);
+  g.fill();
+  return c;
+}
+
+function createFxSprites(): FxSprites {
+  const lanternGlow = glowSprite(
+    44,
+    22,
+    [
+      [0, "rgba(255,210,110,0.55)"],
+      [0.5, "rgba(255,170,70,0.20)"],
+      [1, "rgba(255,150,60,0)"],
+    ],
+    2,
+  );
+  const ectoplasm = glowSprite(8, 4, [
+    [0, "#d6ffce"],
+    [0.5, "#5bff7a"],
+    [1, "rgba(40,180,70,0)"],
+  ]);
+  const aimed = glowSprite(8, 3.5, [
+    [0, "#ffffff"],
+    [0.4, "#b48dff"],
+    [1, "rgba(120,60,200,0)"],
+  ]);
+  return { lanternGlow, ectoplasm, aimed };
+}
+
 // -- Entity drawing ----------------------------------------------------------
+//
+// Index loops (no iterator objects) and no per-object gradients: glows are
+// pre-painted sprites (FxSprites) blitted at integer positions.
 
 function drawEntities(
   ctx: CanvasRenderingContext2D,
   state: GameState,
-  cache: Map<string, HTMLCanvasElement>,
+  cache: SpriteCache,
+  fx: FxSprites,
 ): void {
   const frame = animFrame(state.time);
 
   // Enemies.
-  for (const e of state.enemies) {
-    const { name, def } = spriteDefFor(e);
-    const flashed = e.flashT > 0;
-    const img = spriteFor(cache, name, def, frame, flashed);
+  const enemies = state.enemies;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i]!;
+    const def = spriteDefFor(e);
+    const img = spriteFor(cache, def, frame, e.flashT > 0);
     // Center the sprite on its position.
     const dx = Math.round(e.pos.x - def.w / 2);
     const dy = Math.round(e.pos.y - def.h / 2);
@@ -654,25 +835,27 @@ function drawEntities(
   }
 
   // Enemy shots.
-  for (const s of state.enemyShots) {
+  const shots = state.enemyShots;
+  for (let i = 0; i < shots.length; i++) {
+    const s = shots[i]!;
     if (s.kind === "straight") {
-      drawEctoplasm(ctx, s.pos.x, s.pos.y, state.time);
+      drawEctoplasm(ctx, fx, s.pos.x, s.pos.y, state.time);
     } else {
-      drawAimedShot(ctx, s.pos.x, s.pos.y);
+      drawAimedShot(ctx, fx, s.pos.x, s.pos.y);
     }
   }
 
   // Player bolts.
-  ctx.save();
-  for (const b of state.bolts) {
+  const bolts = state.bolts;
+  for (let i = 0; i < bolts.length; i++) {
+    const b = bolts[i]!;
     drawBolt(ctx, b.pos.x, b.pos.y);
   }
-  ctx.restore();
 
   // Player lantern (with a soft radial glow). Drawn last so its glow sits over
   // the playfield near the bottom.
   if (shouldDrawPlayer(state)) {
-    drawPlayer(ctx, state, cache, frame);
+    drawPlayer(ctx, state, cache, fx, frame);
   }
 }
 
@@ -688,7 +871,8 @@ function shouldDrawPlayer(state: GameState): boolean {
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
   state: GameState,
-  cache: Map<string, HTMLCanvasElement>,
+  cache: SpriteCache,
+  fx: FxSprites,
   frame: number,
 ): void {
   const px = state.player.pos.x;
@@ -699,20 +883,13 @@ function drawPlayer(
     return;
   }
 
-  // Soft warm glow around the lantern.
+  // Soft warm glow around the lantern (additive).
   ctx.save();
-  const glow = ctx.createRadialGradient(px, py, 2, px, py, 22);
-  glow.addColorStop(0, "rgba(255,210,110,0.55)");
-  glow.addColorStop(0.5, "rgba(255,170,70,0.20)");
-  glow.addColorStop(1, "rgba(255,150,60,0)");
   ctx.globalCompositeOperation = "lighter";
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(px, py, 22, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.drawImage(fx.lanternGlow, Math.round(px) - 22, Math.round(py) - 22);
   ctx.restore();
 
-  const img = spriteFor(cache, "lantern", LANTERN, frame, false);
+  const img = spriteFor(cache, LANTERN, frame, false);
   const dx = Math.round(px - LANTERN.w / 2);
   const dy = Math.round(py - LANTERN.h / 2);
   ctx.drawImage(img, dx, dy);
@@ -729,43 +906,31 @@ function drawBolt(ctx: CanvasRenderingContext2D, x: number, y: number): void {
 /** Straight-down formation shot: green flickering ectoplasm. */
 function drawEctoplasm(
   ctx: CanvasRenderingContext2D,
+  fx: FxSprites,
   x: number,
   y: number,
   time: number,
 ): void {
   const flick = 0.6 + 0.4 * Math.sin(time * 30 + (x + y));
-  ctx.save();
+  const prev = ctx.globalAlpha;
   ctx.globalAlpha = flick;
-  const grad = ctx.createRadialGradient(x, y, 0, x, y, 4);
-  grad.addColorStop(0, "#d6ffce");
-  grad.addColorStop(0.5, "#5bff7a");
-  grad.addColorStop(1, "rgba(40,180,70,0)");
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(x, y, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  ctx.drawImage(fx.ectoplasm, Math.round(x) - 4, Math.round(y) - 4);
+  ctx.globalAlpha = prev;
 }
 
 /** Aimed diver shot: a sharper, cooler bolt, distinct from the ectoplasm. */
 function drawAimedShot(
   ctx: CanvasRenderingContext2D,
+  fx: FxSprites,
   x: number,
   y: number,
 ): void {
-  ctx.save();
-  const grad = ctx.createRadialGradient(x, y, 0, x, y, 3.5);
-  grad.addColorStop(0, "#ffffff");
-  grad.addColorStop(0.4, "#b48dff");
-  grad.addColorStop(1, "rgba(120,60,200,0)");
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-  ctx.fill();
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  ctx.drawImage(fx.aimed, rx - 4, ry - 4);
   // Core pixel for crispness.
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(Math.round(x), Math.round(y) - 1, 1, 3);
-  ctx.restore();
+  ctx.fillRect(rx, ry - 1, 1, 3);
 }
 
 // -- Transient feedback (read-only) ------------------------------------------
@@ -774,7 +939,8 @@ function drawBursts(ctx: CanvasRenderingContext2D, state: GameState): void {
   const bursts = state.bursts;
   if (!bursts || bursts.length === 0) return;
   ctx.save();
-  for (const b of bursts) {
+  for (let i = 0; i < bursts.length; i++) {
+    const b = bursts[i]!;
     // Fade out over the particle's remaining lifetime (sim ages `t`).
     const alpha = Math.max(0, Math.min(1, b.t / BURST_LIFETIME));
     ctx.globalAlpha = alpha;
@@ -795,12 +961,13 @@ function drawScorePopups(
   ctx.save();
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
-  ctx.font = `8px ${HUD_FONT_FAMILY}`;
-  for (const p of popups) {
+  ctx.font = HUD_FONT;
+  ctx.fillStyle = "#ffe08a";
+  for (let i = 0; i < popups.length; i++) {
+    const p = popups[i]!;
     const alpha = Math.max(0, Math.min(1, p.t / POPUP_LIFETIME));
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#ffe08a";
-    ctx.fillText(String(p.value), Math.round(p.pos.x), Math.round(p.pos.y));
+    ctx.fillText(popupText(p.value), Math.round(p.pos.x), Math.round(p.pos.y));
   }
   ctx.restore();
 }
@@ -820,24 +987,19 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState): void {
   // SCORE label + value, top-left (orange).
   ctx.textAlign = "left";
   ctx.fillStyle = COLOR_SCORE;
-  ctx.font = `8px ${HUD_FONT_FAMILY}`;
+  ctx.font = HUD_FONT;
   ctx.fillText("SCORE", 6, 6);
-  ctx.font = `8px ${HUD_FONT_FAMILY}`;
-  ctx.fillText(pad6(state.score), 6, 16);
+  ctx.fillText(scoreText(state.score), 6, 16);
 
   // HI label + value, centered at top (orange, "012340" styling).
   ctx.textAlign = "center";
-  ctx.fillStyle = COLOR_SCORE;
-  ctx.font = `8px ${HUD_FONT_FAMILY}`;
   ctx.fillText("HI", SCREEN_W / 2, 6);
-  ctx.font = `8px ${HUD_FONT_FAMILY}`;
-  ctx.fillText(pad6(state.hiScore), SCREEN_W / 2, 16);
+  ctx.fillText(hiText(state.hiScore), SCREEN_W / 2, 16);
 
   // NIGHT n, top-right (mint).
   ctx.textAlign = "right";
   ctx.fillStyle = COLOR_NIGHT;
-  ctx.font = `8px ${HUD_FONT_FAMILY}`;
-  ctx.fillText(`NIGHT ${state.wave}`, SCREEN_W - 6, 6);
+  ctx.fillText(nightText(state.wave), SCREEN_W - 6, 6);
 
   ctx.restore();
 
@@ -909,13 +1071,20 @@ function drawTitleWord(
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `${size}px ${TITLE_FONT_FAMILY}`;
+  ctx.font = titleFont(size);
 
-  // Vertical yellow→orange gradient across the glyph height.
-  const half = size / 2;
-  const grad = ctx.createLinearGradient(0, cy - half, 0, cy + half);
-  grad.addColorStop(0, TITLE_TOP);
-  grad.addColorStop(1, TITLE_BOTTOM);
+  // Vertical yellow→orange gradient across the glyph height. Titles sit at a
+  // few fixed (cy, size) pairs, so each gradient is built once and cached.
+  const cache = gradientsFor(ctx);
+  const key = GRAD_KEY_TITLE + Math.round(cy) * 256 + Math.round(size);
+  let grad = cache.get(key);
+  if (!grad) {
+    const half = size / 2;
+    grad = ctx.createLinearGradient(0, cy - half, 0, cy + half);
+    grad.addColorStop(0, TITLE_TOP);
+    grad.addColorStop(1, TITLE_BOTTOM);
+    cache.set(key, grad);
+  }
 
   // Soft orange glow / drop shadow underneath the fill.
   ctx.shadowColor = "rgba(255,120,30,0.85)";
@@ -933,15 +1102,17 @@ function drawTitleWord(
  * sprite icons each followed by "= nnn PTS". Icons are the real cached sprite
  * rasters so they match the in-game enemies.
  */
+const POINT_ROWS: ReadonlyArray<{ def: SpriteDef; label: string }> = [
+  { def: GHOST, label: "= 100 PTS" },
+  { def: BAT, label: "= 150 PTS" },
+  { def: SKULL, label: "= 300 PTS" },
+];
+
 function drawPointTable(
   ctx: CanvasRenderingContext2D,
-  cache: Map<string, HTMLCanvasElement>,
+  cache: SpriteCache,
 ): void {
-  const rows: Array<{ name: string; def: SpriteDef; pts: number }> = [
-    { name: "ghost", def: GHOST, pts: 100 },
-    { name: "bat", def: BAT, pts: 150 },
-    { name: "skull", def: SKULL, pts: 300 },
-  ];
+  const rows = POINT_ROWS;
 
   // Column anchors: icon on the left of center, text to its right.
   const iconRight = SCREEN_W / 2 - 24; // right edge of the icon column
@@ -952,18 +1123,18 @@ function drawPointTable(
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = `8px ${HUD_FONT_FAMILY}`;
+  ctx.font = HUD_FONT;
   ctx.fillStyle = "#e8e2c8";
 
   for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
+    const r = rows[i]!;
     const cy = y0 + i * rowH;
-    const img = spriteFor(cache, r.name, r.def, 0, false);
+    const img = spriteFor(cache, r.def, 0, false);
     // Right-align the icon within its column, vertically centered.
     const dx = Math.round(iconRight - r.def.w);
     const dy = Math.round(cy - r.def.h / 2);
     ctx.drawImage(img, dx, dy);
-    ctx.fillText(`= ${r.pts} PTS`, textX, cy);
+    ctx.fillText(r.label, textX, cy);
   }
   ctx.restore();
 }
@@ -978,11 +1149,11 @@ function drawPointTable(
  */
 function drawAttractGhost(
   ctx: CanvasRenderingContext2D,
-  cache: Map<string, HTMLCanvasElement>,
+  cache: SpriteCache,
   time: number,
 ): void {
   const frame = animFrame(time);
-  const img = spriteFor(cache, "ghost", GHOST, frame, false);
+  const img = spriteFor(cache, GHOST, frame, false);
   // Drift across the full width over ~22 s, wrapping, with a gentle bob.
   const span = SCREEN_W + GHOST.w;
   const x = ((time * 10) % span) - GHOST.w;
@@ -1012,7 +1183,25 @@ function drawExplosionFlash(
   const a = Math.min(0.6, flash);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.fillStyle = `rgba(255,170,80,${a})`;
+  // Constant color + globalAlpha: same result as rgba(255,170,80,a) without
+  // building a color string every frame.
+  ctx.globalAlpha = a;
+  ctx.fillStyle = "rgb(255,170,80)";
+  ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  ctx.restore();
+}
+
+/**
+ * Red hit-flash overlay: a source-over red wash (pulls the whole image toward
+ * red rather than only brightening it). No-op at intensity 0.
+ */
+function drawHitFlash(ctx: CanvasRenderingContext2D, intensity: number): void {
+  const a = hitFlashAlpha(intensity);
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = a;
+  ctx.fillStyle = "rgb(255,24,16)";
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   ctx.restore();
 }

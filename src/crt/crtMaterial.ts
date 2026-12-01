@@ -200,9 +200,11 @@ void main() {
   glass += vec3(0.75, 0.82, 1.0) * 0.008 * (1.0 - smoothstep(0.0, 0.9, diag));
   float mx = abs(vUv.x - 0.5) * 2.0;
   glass += uMarquee * smoothstep(0.82, 1.0, vUv.y) * (1.0 - 0.6 * mx * mx);
-  // Ghost face: drawn into the upper-left region of uGhostTex by task 16, so
-  // sampling it at vUv places it there on the glass.
-  glass += texture(uGhostTex, vUv).rgb * uGhost;
+  // Ghost face (src/crt/ghostFace.ts): drawn into the upper-left of uGhostTex,
+  // sampled at the UNWARPED vUv so it sits on the glass like a reflection (not
+  // barrel-warped, not part of the game image or the screen-light sample).
+  // Explicit LOD 0 (no mipmaps); strength clamped so it can never blow up.
+  glass += clamp(textureLod(uGhostTex, vUv, 0.0).rgb, 0.0, 1.0) * clamp(uGhost, 0.0, 1.0);
   // The glass face follows the rounded tube (tuning deviation): outside it the
   // corners stay black, as in reference 03.
   col += glass * cornerMask(vUv, ${GLSL_GLASS_CORNER_RADIUS}, ${GLSL_GLASS_CORNER_SOFT});

@@ -213,17 +213,17 @@ are optional and may be skipped for a faster MVP.
     - For each `GameEvent` from `step`, call `audio.play(event)`; start the context on the first key/click
     - _Requirements: 19.1_
 
-- [ ] 16. Wire the spooky gameplay mechanics across layers
-  - [ ] 16.1 Wire the ghost-in-the-glass warning
+- [x] 16. Wire the spooky gameplay mechanics across layers
+  - [x] 16.1 Wire the ghost-in-the-glass warning
     - In render2d, fade a pale ghost face into the upper-left glass at strength `0.3 * danger` using radial gradients only (no canvas `filter: blur`); feed `state.danger` into the CRT glass layer; keep the ghost lingering during game over
     - _Requirements: 17.2, 17.5_
-  - [ ] 16.2 Wire the hit = brownout mechanic across layers
+  - [x] 16.2 Wire the hit = brownout mechanic across layers
     - Feed `state.power` (and hit-driven glitch/shake) into the CRT shader, screen-driven lights, marquee, and buttons so the 0.7 s brownout and the last-life self-brownout dim them together
     - _Requirements: 17.3, 17.4_
-  - [ ] 16.3 Enforce frame-budget and safety constraints in the loop
+  - [x] 16.3 Enforce frame-budget and safety constraints in the loop
     - Confirm `dt` is clamped to 0.05 on large frame gaps, the 8x6 sample buffer and light vectors/colors are reused (no per-frame garbage), only the listed lights and shadow-map sizes are used, and dust particles / volumetric beams are excluded
     - _Requirements: 23.2, 23.3, 23.4, 23.5_
-  - [ ] 16.4 Checkpoint - compare the spooky mechanics against reference
+  - [x] 16.4 Checkpoint - compare the spooky mechanics against reference
     - Trigger a near-dive and a player hit; confirm the ghost reflection and brownout read correctly against `02-play-night1-ghosts.png` (ghost formation / warning) and the overall play mood. Ask the user if it does not match.
 
 - [ ]* 17. OPTIONAL - Section 9 atmosphere (deferred, must not block the core)

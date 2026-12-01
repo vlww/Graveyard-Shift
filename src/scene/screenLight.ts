@@ -138,19 +138,24 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
 
   const update = (sample: ScreenSample, power: number, bootLight: number, dt: number): void => {
     const k = smoothFactor(dt);
-    const target = screenIntensity(sample.luminance, power, bootLight);
+    // Smooth only the screen-content part of I (luminance x boot); power is
+    // applied after smoothing so the brownout flicker hits these lights on the
+    // same frame and by the same factor as the CRT (uPower), the marquee and
+    // the buttons. I = (0.35 + lum * 5.5) * power * bootLight is unchanged.
+    const target = screenIntensity(sample.luminance, 1, bootLight);
     curI = smoothToward(curI, target, k);
     if (!(curI >= 0)) curI = 0;
+    const p = clamp01(power);
+    const litI = curI * p;
     const c = sample.color;
     cur.r = clamp01(smoothToward(cur.r, c.r, k));
     cur.g = clamp01(smoothToward(cur.g, c.g, k));
     cur.b = clamp01(smoothToward(cur.b, c.b, k));
     rectArea.color.copy(cur);
     spot.color.copy(cur);
-    rectArea.intensity = RECT_AREA_GAIN * curI;
-    spot.intensity = SPOT_GAIN * curI;
+    rectArea.intensity = RECT_AREA_GAIN * litI;
+    spot.intensity = SPOT_GAIN * litI;
 
-    const p = clamp01(power);
     const fl = flicker.step(dt);
     marquee.intensity = MARQUEE_LIGHT.intensity * fl * p;
     marqueeMat.emissiveIntensity = marqueeBase * fl * p;

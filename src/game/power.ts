@@ -58,6 +58,24 @@ export function triggerBrownout(state: GameState): void {
   state.brownoutT = BROWNOUT_TIME;
 }
 
+/** CRT glitch amount while a last-life self-brownout dip is active. */
+export const DIP_GLITCH = 0.3;
+
+/**
+ * CRT glitch amount (tearing / static / aberration) in [0, 1] for this frame,
+ * derived from the same timers that drive `power`:
+ *   `max(brownoutT / 0.7, dip active ? 0.3 : 0)`, clamped to [0, 1].
+ * A hit gives full glitch that decays linearly over the 0.7 s brownout; a
+ * last-life self-brownout (`lives === 1 && dipT > 0`) gives a light 0.3. The
+ * `lives === 1` guard ignores a stale `dipT` frozen after the last life is
+ * lost. Non-finite timers count as 0. Pure; never mutates.
+ */
+export function glitchAmount(s: Pick<GameState, "brownoutT" | "dipT" | "lives">): number {
+  const hit = Number.isFinite(s.brownoutT) ? clamp(s.brownoutT / BROWNOUT_TIME, 0, 1) : 0;
+  const dip = s.lives === 1 && Number.isFinite(s.dipT) && s.dipT > 0 ? DIP_GLITCH : 0;
+  return hit > dip ? hit : dip;
+}
+
 /**
  * Advance the power/brownout level by `dt`, mutating the already-cloned `state`.
  *

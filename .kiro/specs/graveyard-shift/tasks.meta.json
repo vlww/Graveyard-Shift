@@ -602,6 +602,61 @@
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796167933328
       }
+    ],
+    "16.1 Wire the ghost-in-the-glass warning": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796167945541
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796168156850
+      }
+    ],
+    "16.2 Wire the hit = brownout mechanic across layers": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796168157266
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796168484446
+      }
+    ],
+    "16.3 Enforce frame-budget and safety constraints in the loop": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796168485090
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796169250418
+      }
+    ],
+    "16.4 Checkpoint - compare the spooky mechanics against reference": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796169250931
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796169259832
+      }
+    ],
+    "16. Wire the spooky gameplay mechanics across layers": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796169259858
+      }
     ]
   }
 }
