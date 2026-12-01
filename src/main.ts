@@ -16,11 +16,14 @@ import {
 import { buildArcade } from "./scene/arcade";
 import { buildCabinet } from "./scene/cabinet";
 import { buildRoom } from "./scene/room";
+import { createCrtMaterial, type CrtMaterial } from "./crt/crtMaterial";
+import type { Cabinet, CabinetFrame } from "./scene/cabinet";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
 // post-processing stack (src/scene/renderer.ts) with the room (src/scene/room.ts)
 // and the hero cabinet (src/scene/cabinet.ts). The CRT shader, screen-driven
+// The hero screen uses the CRT shader (src/crt/crtMaterial.ts). Screen-driven
 // lights, camera rig, audio, and the real src/input layer arrive in later tasks.
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
 
@@ -152,6 +155,8 @@ function startScene(): SceneRenderer | null {
 }
 
 const sr = startScene();
+let hero: Cabinet | null = null;
+let crt: CrtMaterial | null = null;
 const cover = sr ? createLoadingCover(document.body) : null;
 cover?.dismissAfterFrames(4);
 
@@ -160,17 +165,22 @@ if (sr) {
   // Its lights live in room.group.
   const room = buildRoom({ maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy() });
   sr.scene.add(room.group);
-  // The hero cabinet (src/scene/cabinet.ts). Its screen shows gameTex through a
-  // basic material until the CRT shader replaces it (task 12). Live parts
-  // (joystick, buttons, coin slots, power dimming) are driven via
-  // hero.setFrame() once input/lighting land (tasks 13, 14, 16).
-  const hero = buildCabinet({
+  // The hero cabinet (src/scene/cabinet.ts). Its live parts (joystick, fire
+  // button, attract pulse, coin flash, power dimming) are driven each frame via
+  // hero.setFrame() below.
+  hero = buildCabinet({
     variant: "hero",
     fontsReady,
     screenTexture: gameTex,
     maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy(),
   });
   sr.scene.add(hero.group);
+  // The CRT shader replaces the cabinet's placeholder screen material. The
+  // marquee reflection stays at its faint default (MARQUEE_STRENGTH).
+  crt = createCrtMaterial(gameTex);
+  const placeholder = hero.screenMesh.material as THREE.Material;
+  hero.screenMesh.material = crt;
+  placeholder.dispose();
   // The four dead machines flanking the hero (src/scene/arcade.ts). Their
   // contact-shadow decals move under them. `arcade.dead[i].screenMaterial` is
   // the handle for flickering a dead screen (atmosphere task).
@@ -183,13 +193,22 @@ if (sr) {
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt };
   }
 }
 
 // -- Render loop -------------------------------------------------------------
 
 let last = performance.now();
+/** Wall-clock ms of the first rendered frame; the CRT power-on starts here. */
+let bootStart = -1;
+/** Coin-slot flash, 1 on a coin event, decays to 0 over COIN_FLASH_SECONDS. */
+let coinFlash = 0;
+const COIN_FLASH_SECONDS = 0.6;
+/** Hit brownout length used to normalize brownoutT into the CRT glitch amount. */
+const GLITCH_BROWNOUT_SECONDS = 0.7;
+/** Reused per-frame cabinet drive values (no per-frame allocation). */
+const heroFrame: CabinetFrame = { time: 0, power: 1, attract: true, joystick: 0, firePressed: false, coinFlash: 0 };
 
 function frame(now: number): void {
   // Clamp dt to the sim's maximum step (requirement 23.5) so a long pause
@@ -213,15 +232,33 @@ function frame(now: number): void {
 
   // Minimal event handling for now: pulse the renderer flash on an
   // explosion. Audio and screen-driven lights are wired in later tasks.
+  coinFlash = Math.max(0, coinFlash - dt / COIN_FLASH_SECONDS);
   for (const e of events) {
     if (e.kind === "explosionFlash") r2d.flash?.();
+    else if (e.kind === "coin") coinFlash = 1;
   }
 
   r2d.draw(state);
   gameTex.needsUpdate = true;
 
   if (sr) {
-    sr.setTime(now / 1000);
+    if (bootStart < 0) bootStart = now;
+    const time = now / 1000;
+    // Hit brownout drives tearing / static / aberration. The lights, marquee
+    // and buttons brownout is wired in task 16.
+    const glitch = Math.min(Math.max(state.brownoutT / GLITCH_BROWNOUT_SECONDS, 0), 1);
+    crt?.setFrame(time, state.power, glitch, (now - bootStart) / 1000);
+    if (hero) {
+      heroFrame.time = time;
+      heroFrame.power = state.power;
+      heroFrame.attract = state.phase === "attract" || state.phase === "coinInserted";
+      // TEMPORARY input (replaced in task 14).
+      heroFrame.joystick = (held.moveRight ? 1 : 0) - (held.moveLeft ? 1 : 0);
+      heroFrame.firePressed = held.fire;
+      heroFrame.coinFlash = coinFlash;
+      hero.setFrame(heroFrame);
+    }
+    sr.setTime(time);
     sr.render();
     cover?.frameRendered();
   }

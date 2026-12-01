@@ -164,15 +164,15 @@ are optional and may be skipped for a faster MVP.
   - [x] 11.3 Checkpoint - compare the cabinets against reference
     - Compare the hero cabinet (marquee, bezel text, control panel, coin-door glow) and flanking dead machines against `01-attract-row.png`, and the control panel/buttons against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
-- [ ] 12. Implement the CRT shader
-  - [ ] 12.1 Implement `createCrtMaterial(gameTexture)` in `src/crt/crtMaterial.ts`
+- [x] 12. Implement the CRT shader
+  - [x] 12.1 Implement `createCrtMaterial(gameTexture)` in `src/crt/crtMaterial.ts`
     - Fragment shader applies in order: barrel distortion (black outside `[0,1]` for rounded corners), 70-band horizontal glitch tearing, chromatic aberration with 4-tap phosphor bleed at 0.45, 240 scanlines with `fwidth` fade and 35% RGB aperture mask, vignette with flicker/rolling band/static, ~1.4 s power-on reveal, output `1.55 * power`, and a glass layer on the unwarped UV
     - Expose `setFrame(time, power, glitch, boot)`; clamp output so no `NaN` reaches bloom; read the 320x240 sRGB CanvasTexture with linear filtering and no mipmaps
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
-  - [ ] 12.2 Attach the CRT material to the hero screen and drive it from the loop
+  - [x] 12.2 Attach the CRT material to the hero screen and drive it from the loop
     - Assign the material to `hero.screenMesh`; in `main.ts` call `crt.setFrame(...)` each frame and render through the composer
     - _Requirements: 4.2, 10.1_
-  - [ ] 12.3 Checkpoint - compare the CRT look against reference
+  - [x] 12.3 Checkpoint - compare the CRT look against reference
     - Compare scanlines, curvature, glow, and legibility of the on-screen game against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
 - [ ] 13. Implement screen-driven lighting

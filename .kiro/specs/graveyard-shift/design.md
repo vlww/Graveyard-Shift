@@ -722,6 +722,23 @@ BEGIN
 END
 ```
 
+### Tuning deviations (r187)
+Changes made while comparing the rendered CRT against the reference images
+(checkpoint 12.3). The brief's barrel formula in stage 1 is unchanged.
+
+- **Rounded picture corners (new stage 6b).** With the brief's barrel
+  coefficients the edges bow by only ~1.6-2.4% near the corners, so at the play
+  camera the picture read as square, unlike `03-play-night1-bats.png`. After
+  stage 6 the colour is multiplied by a soft rounded-rect mask in game-texel
+  space on the warped uv: radius 7 texels, soft edge 1.5 texels
+  (`CORNER_RADIUS`, `CORNER_SOFT` in `src/crt/barrel.ts`).
+- **Glass layer follows the tube (stage 8).** The glass layer was drawn over
+  the whole plane, which left a square grey sheen in the corners. It is now
+  multiplied by the same mask on the unwarped uv0, radius 12 texels, soft edge
+  2 texels (`GLASS_CORNER_RADIUS`, `GLASS_CORNER_SOFT`), so the area outside
+  the tube stays black as in reference 03.
+- Both masks use one GLSL `cornerMask()`, mirrored by `cornerMask()` in
+  `src/crt/barrel.ts` for tests.
 ### Cabinet geometry builder (`src/scene/cabinet.ts`)
 
 ```typescript
