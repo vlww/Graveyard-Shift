@@ -1,0 +1,302 @@
+# Implementation Plan: Graveyard Shift
+
+## Overview
+
+This plan builds Graveyard Shift in strict dependency order. Project setup comes
+first, then the entire pure game simulation under `src/game/` is implemented and
+proven green with fast-check property tests (Properties 1-8) and unit tests
+**before any rendering**. Rendering is then layered on in dependency order: the
+2D canvas renderer and game texture, the Three.js room, the cabinet built from
+code, the CRT shader, screen-driven lighting, camera and input, core audio, and
+finally the spooky mechanics wired across layers. Every visual task ends with a
+checkpoint that compares the result against the specific reference screenshot(s)
+in `docs/reference/`. Section 9 atmosphere and touch controls are optional tasks
+at the very end and must not block the core.
+
+The implementation language is **TypeScript** (fixed by the design and steering).
+Tests live beside their source as `<name>.test.ts`. Sub-tasks marked with `*`
+are optional and may be skipped for a faster MVP.
+
+## Tasks
+
+- [ ] 1. Scaffold the Vite + TypeScript project and tooling
+  - Initialize a Vite + TypeScript project with `index.html` and `src/main.ts`; no UI or CSS framework
+  - Add `three` to `package.json` as the exact pinned string `"three": "0.187.0"` (no `^` or `~`)
+  - Add Vitest and fast-check as dev dependencies and a `vitest.config.ts`; add scripts `dev`, `build`, `preview`, `test` (test uses `--run` for single execution)
+  - Configure Vite/`tsconfig` to emit a static production build with no server runtime
+  - Create the `src/` layer folders from steering: `src/game/`, `src/scene/`, `src/crt/`, `src/audio/`, `src/input/`
+  - Add a `loadFonts(families, timeoutMs)` helper that awaits `document.fonts.load` per face with a 3 s timeout fallback and resolves even on failure
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.5, 3.1, 3.2_
+
+- [ ] 2. Implement pure game data model and deterministic PRNG
+  - [ ] 2.1 Define core types and state shapes in `src/game/state.ts` and `src/game/types.ts`
+    - Declare `Phase`, `GameState`, `StepResult`, `GameEvent`, `Enemy`, `Player`, `Bolt`, `Shot`, `Vec2`, `Rect`, `RgbLinear`, `SpriteDef`, `RngState`, `InputCommand`
+    - Add `createInitialState()` returning the `attract` phase with 3 lives, score 0, and hiScore seeded from persistence
+    - Ensure no DOM and no Three.js import appears anywhere under `src/game/`
+    - _Requirements: 2.1, 2.2, 14.1_
+  - [ ] 2.2 Implement the deterministic PRNG in `src/game/rng.ts`
+    - Implement a seedable `RngState` with `nextFloat`, `randomBetween`, and `roll` that mutate only the passed state
+    - _Requirements: 2.2_
+  - [ ]* 2.3 Write unit tests for PRNG determinism
+    - Assert the same seed yields the same sequence and that no global `Math.random` is used
+    - _Requirements: 2.2_
+
+- [ ] 3. Implement scoring, high-score persistence, and collision helpers
+  - [ ] 3.1 Implement `src/game/scoring.ts`
+    - `pointsFor(enemy, diving)` returns 100/150/300 with diving doubling; `waveClearBonus(wave)` returns `500 * wave`
+    - _Requirements: 13.4, 14.5, 13.6_
+  - [ ] 3.2 Implement high-score tracking and persistence in `src/game/hiscore.ts`
+    - Track hiScore as `max(score, stored)`; persist to `localStorage` through try/catch; fall back to default `12340`; treat the stored value as untrusted and clamp to a number
+    - _Requirements: 15.1, 15.2, 15.3, 23.6_
+  - [ ] 3.3 Implement `src/game/collision.ts`
+    - `aabbOverlap(a, b)` and `resolveCollisions(state, events)`: bolts vs enemies (hp, flash, score, kill/skullHit events), enemy shots/divers vs player gated on invulnerability, remove dead enemies
+    - _Requirements: 12.4, 13.4, 14.2, 14.3, 22.5_
+  - [ ]* 3.4 Write unit tests for scoring and collision
+    - Test `pointsFor` values and diving doubling, `waveClearBonus`, `aabbOverlap` edge cases
+    - _Requirements: 13.4, 13.6, 14.5_
+
+- [ ] 4. Implement waves, sprites data, player control, and firing
+  - [ ] 4.1 Implement `src/game/waves.ts`
+    - `buildFormation(wave)` builds the 4x8 grid at `x = 69 + 26*col`, `y = 34 + 19*row` with ghosts/bats/skulls by row and night; `formationOffset(time)` returns sway `sin(0.7t)*18` and bob; `pickDiver(state)` selects a diver index or none
+    - _Requirements: 13.1, 13.2_
+  - [ ] 4.2 Implement `src/game/sprites.ts`
+    - Define string-grid sprites: 10x10 mint ghost, 12x7 purple bat with red eyes, 10x9 bone skull, 11x11 player lantern, with palettes and frames; pure data, no canvas
+    - _Requirements: 11.3_
+  - [ ] 4.3 Implement player movement and firing in `src/game/player.ts`
+    - Keep player at `y = 214`, clamp `x` to `[10, 310]`, move at 125 px/s; fire spawns a bolt at 250 px/s with a 0.26 s cooldown and at most 3 bolts
+    - _Requirements: 12.1, 12.2, 12.3, 12.4_
+  - [ ]* 4.4 Write unit tests for formation layout
+    - Assert `buildFormation` returns a 4x8 grid at the specified coordinates with correct kinds per row/night
+    - _Requirements: 13.1_
+
+- [ ] 5. Implement enemy behavior, danger, and power/brownout
+  - [ ] 5.1 Implement dive scheduling and diver behavior in `src/game/enemies.ts`
+    - Schedule dives at `max(0.7, 2.4 - 0.25*wave) * random(0.6-1.2)` s; dive speed `78 + 9*wave` with bats 1.35x, homing on the player, firing one aimed shot at 95 px/s, then returning to formation
+    - Schedule formation fire at `max(0.35, 1.6 - 0.15*wave) * random(0.6-1.3)` s as a straight-down shot at `70 + 6*wave` px/s
+    - _Requirements: 13.3, 13.5_
+  - [ ] 5.2 Implement danger computation in `src/game/danger.ts`
+    - When a diver is within 70 px horizontally and approaching, `danger = clamp(1 - (playerY - enemyY)/110, 0, 1)` smoothed; keep `danger ∈ [0, 1]`
+    - _Requirements: 17.1, 22.7_
+  - [ ] 5.3 Implement power and brownout in `src/game/power.ts`
+    - 0.7 s brownout flicker between 15% and 100% on hit; last-life self-brownout ~0.6/s for 0.18 s each; smooth power toward 1; clamp `power ∈ [0, 1]`
+    - _Requirements: 17.3, 17.4_
+
+- [ ] 6. Implement the game step, phases, and wave progression
+  - [ ] 6.1 Implement `step(state, input, dt)` in `src/game/update.ts`
+    - Clone state (never mutate inputs); assert `dt ∈ (0, 0.05]`; handle phase transitions (attract -> coinInserted -> night/playing -> gameOver -> attract) emitting `coin`, `waveStart`, `gameOver`
+    - Advance player, bolts, enemy shots, formation, dives, formation fire; call collisions, danger, power, invulnerability; on no enemies remaining add wave-clear bonus and start the next wave `+1`
+    - Update `time`, `hiScore`; surface all side effects in the returned `events` array; emit `explosionFlash` on kills; return a new `GameState`
+    - _Requirements: 2.2, 2.3, 13.6, 14.2, 16.2, 16.3, 22.1, 22.2, 22.6, 23.5_
+  - [ ] 6.2 Implement the font-safe text-fitting helper `fitText` in `src/game/textfit.ts`
+    - Return the largest pixel size `<= startPx` whose measured width `<= maxWidth`; leave `ctx.font` set to that size (pure measurement helper usable by render2d)
+    - _Requirements: 7.3, 16.1_
+
+- [ ]* 7. Write fast-check property tests for the pure game step
+  - [ ]* 7.1 Property test: score monotonicity
+    - **Property 1: Score monotonicity**
+    - **Validates: Requirements 22.1**
+  - [ ]* 7.2 Property test: lives floor and game-over trigger
+    - **Property 2: Lives floor and game-over trigger**
+    - **Validates: Requirements 22.2**
+  - [ ]* 7.3 Property test: player bounds
+    - **Property 3: Player bounds**
+    - **Validates: Requirements 22.3**
+  - [ ]* 7.4 Property test: bolt cap
+    - **Property 4: Bolt cap**
+    - **Validates: Requirements 22.4**
+  - [ ]* 7.5 Property test: no dead enemies linger
+    - **Property 5: No dead enemies linger**
+    - **Validates: Requirements 22.5**
+  - [ ]* 7.6 Property test: wave progression
+    - **Property 6: Wave progression**
+    - **Validates: Requirements 22.6**
+  - [ ]* 7.7 Property test: danger range
+    - **Property 7: Danger range**
+    - **Validates: Requirements 22.7**
+  - [ ]* 7.8 Property test: update stability
+    - **Property 8: Update stability** (no NaN, no infinite values for any `dt ∈ (0, 0.05]`)
+    - **Validates: Requirements 22.8**
+  - [ ]* 7.9 Unit test for `fitText`
+    - Assert it returns the maximal fitting size and never exceeds `maxWidth`
+    - _Requirements: 16.1_
+
+- [ ] 8. Checkpoint - pure game logic is green before any rendering
+  - Ensure all unit and property tests pass, ask the user if questions arise.
+
+- [ ] 9. Implement the 2D canvas renderer and game texture source
+  - [ ] 9.1 Implement `src/game/render2d.ts` background, sprites, and HUD
+    - `createRenderer2D(fontsReady)` owns the 320x240 canvas/ctx (the only DOM file under `src/game/`); pre-render night-sky background once (gradient `#0a0520`->`#2a1450`->`#41205e`, pale-green moon, hills, graveyard skyline, dead tree); per frame draw twinkling stars and 2-3 fog bands
+    - Draw sprites from `sprites.ts` (ghost/bat/skull/player lantern), flash enemies white within their hit-flash timer, draw bolts/shots; draw HUD SCORE/HI top, "NIGHT n" top right, lantern life icons bottom-left; spawn floating score popups and kill bursts
+    - Never import Three.js and never mutate `GameState`
+    - _Requirements: 2.4, 11.1, 11.2, 11.4, 14.1, 14.4, 14.5_
+  - [ ] 9.2 Implement attract, NIGHT-banner, and game-over screens in render2d
+    - Attract: HI score, stacked GRAVEYARD/SHIFT title in Creepster via `fitText`, point table with sprites, "DIVING FOES SCORE DOUBLE", blinking "INSERT COIN"; NIGHT banner 2 s; GAME OVER in red Creepster over dimmed screen with final score for 5 s
+    - Add a warm explosion flash to the image on `explosionFlash` events so the room pulses
+    - _Requirements: 9.9, 16.1, 16.2, 16.3_
+  - [ ] 9.3 Wire the render loop skeleton in `src/main.ts`
+    - Create the renderer, a 320x240 `CanvasTexture` (sRGB, linear filtering, no mipmaps), and the frame loop clamping `dt` to 0.05; call `step` then `draw` and set `needsUpdate`
+    - _Requirements: 10.6, 23.5_
+  - [ ] 9.4 Checkpoint - compare the 2D game image against reference
+    - Render the attract and play images to a visible canvas and compare against `04-attract-title.png` (attract title + point table) and `02-play-night1-ghosts.png` / `03-play-night1-bats.png` (HUD, formation, life icons). Ask the user if it does not match.
+
+- [ ] 10. Build the Three.js renderer, post-processing, and room
+  - [ ] 10.1 Configure the renderer and post-processing in `src/scene/renderer.ts`
+    - WebGLRenderer with pixel ratio capped at 1.75, ACES Filmic tone mapping, exposure 1.15, PCF soft shadows; EffectComposer on a HalfFloat target with 4x MSAA in order RenderPass -> UnrealBloomPass (0.55/0.65/0.82) -> OutputPass -> custom film pass (grain ±0.035, vignette ~45%); call `RectAreaLightUniformsLib.init()`
+    - Set background `#020104` and FogExp2 color `#040309` density 0.15
+    - Add a WebGL-unavailable readable message and a "WARMING UP THE TUBE..." cover (Press Start 2P) that fades after first frames
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3_
+  - [ ] 10.2 Build the room in `src/scene/room.ts`
+    - 30x30 floor plane with a 4x4 checker texture `#4a4452`/`#2a2630` (albedo kept at or above `#20`) receiving shadows; back wall at `z = -1.25` with plaster gradient `#221d2a`->`#2e2736` and baseboard
+    - EXIT sign emissive box at `(-3.4, 2.45, -1.2)` with red point light (1.2, range 3); moonlight SpotLight `#8096dc` intensity 140, distance 16, angle 0.42, penumbra 0.35, decay 1.4 at `(-4.2, 4.6, 3.2)` aimed at `(0.7, 0, -0.2)` with a 2x3 pane cookie and 2048 shadow map bias `-0.0004`; HemisphereLight `#1d1934`/`#050308` intensity 0.3; contact-shadow decals 1.25x1.35 under each machine
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
+  - [ ] 10.3 Checkpoint - compare the room against reference
+    - Compare the dark room, blue checker floor, moonlight window pattern, and red EXIT glow against `01-attract-row.png`. Ask the user if it does not match.
+
+- [ ] 11. Build the hero and dead cabinets from code
+  - [ ] 11.1 Implement the cabinet geometry builder in `src/scene/cabinet.ts`
+    - Extrude side panels from the given profile at 3 cm thickness, inner faces `x = ±0.31`, orange T-molding `#ff6a1a` roughness 0.32; build body boxes in laminate `#0c0a10`
+    - Build the marquee plane 0.60x0.206 at `y=1.74, z=0.2315` with "GRAVEYARD SHIFT" in Creepster via `fitText`, emissive intensity 1.9; bezel group at `(0, 1.35, 0.1475)` rotX `-0.2393` with the 0.62x0.484 bezel, 0.47x0.355 rounded-rect hole r0.02, and a 0.47x0.355 40x30-segment screen bulged up to 1.8 cm, 4 cm behind the bezel; expose `screenNormalWorld()`
+    - Control panel group at `(0, 1.065, 0.2875)` rotX `+0.545` with a joystick tilting `±0.38` rad and three buttons purple `#8a3cff`/green `#2bff9a`/orange `#ff7a1a`; green fire button presses 4 mm and lights while firing; buttons pulse in sequence during attract; coin door brushed-metal 0.20x0.24 box at `y=0.62` with two glowing red "25c" slots and a red point light
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
+  - [ ] 11.2 Build the four dead cabinets using the same builder
+    - Instantiate dead variants at `x = ±0.95` and `x = ±1.9`, slightly yawed and z-offset, with unlit marquees "NEBULA 9"/"KRAKEN"/"ORBITAL"/"DUNGEON" in muted colors and dark glossy glass screens
+    - _Requirements: 8.1, 8.2_
+  - [ ] 11.3 Checkpoint - compare the cabinets against reference
+    - Compare the hero cabinet (marquee, bezel text, control panel, coin-door glow) and flanking dead machines against `01-attract-row.png`, and the control panel/buttons against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
+
+- [ ] 12. Implement the CRT shader
+  - [ ] 12.1 Implement `createCrtMaterial(gameTexture)` in `src/crt/crtMaterial.ts`
+    - Fragment shader applies in order: barrel distortion (black outside `[0,1]` for rounded corners), 70-band horizontal glitch tearing, chromatic aberration with 4-tap phosphor bleed at 0.45, 240 scanlines with `fwidth` fade and 35% RGB aperture mask, vignette with flicker/rolling band/static, ~1.4 s power-on reveal, output `1.55 * power`, and a glass layer on the unwarped UV
+    - Expose `setFrame(time, power, glitch, boot)`; clamp output so no `NaN` reaches bloom; read the 320x240 sRGB CanvasTexture with linear filtering and no mipmaps
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
+  - [ ] 12.2 Attach the CRT material to the hero screen and drive it from the loop
+    - Assign the material to `hero.screenMesh`; in `main.ts` call `crt.setFrame(...)` each frame and render through the composer
+    - _Requirements: 4.2, 10.1_
+  - [ ] 12.3 Checkpoint - compare the CRT look against reference
+    - Compare scanlines, curvature, glow, and legibility of the on-screen game against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
+
+- [ ] 13. Implement screen-driven lighting
+  - [ ] 13.1 Implement the screen-color sampler in `src/crt/screenColor.ts`
+    - `createScreenSampler(ctx)` reuses one 8x6 buffer, draws the source down, converts to linear, averages, normalizes by the largest channel (EPS guard), and returns `{ color, luminance }`; no per-frame typed-array allocation
+    - _Requirements: 9.1, 9.2, 23.4_
+  - [ ]* 13.2 Write a unit test for screen-color averaging
+    - Assert `srgbToLinear` + largest-channel normalization yields the expected hue and a luminance in `[0, 1]` for known inputs
+    - _Requirements: 9.1, 9.2_
+  - [ ] 13.3 Implement screen-driven lights in `src/scene/screenLight.ts`
+    - `createScreenLights(cabinet)` creates a screen-sized RectAreaLight 3 cm in front at `14 * I`, a SpotLight (angle 0.6, penumbra 0.7, decay 2, distance 7) at `30 * I` aimed 2 m out and 1.6 m down with a 1024 shadow map, and a warm `#ff9a50` marquee RectAreaLight 0.6x0.2 at intensity 3; orient RectAreaLight and SpotLight with `lookAt` along the world screen normal
+    - `update(sample, power, bootLight, dt)` computes `I = (0.35 + luminance*5.5) * power * bootLight`, smooths color and intensity at `dt*10`, and guards against NaN
+    - _Requirements: 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
+  - [ ] 13.4 Wire the sampler and lights into the render loop
+    - After `draw`, call `sampler.sample()` then `lights.update(...)`; advance `bootLight` toward 1 each frame
+    - _Requirements: 9.1, 9.3_
+  - [ ] 13.5 Checkpoint - compare screen-driven lighting against reference
+    - Confirm the CRT glow is the dominant light source spilling onto the panel, bezel, floor, and flanking machines against `01-attract-row.png` and `02-play-night1-ghosts.png`. Ask the user if it does not match.
+
+- [ ] 14. Implement the camera rig and keyboard/mouse input
+  - [ ] 14.1 Implement the camera rig in `src/scene/camera.ts`
+    - PerspectiveCamera FOV 38; attract view at `(0.75, 1.62, 3.15)` looking at `(0.02, 0.82, 0.10)` with slow drift and parallax `±0.35`/`±0.15` at lerp 1.1/s; play view at `(0.10, 1.53, 1.12)` looking at `(0.02, 1.27, 0.12)` with parallax `±0.07`/`±0.04` at lerp 2.2/s; `setView` and `update(mouse, dt)`
+    - _Requirements: 18.1, 18.2, 18.3_
+  - [ ] 14.2 Implement keyboard/mouse input in `src/input/keyboard.ts` and `src/input/mouse.ts`
+    - `createKeyboardMouse(target)` maps arrows/A-D to move, Space/Z/X to fire, C to toggle camera, Enter/Space/1/click to insert coin; expose `poll()` and `mousePos()`; prevent arrow and space keys from scrolling
+    - _Requirements: 18.4, 18.5, 18.6_
+  - [ ] 14.3 Wire input and the coin-insert camera glide into the loop
+    - Feed `poll()` into `step`; on a `coin` event flash the coin slots and glide the camera to the play view with the 0.65 s start delay; feed `mousePos()` into `rig.update`
+    - _Requirements: 18.4_
+  - [ ] 14.4 Checkpoint - compare attract and play framing against reference
+    - Compare the attract framing against `01-attract-row.png` / `04-attract-title.png` and the play framing against `02-play-night1-ghosts.png` / `03-play-night1-bats.png`. Ask the user if it does not match.
+
+- [ ] 15. Implement core synthesized audio
+  - [ ] 15.1 Implement the audio engine in `src/audio/sfx.ts`
+    - `createAudioEngine()` starts the Web Audio context on first interaction and routes master gain through a 3.8 kHz lowpass; `play(event)` synthesizes coin (B5 then E6 square), shoot (falling square 1400->380 Hz), kill (noise pop + falling triangle), skullHit (short clank), playerHit (low noise + falling sawtooth), waveStart (rising four-note arpeggio), gameOver (falling four-note triangle)
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9_
+  - [ ] 15.2 Wire audio events into the render loop
+    - For each `GameEvent` from `step`, call `audio.play(event)`; start the context on the first key/click
+    - _Requirements: 19.1_
+
+- [ ] 16. Wire the spooky gameplay mechanics across layers
+  - [ ] 16.1 Wire the ghost-in-the-glass warning
+    - In render2d, fade a pale ghost face into the upper-left glass at strength `0.3 * danger` using radial gradients only (no canvas `filter: blur`); feed `state.danger` into the CRT glass layer; keep the ghost lingering during game over
+    - _Requirements: 17.2, 17.5_
+  - [ ] 16.2 Wire the hit = brownout mechanic across layers
+    - Feed `state.power` (and hit-driven glitch/shake) into the CRT shader, screen-driven lights, marquee, and buttons so the 0.7 s brownout and the last-life self-brownout dim them together
+    - _Requirements: 17.3, 17.4_
+  - [ ] 16.3 Enforce frame-budget and safety constraints in the loop
+    - Confirm `dt` is clamped to 0.05 on large frame gaps, the 8x6 sample buffer and light vectors/colors are reused (no per-frame garbage), only the listed lights and shadow-map sizes are used, and dust particles / volumetric beams are excluded
+    - _Requirements: 23.2, 23.3, 23.4, 23.5_
+  - [ ] 16.4 Checkpoint - compare the spooky mechanics against reference
+    - Trigger a near-dive and a player hit; confirm the ghost reflection and brownout read correctly against `02-play-night1-ghosts.png` (ghost formation / warning) and the overall play mood. Ask the user if it does not match.
+
+- [ ]* 17. OPTIONAL - Section 9 atmosphere (deferred, must not block the core)
+  - [ ]* 17.1 Implement the AtmosphereController in `src/scene/atmosphere.ts`
+    - No-op until enabled; reads existing state only. Every 20-40 s flicker one dead-machine screen with faint static and occasionally a dim ghost face under a second; drift moonlight intensity between 55% and 100%; buzz and briefly flicker off the EXIT sign; darken the room corners beyond base fog
+    - _Requirements: 20.1, 20.2, 20.3, 20.5_
+  - [ ]* 17.2 Implement the ambient audio module in `src/audio/ambient.ts`
+    - Optional add-on: two detuned low sines near 55 and 55.7 Hz plus a swelling filtered-noise wind bed and a distant low creak every 25-50 s
+    - _Requirements: 20.4_
+
+- [ ]* 18. OPTIONAL - Touch controls (deferred, must not block the core)
+  - [ ]* 18.1 Implement the TouchSource in `src/input/touch.ts`
+    - Optional `InputSource` with the same interface: left/right thirds move the player, the middle third fires; the core runs without it
+    - _Requirements: 21.1, 21.2_
+
+- [ ] 19. Final checkpoint - full core playable and green
+  - Ensure all unit and property tests pass and the core game plays fairly against all four reference screenshots, ask the user if questions arise.
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped for a faster MVP. Task 17
+  (Section 9 atmosphere) and task 18 (touch controls) are optional and must never
+  block the core.
+- The pure game simulation (tasks 2-6) and its property/unit tests (task 7) are
+  completed and verified green (task 8) **before any rendering** begins.
+- Each visual task ends with a checkpoint naming the exact reference screenshot(s)
+  in `docs/reference/` to compare against.
+- Each task references the specific requirement sub-clauses it implements.
+- Property tests validate the eight universal correctness properties from the
+  design; unit tests validate specific examples (scoring, formation layout,
+  screen-color averaging, `fitText`).
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1"] },
+    { "id": 1, "tasks": ["2.1"] },
+    { "id": 2, "tasks": ["2.2"] },
+    { "id": 3, "tasks": ["2.3", "3.1", "3.2"] },
+    { "id": 4, "tasks": ["3.3"] },
+    { "id": 5, "tasks": ["3.4", "4.1", "4.2", "4.3"] },
+    { "id": 6, "tasks": ["4.4", "5.1", "5.2", "5.3", "6.2"] },
+    { "id": 7, "tasks": ["6.1"] },
+    { "id": 8, "tasks": ["7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9"] },
+    { "id": 9, "tasks": ["8"] },
+    { "id": 10, "tasks": ["9.1"] },
+    { "id": 11, "tasks": ["9.2"] },
+    { "id": 12, "tasks": ["9.3"] },
+    { "id": 13, "tasks": ["9.4"] },
+    { "id": 14, "tasks": ["10.1"] },
+    { "id": 15, "tasks": ["10.2"] },
+    { "id": 16, "tasks": ["10.3"] },
+    { "id": 17, "tasks": ["11.1"] },
+    { "id": 18, "tasks": ["11.2"] },
+    { "id": 19, "tasks": ["11.3"] },
+    { "id": 20, "tasks": ["12.1"] },
+    { "id": 21, "tasks": ["12.2"] },
+    { "id": 22, "tasks": ["12.3"] },
+    { "id": 23, "tasks": ["13.1"] },
+    { "id": 24, "tasks": ["13.2", "13.3"] },
+    { "id": 25, "tasks": ["13.4"] },
+    { "id": 26, "tasks": ["13.5"] },
+    { "id": 27, "tasks": ["14.1", "14.2"] },
+    { "id": 28, "tasks": ["14.3"] },
+    { "id": 29, "tasks": ["14.4"] },
+    { "id": 30, "tasks": ["15.1"] },
+    { "id": 31, "tasks": ["15.2"] },
+    { "id": 32, "tasks": ["16.1", "16.2", "16.3"] },
+    { "id": 33, "tasks": ["16.4"] },
+    { "id": 34, "tasks": ["17.1", "17.2", "18.1"] },
+    { "id": 35, "tasks": ["19"] }
+  ]
+}
+```
