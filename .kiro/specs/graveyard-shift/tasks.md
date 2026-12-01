@@ -152,16 +152,16 @@ are optional and may be skipped for a faster MVP.
   - [x] 10.3 Checkpoint - compare the room against reference
     - Compare the dark room, blue checker floor, moonlight window pattern, and red EXIT glow against `01-attract-row.png`. Ask the user if it does not match.
 
-- [ ] 11. Build the hero and dead cabinets from code
-  - [ ] 11.1 Implement the cabinet geometry builder in `src/scene/cabinet.ts`
+- [x] 11. Build the hero and dead cabinets from code
+  - [x] 11.1 Implement the cabinet geometry builder in `src/scene/cabinet.ts`
     - Extrude side panels from the given profile at 3 cm thickness, inner faces `x = ±0.31`, orange T-molding `#ff6a1a` roughness 0.32; build body boxes in laminate `#0c0a10`
     - Build the marquee plane 0.60x0.206 at `y=1.74, z=0.2315` with "GRAVEYARD SHIFT" in Creepster via `fitText`, emissive intensity 1.9; bezel group at `(0, 1.35, 0.1475)` rotX `-0.2393` with the 0.62x0.484 bezel, 0.47x0.355 rounded-rect hole r0.02, and a 0.47x0.355 40x30-segment screen bulged up to 1.8 cm, 4 cm behind the bezel; expose `screenNormalWorld()`
     - Control panel group at `(0, 1.065, 0.2875)` rotX `+0.545` with a joystick tilting `±0.38` rad and three buttons purple `#8a3cff`/green `#2bff9a`/orange `#ff7a1a`; green fire button presses 4 mm and lights while firing; buttons pulse in sequence during attract; coin door brushed-metal 0.20x0.24 box at `y=0.62` with two glowing red "25c" slots and a red point light
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
-  - [ ] 11.2 Build the four dead cabinets using the same builder
+  - [x] 11.2 Build the four dead cabinets using the same builder
     - Instantiate dead variants at `x = ±0.95` and `x = ±1.9`, slightly yawed and z-offset, with unlit marquees "NEBULA 9"/"KRAKEN"/"ORBITAL"/"DUNGEON" in muted colors and dark glossy glass screens
     - _Requirements: 8.1, 8.2_
-  - [ ] 11.3 Checkpoint - compare the cabinets against reference
+  - [x] 11.3 Checkpoint - compare the cabinets against reference
     - Compare the hero cabinet (marquee, bezel text, control panel, coin-door glow) and flanking dead machines against `01-attract-row.png`, and the control panel/buttons against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
 - [ ] 12. Implement the CRT shader

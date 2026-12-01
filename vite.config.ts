@@ -19,6 +19,7 @@ export default defineConfig({
       "three/examples/jsm/postprocessing/OutputPass.js",
       "three/examples/jsm/postprocessing/ShaderPass.js",
       "three/examples/jsm/lights/RectAreaLightUniformsLib.js",
+      "three/examples/jsm/geometries/RoundedBoxGeometry.js",
     ],
   },
   build: {

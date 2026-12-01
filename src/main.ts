@@ -13,13 +13,15 @@ import {
   showWebGLUnavailable,
   type SceneRenderer,
 } from "./scene/renderer";
+import { buildArcade } from "./scene/arcade";
+import { buildCabinet } from "./scene/cabinet";
 import { buildRoom } from "./scene/room";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
-// post-processing stack (src/scene/renderer.ts) with the room (src/scene/room.ts).
-// The cabinet, CRT shader, screen-driven lights, camera rig, audio, and the real
-// src/input layer arrive in later tasks (11+).
+// post-processing stack (src/scene/renderer.ts) with the room (src/scene/room.ts)
+// and the hero cabinet (src/scene/cabinet.ts). The CRT shader, screen-driven
+// lights, camera rig, audio, and the real src/input layer arrive in later tasks.
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
 
 // -- Font loading ------------------------------------------------------------
@@ -158,15 +160,31 @@ if (sr) {
   // Its lights live in room.group.
   const room = buildRoom({ maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy() });
   sr.scene.add(room.group);
-  // TEMPORARY: a flat plane showing the game texture so the screen is not
-  // empty. Replaced by the hero cabinet's CRT screen in task 11/12.
-  const tempScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.64, 0.48),
-    new THREE.MeshBasicMaterial({ map: gameTex }),
-  );
-  tempScreen.position.set(0, 0.82, 0.1);
-  tempScreen.lookAt(0.75, 1.62, 3.15);
-  sr.scene.add(tempScreen);
+  // The hero cabinet (src/scene/cabinet.ts). Its screen shows gameTex through a
+  // basic material until the CRT shader replaces it (task 12). Live parts
+  // (joystick, buttons, coin slots, power dimming) are driven via
+  // hero.setFrame() once input/lighting land (tasks 13, 14, 16).
+  const hero = buildCabinet({
+    variant: "hero",
+    fontsReady,
+    screenTexture: gameTex,
+    maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy(),
+  });
+  sr.scene.add(hero.group);
+  // The four dead machines flanking the hero (src/scene/arcade.ts). Their
+  // contact-shadow decals move under them. `arcade.dead[i].screenMaterial` is
+  // the handle for flickering a dead screen (atmosphere task).
+  const arcade = buildArcade({
+    room,
+    fontsReady,
+    maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy(),
+  });
+  sr.scene.add(arcade.group);
+  // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
+  // e.g. `__gs.renderer.info.render.calls`.
+  if (import.meta.env.DEV) {
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room };
+  }
 }
 
 // -- Render loop -------------------------------------------------------------

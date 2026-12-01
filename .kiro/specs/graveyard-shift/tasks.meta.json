@@ -363,6 +363,49 @@
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796115890670
       }
+    ],
+    "11.1 Implement the cabinet geometry builder in `src/scene/cabinet.ts`": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796115900323
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796116904930
+      }
+    ],
+    "11.2 Build the four dead cabinets using the same builder": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796116905452
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796117335002
+      }
+    ],
+    "11.3 Checkpoint - compare the cabinets against reference": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796117335048
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796147467719
+      }
+    ],
+    "11. Build the hero and dead cabinets from code": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796147467759
+      }
     ]
   }
 }
