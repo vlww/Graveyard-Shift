@@ -124,7 +124,7 @@ are optional and may be skipped for a faster MVP.
   - Ensure all unit and property tests pass, ask the user if questions arise.
 
 - [ ] 9. Implement the 2D canvas renderer and game texture source
-  - [x] 9.1 Implement `src/game/render2d.ts` background, sprites, and HUD
+  - [-] 9.1 Implement `src/game/render2d.ts` background, sprites, and HUD
     - `createRenderer2D(fontsReady)` owns the 320x240 canvas/ctx (the only DOM file under `src/game/`); pre-render night-sky background once (gradient `#0a0520`->`#2a1450`->`#41205e`, pale-green moon, hills, graveyard skyline, dead tree); per frame draw twinkling stars and 2-3 fog bands
     - Draw sprites from `sprites.ts` (ghost/bat/skull/player lantern), flash enemies white within their hit-flash timer, draw bolts/shots; draw HUD SCORE/HI top, "NIGHT n" top right, lantern life icons bottom-left; spawn floating score popups and kill bursts
     - Never import Three.js and never mutate `GameState`

@@ -12,6 +12,19 @@ import { pointsFor } from "./scoring";
 /** White-flash-on-hit duration (seconds) applied to an enemy when a bolt hits. */
 export const FLASH_TIME = 0.12;
 
+/**
+ * Score-popup lifetime in seconds. The popup floats up and disappears after
+ * this long (design brief §7: "disappear after 0.8s"). `ScorePopup.t` counts
+ * DOWN from this value; the renderer's alpha is `clamp(t / POPUP_LIFETIME)`.
+ */
+export const POPUP_LIFETIME = 0.8;
+
+/**
+ * Kill-burst particle lifetime in seconds. `Burst.t` counts DOWN from this
+ * value; the renderer's alpha is `clamp(t / BURST_LIFETIME)`.
+ */
+export const BURST_LIFETIME = 0.5;
+
 /** Seconds of blinking invulnerability granted after the player is hit. */
 const INVULN_TIME = 2.4;
 /** Hit-brownout flicker duration (seconds); see power/brownout mechanic (§8). */
@@ -75,7 +88,7 @@ export function aabbOverlap(a: Rect, b: Rect): boolean {
 
 /** Spawn a floating "+points" popup at `pos` (plain data for the renderer). */
 function spawnScorePopup(s: GameState, pos: Vec2, value: number): void {
-  s.scorePopups.push({ pos: { x: pos.x, y: pos.y }, value, t: 0.9 });
+  s.scorePopups.push({ pos: { x: pos.x, y: pos.y }, value, t: POPUP_LIFETIME });
 }
 
 /** Spawn a small pixel-burst from a kill (plain data for the renderer). */
@@ -87,7 +100,7 @@ function spawnKillBurst(s: GameState, pos: Vec2): void {
     s.bursts.push({
       pos: { x: pos.x, y: pos.y },
       vel: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
-      t: 0.4,
+      t: BURST_LIFETIME,
       color: "#ffd27f",
     });
   }

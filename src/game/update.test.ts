@@ -324,6 +324,44 @@ describe("step — Property 8: update stability (Validates: Requirements 22.8)",
   });
 });
 
+describe("step — timers: coin delay and NIGHT banner (seconds via dt)", () => {
+  it("coin insert starts the first wave after COIN_DELAY, then banner holds for BANNER_TIME", () => {
+    // attract -> coinInserted on the insert-coin step.
+    let s = createInitialState(12340, 1);
+    s = step(s, { ...idleInput(), insertCoin: true }, MAX_DT).state;
+    expect(s.phase).toBe("coinInserted");
+
+    // Step with dt summing past COIN_DELAY (0.65 s) so startWave runs: phase
+    // becomes "night" with the banner freshly set to BANNER_TIME (2.0).
+    const dt = 0.05;
+    let coinElapsed = 0;
+    let guard = 0;
+    while (s.phase === "coinInserted" && guard++ < 1000) {
+      s = step(s, idleInput(), dt).state;
+      coinElapsed += dt;
+    }
+    expect(coinElapsed).toBeGreaterThanOrEqual(COIN_DELAY);
+    expect(s.phase).toBe("night");
+    // startWave sets bannerT = BANNER_TIME, and advanceBanner runs in the same
+    // step (phase is already "night"), so one dt has already been spent.
+    expect(s.bannerT).toBeCloseTo(BANNER_TIME - dt, 6);
+
+    // Step while bannerT is still above one dt: stays "night" with bannerT > 0.
+    // This brackets the transition from just UNDER BANNER_TIME elapsed.
+    while (s.bannerT > dt) {
+      s = step(s, idleInput(), dt).state;
+      expect(s.phase).toBe("night");
+      expect(s.bannerT).toBeGreaterThan(0);
+    }
+
+    // One more step crosses BANNER_TIME total: bannerT clamps to 0 and the
+    // phase flips to "playing".
+    s = step(s, idleInput(), dt).state;
+    expect(s.bannerT).toBe(0);
+    expect(s.phase).toBe("playing");
+  });
+});
+
 // Keep references used so unused-import lint never trips as the suite evolves.
 void COIN_DELAY;
 void BANNER_TIME;

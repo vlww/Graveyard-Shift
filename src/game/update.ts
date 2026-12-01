@@ -34,6 +34,7 @@ import {
   scheduleFormationFire,
 } from "./enemies";
 import { resolveCollisions } from "./collision";
+import { ageParticles } from "./particles";
 import { updateDanger } from "./danger";
 import { updatePower } from "./power";
 import { buildFormation } from "./waves";
@@ -285,6 +286,7 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
     updateDanger(s, dt); // ghost-in-the-glass signal, clamped [0,1]
     updatePower(s, dt); // brownout decay; last-life random dips, clamped [0,1]
     updateInvuln(s, dt);
+    ageParticles(s, dt); // float/decay score popups and kill bursts, remove dead
 
     // Wave clear: when the formation is fully destroyed, award the bonus and
     // roll straight into the next (higher-numbered) wave. A player hit that

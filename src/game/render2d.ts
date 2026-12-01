@@ -21,6 +21,7 @@
 
 import type { GameState, SpriteDef, Enemy } from "./types";
 import { GHOST, BAT, SKULL, LANTERN } from "./sprites";
+import { POPUP_LIFETIME, BURST_LIFETIME } from "./collision";
 import { fitText } from "./textfit";
 import type { TextMeasurer } from "./textfit";
 
@@ -186,11 +187,11 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
   // Compute and memoize the fitted title sizes the first time we have fonts.
   function ensureTitleSizes(): { graveyard: number; shift: number } {
     if (titleSizes) return titleSizes;
-    const pad = 16; // leave a margin inside the 320px width
-    const maxW = SCREEN_W - pad * 2;
-    const graveyard = fitText(measurer, "GRAVEYARD", maxW, TITLE_FONT_FAMILY, 72);
+    // Auto-fit each word to 270px wide, capped at 48px (design brief §7).
+    const maxW = 270;
+    const graveyard = fitText(measurer, "GRAVEYARD", maxW, TITLE_FONT_FAMILY, 48);
     // SHIFT is shorter; sizing it independently lets it read large like 04.
-    const shift = fitText(measurer, "SHIFT", maxW, TITLE_FONT_FAMILY, 72);
+    const shift = fitText(measurer, "SHIFT", maxW, TITLE_FONT_FAMILY, 48);
     titleSizes = { graveyard, shift };
     return titleSizes;
   }
@@ -215,16 +216,18 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.fillText(`HI ${pad6(state.hiScore)}`, SCREEN_W / 2, 6);
     c.restore();
 
-    // Stacked GRAVEYARD / SHIFT title with a vertical gradient + glow.
-    drawTitleWord(c, "GRAVEYARD", SCREEN_W / 2, 38, sizes.graveyard);
-    drawTitleWord(c, "SHIFT", SCREEN_W / 2, 70, sizes.shift);
+    // Stacked GRAVEYARD / SHIFT title with a vertical gradient + glow. The
+    // y-centers are spaced to keep both words (up to 48px) inside the canvas
+    // without overlapping or clipping (see 04-attract-title.png).
+    drawTitleWord(c, "GRAVEYARD", SCREEN_W / 2, 40, sizes.graveyard);
+    drawTitleWord(c, "SHIFT", SCREEN_W / 2, 78, sizes.shift);
 
     // Subtitle (Press Start 2P, small, light).
     c.save();
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#d8d2e8";
-    c.font = `7px ${HUD_FONT_FAMILY}`;
+    c.font = `8px ${HUD_FONT_FAMILY}`;
     c.fillText("THE NIGHT WATCH NEVER ENDS", SCREEN_W / 2, 100);
     c.restore();
 
@@ -236,7 +239,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#c8b8e0";
-    c.font = `7px ${HUD_FONT_FAMILY}`;
+    c.font = `8px ${HUD_FONT_FAMILY}`;
     c.fillText("DIVING FOES SCORE DOUBLE", SCREEN_W / 2, 168);
     c.restore();
 
@@ -258,16 +261,9 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c: CanvasRenderingContext2D,
     state: GameState,
   ): void {
-    ensureTitleSizes();
-    // Centered "NIGHT n" using the title treatment, as in 02/03.
-    const size = fitText(
-      measurer,
-      `NIGHT ${state.wave}`,
-      SCREEN_W - 40,
-      TITLE_FONT_FAMILY,
-      44,
-    );
-    drawTitleWord(c, `NIGHT ${state.wave}`, SCREEN_W / 2, SCREEN_H / 2, size);
+    // Centered "NIGHT n" using the title treatment at a fixed 30px (no
+    // auto-fit), as in 02/03.
+    drawTitleWord(c, `NIGHT ${state.wave}`, SCREEN_W / 2, SCREEN_H / 2, 30);
   }
 
   // -- GAME OVER -------------------------------------------------------------
@@ -282,14 +278,8 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.fillRect(0, 0, SCREEN_W, SCREEN_H);
     c.restore();
 
-    // "GAME OVER" in red Creepster, centered.
-    const size = fitText(
-      measurer,
-      "GAME OVER",
-      SCREEN_W - 40,
-      TITLE_FONT_FAMILY,
-      48,
-    );
+    // "GAME OVER" in red Creepster at a fixed 44px (no auto-fit), centered.
+    const size = 44;
     c.save();
     c.textAlign = "center";
     c.textBaseline = "middle";
@@ -776,7 +766,7 @@ function drawBursts(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.save();
   for (const b of bursts) {
     // Fade out over the particle's remaining lifetime (sim ages `t`).
-    const alpha = Math.max(0, Math.min(1, b.t));
+    const alpha = Math.max(0, Math.min(1, b.t / BURST_LIFETIME));
     ctx.globalAlpha = alpha;
     ctx.fillStyle = b.color;
     ctx.fillRect(Math.round(b.pos.x), Math.round(b.pos.y), 2, 2);
@@ -795,9 +785,9 @@ function drawScorePopups(
   ctx.save();
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
-  ctx.font = `6px ${HUD_FONT_FAMILY}`;
+  ctx.font = `8px ${HUD_FONT_FAMILY}`;
   for (const p of popups) {
-    const alpha = Math.max(0, Math.min(1, p.t));
+    const alpha = Math.max(0, Math.min(1, p.t / POPUP_LIFETIME));
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#ffe08a";
     ctx.fillText(String(p.value), Math.round(p.pos.x), Math.round(p.pos.y));
@@ -820,7 +810,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState): void {
   // SCORE label + value, top-left (orange).
   ctx.textAlign = "left";
   ctx.fillStyle = COLOR_SCORE;
-  ctx.font = `7px ${HUD_FONT_FAMILY}`;
+  ctx.font = `8px ${HUD_FONT_FAMILY}`;
   ctx.fillText("SCORE", 6, 6);
   ctx.font = `8px ${HUD_FONT_FAMILY}`;
   ctx.fillText(pad6(state.score), 6, 16);
@@ -828,7 +818,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState): void {
   // HI label + value, centered at top (orange, "012340" styling).
   ctx.textAlign = "center";
   ctx.fillStyle = COLOR_SCORE;
-  ctx.font = `7px ${HUD_FONT_FAMILY}`;
+  ctx.font = `8px ${HUD_FONT_FAMILY}`;
   ctx.fillText("HI", SCREEN_W / 2, 6);
   ctx.font = `8px ${HUD_FONT_FAMILY}`;
   ctx.fillText(pad6(state.hiScore), SCREEN_W / 2, 16);
@@ -836,7 +826,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState): void {
   // NIGHT n, top-right (mint).
   ctx.textAlign = "right";
   ctx.fillStyle = COLOR_NIGHT;
-  ctx.font = `7px ${HUD_FONT_FAMILY}`;
+  ctx.font = `8px ${HUD_FONT_FAMILY}`;
   ctx.fillText(`NIGHT ${state.wave}`, SCREEN_W - 6, 6);
 
   ctx.restore();
