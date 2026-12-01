@@ -5,7 +5,10 @@ import { createRenderer2D } from "./game/render2d";
 import { loadHiScore } from "./game/hiscore";
 import { createInitialState } from "./game/state";
 import { step } from "./game/update";
-import type { InputCommand } from "./game/types";
+import type { Phase } from "./game/types";
+import { createKeyboardMouse } from "./input";
+import { createCameraRig, type CameraRig } from "./scene/camera";
+import { createOverlay } from "./overlay";
 import {
   createLoadingCover,
   createRenderer,
@@ -32,8 +35,9 @@ import { bootLightLevel } from "./crt/barrel";
 // post-processing stack (src/scene/renderer.ts) with the room (src/scene/room.ts)
 // and the hero cabinet (src/scene/cabinet.ts). The hero screen uses the CRT
 // shader (src/crt/crtMaterial.ts). Screen-driven lights (src/scene/screenLight.ts)
-// follow the game image; the camera rig, audio, and the real src/input layer
-// arrive in later tasks.
+// follow the game image. Input comes from src/input (keyboard + mouse), the
+// camera from the rig (src/scene/camera.ts), and the DOM overlay from
+// src/overlay.ts. Audio arrives in a later task.
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
 
 // -- Font loading ------------------------------------------------------------
@@ -63,58 +67,6 @@ gameTex.generateMipmaps = false;
 const state0 = createInitialState(loadHiScore());
 let state = state0;
 
-// -- TEMPORARY keyboard input ------------------------------------------------
-//
-// TEMPORARY: this hand-rolled keyboard handling exists only so the pre-3D
-// checkpoint can exercise the attract/coin/play flow. It will be deleted and
-// replaced by the real `src/input` layer in task 14. `insertCoin` is
-// edge-triggered: it is true for exactly one frame on the keydown that
-// requested a coin, then cleared after the next `step`.
-
-const held = {
-  moveLeft: false,
-  moveRight: false,
-  fire: false,
-  toggleCamera: false,
-};
-let coinPulse = false;
-
-function isMoveLeft(code: string): boolean {
-  return code === "ArrowLeft" || code === "KeyA";
-}
-function isMoveRight(code: string): boolean {
-  return code === "ArrowRight" || code === "KeyD";
-}
-function isFire(code: string): boolean {
-  return code === "Space" || code === "KeyZ" || code === "KeyX";
-}
-function isCoin(code: string): boolean {
-  return code === "Enter" || code === "Space" || code === "Digit1";
-}
-
-window.addEventListener("keydown", (e: KeyboardEvent) => {
-  // Stop the page from scrolling on arrows / space.
-  if (e.code === "Space" || e.code.startsWith("Arrow")) {
-    e.preventDefault();
-  }
-  if (isMoveLeft(e.code)) held.moveLeft = true;
-  if (isMoveRight(e.code)) held.moveRight = true;
-  if (isFire(e.code)) held.fire = true;
-  if (e.code === "KeyC") held.toggleCamera = true;
-  // Edge-trigger the coin on the keydown itself (ignore auto-repeat).
-  if (isCoin(e.code) && !e.repeat) coinPulse = true;
-});
-
-window.addEventListener("keyup", (e: KeyboardEvent) => {
-  if (e.code === "Space" || e.code.startsWith("Arrow")) {
-    e.preventDefault();
-  }
-  if (isMoveLeft(e.code)) held.moveLeft = false;
-  if (isMoveRight(e.code)) held.moveRight = false;
-  if (isFire(e.code)) held.fire = false;
-  if (e.code === "KeyC") held.toggleCamera = false;
-});
-
 // -- 3D renderer -------------------------------------------------------------
 //
 // WebGL check first: without it, show a readable message and stop (brief §2).
@@ -127,7 +79,8 @@ host.replaceChildren();
 // (px,py,pz) looking at (tx,ty,tz) and keeps it FIXED, so visual checkpoints
 // can inspect off-frame elements (EXIT sign, floor cookie, ...).
 // IMPORTANT for later camera-rig tasks (task 14+): preserve this override.
-// When `debugCamFixed` is true the rig must not move or re-aim the camera.
+// When `debugCamFixed` is true the rig is fixed (rig.setFixed) and never moves
+// or re-aims the camera.
 function parseDebugCam(): number[] | null {
   if (!import.meta.env.DEV) return null;
   const raw = new URLSearchParams(window.location.search).get("cam");
@@ -144,19 +97,20 @@ function applyDebugCamOverride(camera: THREE.PerspectiveCamera): void {
   camera.position.set(px, py, pz);
   camera.lookAt(tx, ty, tz);
 }
+// The camera rig (brief §10) owns the camera the RenderPass draws. The renderer
+// keeps camera.aspect in sync with the container on resize.
+const rig: CameraRig = createCameraRig(undefined, "attract");
+if (debugCamFixed) {
+  rig.setFixed(true);
+  applyDebugCamOverride(rig.camera);
+}
 function startScene(): SceneRenderer | null {
   if (!isWebGLAvailable()) {
     showWebGLUnavailable(host);
     return null;
   }
-  // TEMPORARY placeholder camera at the attract view until the camera rig
-  // (task 14) owns it.
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 60);
-  camera.position.set(0.75, 1.62, 3.15);
-  camera.lookAt(0.02, 0.82, 0.1);
-  applyDebugCamOverride(camera);
   try {
-    return createRenderer(host, camera);
+    return createRenderer(host, rig.camera);
   } catch (err) {
     showWebGLUnavailable(host, String(err));
     return null;
@@ -209,7 +163,7 @@ if (sr) {
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, rig };
   }
 }
 
@@ -242,8 +196,24 @@ const heroFrame: CabinetFrame = { time: 0, power: 1, attract: true, joystick: 0,
 let frameNo = 0;
 /** Latest screen sample (the sampler returns the same object each call). */
 let lastSample: ScreenSample = createScreenSample();
-/** Reused per-frame input command (no per-frame allocation). */
-const cmd: InputCommand = { moveLeft: false, moveRight: false, fire: false, insertCoin: false, toggleCamera: false };
+/** Keyboard + mouse (src/input). A click on `[data-ui]` overlay elements is not a coin. */
+const input = createKeyboardMouse(window);
+/** Overlay chips; "C camera" toggles the rig view. */
+const overlay = sr ? createOverlay(document.body, () => rig.toggleView()) : null;
+/** Phase seen last frame, to detect gameOver -> attract (camera returns). */
+let prevPhase: Phase = state.phase;
+/** Smoothed joystick tilt in [-1, 1]. */
+let stick = 0;
+/** Joystick smoothing rate, 1/s (reaches ~95% in ~0.1 s). */
+const STICK_RATE = 30;
+/** Screen shake on a hit (brief §8), meters. */
+const HIT_SHAKE = 0.008;
+
+/** Coin-insert hook. Audio (task 15) plays the coin sound here. */
+function onCoinInserted(): void {
+  coinFlash = 1;
+  rig.setView("play");
+}
 
 function frame(now: number): void {
   // Clamp dt to the sim's maximum step (requirement 23.5) so a long pause
@@ -251,18 +221,12 @@ function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
 
-  cmd.moveLeft = held.moveLeft;
-  cmd.moveRight = held.moveRight;
-  cmd.fire = held.fire;
-  cmd.insertCoin = coinPulse;
-  cmd.toggleCamera = held.toggleCamera;
+  const cmd = input.poll();
+  if (cmd.toggleCamera) rig.toggleView();
 
   const result = step(state, cmd, dt);
   state = result.state;
   const events = result.events;
-
-  // Clear the one-frame coin pulse now that this step has consumed it.
-  coinPulse = false;
 
   // Explosion flashes go into the game canvas BEFORE draw/sample, so the warm
   // tint reaches the screen lights this frame (brief §5). Audio is a later task.
@@ -270,15 +234,30 @@ function frame(now: number): void {
   for (let i = 0; i < events.length; i++) {
     const kind = events[i]!.kind;
     if (kind === "explosionFlash") r2d.flash();
-    else if (kind === "coin") coinFlash = 1;
+    else if (kind === "coin") onCoinInserted();
+    else if (kind === "playerHit") rig.addShake(HIT_SHAKE);
   }
+
+  // The camera stays in the play view through game over and returns to the
+  // attract view when the sim goes back to attract.
+  const phase = state.phase;
+  if (phase !== prevPhase) {
+    if (phase === "attract" && prevPhase === "gameOver") rig.setView("attract");
+    prevPhase = phase;
+  }
+  const attractUi = phase === "attract" || phase === "coinInserted";
+  overlay?.setMode(attractUi ? "attract" : "play");
 
   r2d.draw(state);
   gameTex.needsUpdate = true;
 
   if (sr) {
-    if (bootStart < 0) bootStart = now;
     const time = now / 1000;
+    if (bootStart < 0) {
+      bootStart = now;
+      // Start exactly on the attract goal for this clock (no initial glide).
+      if (!rig.fixed) rig.snap(time);
+    }
     const bootSeconds = (now - bootStart) / 1000;
     bootLight = Math.max(bootLight, bootLightLevel(bootSeconds));
     if (lights && sampler) {
@@ -298,13 +277,16 @@ function frame(now: number): void {
     if (hero) {
       heroFrame.time = time;
       heroFrame.power = state.power;
-      heroFrame.attract = state.phase === "attract" || state.phase === "coinInserted";
-      // TEMPORARY input (replaced in task 14).
-      heroFrame.joystick = (held.moveRight ? 1 : 0) - (held.moveLeft ? 1 : 0);
-      heroFrame.firePressed = held.fire;
+      heroFrame.attract = attractUi;
+      const playing = !attractUi && phase !== "gameOver";
+      const stickGoal = playing ? (cmd.moveRight ? 1 : 0) - (cmd.moveLeft ? 1 : 0) : 0;
+      stick += (stickGoal - stick) * Math.min(1, dt * STICK_RATE);
+      heroFrame.joystick = stick;
+      heroFrame.firePressed = playing && cmd.fire;
       heroFrame.coinFlash = coinFlash;
       hero.setFrame(heroFrame);
     }
+    rig.update(input.mousePos(), dt, time);
     sr.setTime(time);
     sr.render();
     cover?.frameRendered();

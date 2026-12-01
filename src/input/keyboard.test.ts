@@ -1,0 +1,155 @@
+// Unit tests for keyboard/mouse input (task 14.2). The pure keymap reducer is
+// tested directly; createKeyboardMouse is exercised through Node's built-in
+// EventTarget with plain Events carrying KeyboardEvent/PointerEvent fields.
+import { describe, it, expect } from "vitest";
+import {
+  applyKey,
+  clearHeld,
+  consumeEdges,
+  createCommand,
+  createKeyState,
+  shouldPreventDefault,
+} from "./keymap";
+import { isUiTarget, normalizePointer } from "./mouse";
+import { createKeyboardMouse } from "./index";
+
+function poll(state = createKeyState()) {
+  return consumeEdges(state, createCommand());
+}
+
+describe("keymap reducer", () => {
+  it("maps held keys to move and fire", () => {
+    const cases: [string, "moveLeft" | "moveRight" | "fire"][] = [
+      ["ArrowLeft", "moveLeft"],
+      ["KeyA", "moveLeft"],
+      ["ArrowRight", "moveRight"],
+      ["KeyD", "moveRight"],
+      ["Space", "fire"],
+      ["KeyZ", "fire"],
+      ["KeyX", "fire"],
+    ];
+    for (const [code, action] of cases) {
+      const s = createKeyState();
+      applyKey(s, code, true, false);
+      expect(poll(s)[action]).toBe(true);
+      expect(poll(s)[action]).toBe(true); // held, not consumed
+      applyKey(s, code, false, false);
+      expect(poll(s)[action]).toBe(false);
+    }
+  });
+
+  it("keeps a held action while another key for it is still down", () => {
+    const s = createKeyState();
+    applyKey(s, "ArrowLeft", true, false);
+    applyKey(s, "KeyA", true, false);
+    applyKey(s, "KeyA", false, false);
+    expect(poll(s).moveLeft).toBe(true);
+    applyKey(s, "ArrowLeft", false, false);
+    expect(poll(s).moveLeft).toBe(false);
+  });
+
+  it("reports insertCoin for exactly one poll per press", () => {
+    for (const code of ["Enter", "Space", "Digit1", "Numpad1"]) {
+      const s = createKeyState();
+      applyKey(s, code, true, false);
+      expect(poll(s).insertCoin).toBe(true);
+      expect(poll(s).insertCoin).toBe(false);
+    }
+  });
+
+  it("reports toggleCamera for exactly one poll per press of C", () => {
+    const s = createKeyState();
+    applyKey(s, "KeyC", true, false);
+    const out = createCommand();
+    expect(consumeEdges(s, out).toggleCamera).toBe(true);
+    expect(consumeEdges(s, out).toggleCamera).toBe(false);
+  });
+
+  it("ignores auto-repeat keydowns for edges", () => {
+    const s = createKeyState();
+    applyKey(s, "Enter", true, false);
+    poll(s);
+    applyKey(s, "Enter", true, true);
+    applyKey(s, "KeyC", true, true);
+    const c = poll(s);
+    expect(c.insertCoin).toBe(false);
+    expect(c.toggleCamera).toBe(false);
+  });
+
+  it("clearHeld releases every held key but leaves pending edges", () => {
+    const s = createKeyState();
+    for (const code of ["ArrowLeft", "KeyD", "Space"]) applyKey(s, code, true, false);
+    clearHeld(s);
+    const c = poll(s);
+    expect([c.moveLeft, c.moveRight, c.fire]).toEqual([false, false, false]);
+    expect(c.insertCoin).toBe(true);
+  });
+
+  it("prevents default only for arrows and Space", () => {
+    for (const code of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"]) {
+      expect(shouldPreventDefault(code)).toBe(true);
+    }
+    for (const code of ["KeyA", "Enter", "KeyC", "Tab"]) {
+      expect(shouldPreventDefault(code)).toBe(false);
+    }
+  });
+});
+
+describe("mouse helpers", () => {
+  it("normalizes the pointer to [-1,1], x right, y up", () => {
+    const out = { x: 0, y: 0 };
+    expect(normalizePointer(0, 0, 800, 600, out)).toEqual({ x: -1, y: 1 });
+    expect(normalizePointer(800, 600, 800, 600, out)).toEqual({ x: 1, y: -1 });
+    expect(normalizePointer(400, 300, 800, 600, out)).toEqual({ x: 0, y: 0 });
+    expect(normalizePointer(-50, 900, 800, 600, out)).toEqual({ x: -1, y: -1 });
+  });
+
+  it("treats elements inside [data-ui] as overlay UI", () => {
+    expect(isUiTarget({ closest: () => ({}) } as unknown as EventTarget)).toBe(true);
+    expect(isUiTarget({ closest: () => null } as unknown as EventTarget)).toBe(false);
+    expect(isUiTarget(null)).toBe(false);
+  });
+});
+
+function fire(t: EventTarget, type: string, fields: Record<string, unknown>): Event {
+  const e = new Event(type, { cancelable: true });
+  Object.assign(e, fields);
+  t.dispatchEvent(e);
+  return e;
+}
+
+describe("createKeyboardMouse", () => {
+  it("polls a reused command and wires keys, blur, and clicks", () => {
+    const t = new EventTarget();
+    const src = createKeyboardMouse(t);
+    const first = src.poll();
+
+    const down = fire(t, "keydown", { code: "Space", repeat: false });
+    expect(down.defaultPrevented).toBe(true);
+    const c = src.poll();
+    expect(c).toBe(first);
+    expect(c.fire).toBe(true);
+    expect(c.insertCoin).toBe(true);
+    expect(src.poll().insertCoin).toBe(false);
+
+    expect(fire(t, "keydown", { code: "KeyA", repeat: false }).defaultPrevented).toBe(false);
+    fire(t, "blur", {});
+    expect(src.poll().fire).toBe(false);
+    expect(src.poll().moveLeft).toBe(false);
+
+    fire(t, "pointerdown", { button: 0, isPrimary: true, clientX: 0, clientY: 0 });
+    expect(src.poll().insertCoin).toBe(true);
+    fire(t, "pointerdown", { button: 2, isPrimary: true, clientX: 0, clientY: 0 });
+    expect(src.poll().insertCoin).toBe(false);
+
+    const pos = src.mousePos();
+    fire(t, "pointermove", { clientX: 0, clientY: 0 });
+    expect(src.mousePos()).toBe(pos);
+    expect(pos.x).toBe(-1);
+    expect(pos.y).toBe(1);
+
+    src.dispose();
+    fire(t, "keydown", { code: "KeyC", repeat: false });
+    expect(src.poll().toggleCamera).toBe(false);
+  });
+});

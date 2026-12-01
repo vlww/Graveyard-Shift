@@ -39,10 +39,19 @@ export function smoothFactor(dt: number): number {
  * The result is always finite.
  */
 export function smoothToward(current: number, target: number, k: number): number {
-  const t = Number.isFinite(target) ? target : Number.isFinite(current) ? current : 0;
-  if (!Number.isFinite(current)) return t;
-  const kk = clamp01(k);
-  return current + (t - current) * kk;
+  // Clamp to a sane range first so `t - current` cannot overflow to Infinity
+  // (light intensities live far inside +/-1e6).
+  const c = Number.isFinite(current) ? clampRange(current) : NaN;
+  const t = Number.isFinite(target) ? clampRange(target) : Number.isFinite(c) ? c : 0;
+  if (!Number.isFinite(c)) return t;
+  return c + (t - c) * clamp01(k);
+}
+
+/** Bound for `smoothToward` inputs; keeps the arithmetic finite. */
+export const SMOOTH_LIMIT = 1e6;
+
+function clampRange(v: number): number {
+  return v < -SMOOTH_LIMIT ? -SMOOTH_LIMIT : v > SMOOTH_LIMIT ? SMOOTH_LIMIT : v;
 }
 
 // -- Marquee flicker ---------------------------------------------------------

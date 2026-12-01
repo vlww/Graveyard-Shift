@@ -192,17 +192,17 @@ are optional and may be skipped for a faster MVP.
   - [x] 13.5 Checkpoint - compare screen-driven lighting against reference
     - Confirm the CRT glow is the dominant light source spilling onto the panel, bezel, floor, and flanking machines against `01-attract-row.png` and `02-play-night1-ghosts.png`. Ask the user if it does not match.
 
-- [ ] 14. Implement the camera rig and keyboard/mouse input
-  - [ ] 14.1 Implement the camera rig in `src/scene/camera.ts`
+- [x] 14. Implement the camera rig and keyboard/mouse input
+  - [x] 14.1 Implement the camera rig in `src/scene/camera.ts`
     - PerspectiveCamera FOV 38; attract view at `(0.75, 1.62, 3.15)` looking at `(0.02, 0.82, 0.10)` with slow drift and parallax `±0.35`/`±0.15` at lerp 1.1/s; play view at `(0.10, 1.53, 1.12)` looking at `(0.02, 1.27, 0.12)` with parallax `±0.07`/`±0.04` at lerp 2.2/s; `setView` and `update(mouse, dt)`
     - _Requirements: 18.1, 18.2, 18.3_
-  - [ ] 14.2 Implement keyboard/mouse input in `src/input/keyboard.ts` and `src/input/mouse.ts`
+  - [x] 14.2 Implement keyboard/mouse input in `src/input/keyboard.ts` and `src/input/mouse.ts`
     - `createKeyboardMouse(target)` maps arrows/A-D to move, Space/Z/X to fire, C to toggle camera, Enter/Space/1/click to insert coin; expose `poll()` and `mousePos()`; prevent arrow and space keys from scrolling
     - _Requirements: 18.4, 18.5, 18.6_
-  - [ ] 14.3 Wire input and the coin-insert camera glide into the loop
+  - [x] 14.3 Wire input and the coin-insert camera glide into the loop
     - Feed `poll()` into `step`; on a `coin` event flash the coin slots and glide the camera to the play view with the 0.65 s start delay; feed `mousePos()` into `rig.update`
     - _Requirements: 18.4_
-  - [ ] 14.4 Checkpoint - compare attract and play framing against reference
+  - [x] 14.4 Checkpoint - compare attract and play framing against reference
     - Compare the attract framing against `01-attract-row.png` / `04-attract-title.png` and the play framing against `02-play-night1-ghosts.png` / `03-play-night1-bats.png`. Ask the user if it does not match.
 
 - [ ] 15. Implement core synthesized audio

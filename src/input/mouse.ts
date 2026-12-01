@@ -1,0 +1,81 @@
+// Pointer listener: tracks the pointer for camera parallax and turns a primary
+// click/tap into an insert-coin edge ("click/tap in attract", brief §10).
+//
+// Clicks on overlay UI are ignored: any element that has (or sits inside) an
+// element with a `data-ui` attribute, e.g. the "C camera" chip, does not insert
+// a coin. On pointerleave the last position is kept; the camera rig's own lerp
+// smooths any jump when the pointer re-enters.
+import type { Vec2 } from "../game/types";
+import { requestCoin, type KeyState } from "./keymap";
+
+/**
+ * Normalize a client-space pointer position to [-1, 1] (x right-positive,
+ * y up-positive) relative to a `width` x `height` viewport. Writes into `out`.
+ */
+export function normalizePointer(
+  clientX: number,
+  clientY: number,
+  width: number,
+  height: number,
+  out: Vec2,
+): Vec2 {
+  const w = width > 0 ? width : 1;
+  const h = height > 0 ? height : 1;
+  const x = (clientX / w) * 2 - 1;
+  const y = 1 - (clientY / h) * 2;
+  out.x = x < -1 ? -1 : x > 1 ? 1 : x;
+  out.y = y < -1 ? -1 : y > 1 ? 1 : y;
+  return out;
+}
+
+/** True if the event target is overlay UI (element with/inside `[data-ui]`). */
+export function isUiTarget(target: EventTarget | null): boolean {
+  const el = target as { closest?: (sel: string) => unknown } | null;
+  return !!el && typeof el.closest === "function" && el.closest("[data-ui]") != null;
+}
+
+interface PointerLike {
+  clientX: number;
+  clientY: number;
+  button: number;
+  isPrimary?: boolean;
+  target: EventTarget | null;
+}
+
+function viewportSize(): { w: number; h: number } {
+  const g = globalThis as { innerWidth?: number; innerHeight?: number };
+  return { w: g.innerWidth ?? 1, h: g.innerHeight ?? 1 };
+}
+
+/** Attach pointer listeners to `target`, writing into `pos`. Returns dispose. */
+export function attachMouse(target: EventTarget, state: KeyState, pos: Vec2): () => void {
+  let w = 1;
+  let h = 1;
+  const refreshSize = (): void => {
+    const s = viewportSize();
+    w = s.w;
+    h = s.h;
+  };
+  refreshSize();
+  const onMove = (e: Event): void => {
+    const p = e as unknown as PointerLike;
+    normalizePointer(p.clientX, p.clientY, w, h, pos);
+  };
+  const onDown = (e: Event): void => {
+    const p = e as unknown as PointerLike;
+    if (p.button !== 0 || p.isPrimary === false) return;
+    if (isUiTarget(p.target)) return;
+    requestCoin(state);
+  };
+  const win = typeof window !== "undefined" ? window : undefined;
+
+  target.addEventListener("pointermove", onMove);
+  target.addEventListener("pointerdown", onDown);
+  win?.addEventListener("resize", refreshSize);
+
+  return () => {
+    target.removeEventListener("pointermove", onMove);
+    target.removeEventListener("pointerdown", onDown);
+    win?.removeEventListener("resize", refreshSize);
+  };
+}

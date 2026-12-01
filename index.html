@@ -23,6 +23,57 @@
         width: 100vw;
         height: 100vh;
       }
+      /* Overlay UI (brief §10, src/overlay.ts). */
+      .gs-overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        font-family: "Space Grotesk", system-ui, sans-serif;
+        color: rgba(236, 232, 245, 0.92);
+        z-index: 10;
+      }
+      .gs-title {
+        position: absolute;
+        top: 16px;
+        left: 18px;
+        font-size: 13px;
+        color: rgba(200, 196, 214, 0.55);
+        letter-spacing: 0.01em;
+      }
+      .gs-title b {
+        color: rgba(255, 255, 255, 0.92);
+        font-weight: 700;
+      }
+      .gs-chips {
+        position: absolute;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .gs-chip {
+        display: inline-block;
+        padding: 8px 12px;
+        font: 500 13px/1 "Space Grotesk", system-ui, sans-serif;
+        color: rgba(236, 232, 245, 0.88);
+        background: rgba(18, 14, 26, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+      }
+      .gs-key {
+        color: #ff9a3c;
+      }
+      .gs-button {
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      .gs-button:hover {
+        border-color: rgba(255, 255, 255, 0.28);
+      }
     </style>
   </head>
   <body>
