@@ -123,8 +123,8 @@ are optional and may be skipped for a faster MVP.
 - [x] 8. Checkpoint - pure game logic is green before any rendering
   - Ensure all unit and property tests pass, ask the user if questions arise.
 
-- [ ] 9. Implement the 2D canvas renderer and game texture source
-  - [-] 9.1 Implement `src/game/render2d.ts` background, sprites, and HUD
+- [x] 9. Implement the 2D canvas renderer and game texture source
+  - [x] 9.1 Implement `src/game/render2d.ts` background, sprites, and HUD
     - `createRenderer2D(fontsReady)` owns the 320x240 canvas/ctx (the only DOM file under `src/game/`); pre-render night-sky background once (gradient `#0a0520`->`#2a1450`->`#41205e`, pale-green moon, hills, graveyard skyline, dead tree); per frame draw twinkling stars and 2-3 fog bands
     - Draw sprites from `sprites.ts` (ghost/bat/skull/player lantern), flash enemies white within their hit-flash timer, draw bolts/shots; draw HUD SCORE/HI top, "NIGHT n" top right, lantern life icons bottom-left; spawn floating score popups and kill bursts
     - Never import Three.js and never mutate `GameState`
@@ -136,7 +136,7 @@ are optional and may be skipped for a faster MVP.
   - [x] 9.3 Wire the render loop skeleton in `src/main.ts`
     - Create the renderer, a 320x240 `CanvasTexture` (sRGB, linear filtering, no mipmaps), and the frame loop clamping `dt` to 0.05; call `step` then `draw` and set `needsUpdate`
     - _Requirements: 10.6, 23.5_
-  - [ ] 9.4 Checkpoint - compare the 2D game image against reference
+  - [x] 9.4 Checkpoint - compare the 2D game image against reference
     - Render the attract and play images to a visible canvas and compare against `04-attract-title.png` (attract title + point table) and `02-play-night1-ghosts.png` / `03-play-night1-bats.png` (HUD, formation, life icons). Ask the user if it does not match.
 
 - [ ] 10. Build the Three.js renderer, post-processing, and room

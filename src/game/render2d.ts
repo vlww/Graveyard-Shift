@@ -49,10 +49,15 @@ const SCREEN_H = 240;
 /** HUD / theme colors sampled from the reference screenshots. */
 const COLOR_SCORE = "#ff8a2a"; // orange SCORE + HI labels and digits
 const COLOR_NIGHT = "#8dffc0"; // mint "NIGHT n"
-const HUD_FONT_FAMILY = "Press Start 2P";
+// Family names are quoted (with a generic fallback) because they are spliced
+// into CSS font shorthands like `8px ${HUD_FONT_FAMILY}`. Unquoted
+// `8px Press Start 2P` is an INVALID shorthand ("2P" is not an identifier), and
+// canvas silently ignores invalid `ctx.font` assignments, so every HUD string
+// was drawn in whatever font was set last (the big Creepster title).
+const HUD_FONT_FAMILY = '"Press Start 2P", monospace';
 
 /** Display font for the big atmospheric titles (attract, banner, game over). */
-const TITLE_FONT_FAMILY = "Creepster";
+const TITLE_FONT_FAMILY = '"Creepster", fantasy';
 
 /** Title gradient stops (yellow at top -> orange at the base), matching 04. */
 const TITLE_TOP = "#ffe08a";
@@ -228,7 +233,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textBaseline = "middle";
     c.fillStyle = "#d8d2e8";
     c.font = `8px ${HUD_FONT_FAMILY}`;
-    c.fillText("THE NIGHT WATCH NEVER ENDS", SCREEN_W / 2, 100);
+    c.fillText("THE NIGHT WATCH NEVER ENDS", SCREEN_W / 2, 108);
     c.restore();
 
     // Point table with sprite icons: ghost 100, bat 150, skull 300.
@@ -240,7 +245,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textBaseline = "middle";
     c.fillStyle = "#c8b8e0";
     c.font = `8px ${HUD_FONT_FAMILY}`;
-    c.fillText("DIVING FOES SCORE DOUBLE", SCREEN_W / 2, 168);
+    c.fillText("DIVING FOES SCORE DOUBLE", SCREEN_W / 2, 182);
     c.restore();
 
     // Blinking INSERT COIN near the bottom (blink from sim time).
@@ -324,11 +329,12 @@ function get2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
 
 /** Cheap integer hash → [0,1). Stable per integer input. */
 function hash01(n: number): number {
-  // xorshift-ish scramble on a 32-bit int.
-  let x = n | 0;
-  x ^= x << 13;
-  x ^= x >>> 17;
-  x ^= x << 5;
+  // Murmur3-style 32-bit finalizer. (A bare xorshift leaves small inputs tiny,
+  // e.g. hash01(1) ~ 0.00006, which piled every star into the top-left pixel.)
+  let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  x ^= x >>> 16;
   // >>> 0 → unsigned, divide to [0,1).
   return (x >>> 0) / 4294967296;
 }
@@ -363,7 +369,7 @@ function renderBackground(): HTMLCanvasElement {
 
 function drawMoon(g: CanvasRenderingContext2D): void {
   const mx = 250;
-  const my = 62;
+  const my = 54;
   const r = 20;
 
   // Soft outer glow (large faint radial halo).
@@ -396,8 +402,12 @@ function drawMoon(g: CanvasRenderingContext2D): void {
   // A couple of faint craters for texture.
   g.fillStyle = "rgba(150,195,165,0.35)";
   g.beginPath();
+  // moveTo before each arc so the sub-paths are not joined by stray lines.
+  g.moveTo(mx + 5 + 3, my - 4);
   g.arc(mx + 5, my - 4, 3, 0, Math.PI * 2);
+  g.moveTo(mx - 6 + 2.2, my + 5);
   g.arc(mx - 6, my + 5, 2.2, 0, Math.PI * 2);
+  g.moveTo(mx + 2 + 1.6, my + 7);
   g.arc(mx + 2, my + 7, 1.6, 0, Math.PI * 2);
   g.fill();
 }
@@ -936,8 +946,8 @@ function drawPointTable(
   // Column anchors: icon on the left of center, text to its right.
   const iconRight = SCREEN_W / 2 - 24; // right edge of the icon column
   const textX = SCREEN_W / 2 - 14; // left edge of the "= nnn PTS" text
-  const y0 = 118;
-  const rowH = 14;
+  const y0 = 130;
+  const rowH = 16;
 
   ctx.save();
   ctx.textAlign = "left";
