@@ -139,17 +139,17 @@ are optional and may be skipped for a faster MVP.
   - [x] 9.4 Checkpoint - compare the 2D game image against reference
     - Render the attract and play images to a visible canvas and compare against `04-attract-title.png` (attract title + point table) and `02-play-night1-ghosts.png` / `03-play-night1-bats.png` (HUD, formation, life icons). Ask the user if it does not match.
 
-- [ ] 10. Build the Three.js renderer, post-processing, and room
-  - [ ] 10.1 Configure the renderer and post-processing in `src/scene/renderer.ts`
+- [x] 10. Build the Three.js renderer, post-processing, and room
+  - [x] 10.1 Configure the renderer and post-processing in `src/scene/renderer.ts`
     - WebGLRenderer with pixel ratio capped at 1.75, ACES Filmic tone mapping, exposure 1.15, PCF soft shadows; EffectComposer on a HalfFloat target with 4x MSAA in order RenderPass -> UnrealBloomPass (0.55/0.65/0.82) -> OutputPass -> custom film pass (grain ±0.035, vignette ~45%); call `RectAreaLightUniformsLib.init()`
     - Set background `#020104` and FogExp2 color `#040309` density 0.15
     - Add a WebGL-unavailable readable message and a "WARMING UP THE TUBE..." cover (Press Start 2P) that fades after first frames
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 5.3_
-  - [ ] 10.2 Build the room in `src/scene/room.ts`
+  - [x] 10.2 Build the room in `src/scene/room.ts`
     - 30x30 floor plane with a 4x4 checker texture `#4a4452`/`#2a2630` (albedo kept at or above `#20`) receiving shadows; back wall at `z = -1.25` with plaster gradient `#221d2a`->`#2e2736` and baseboard
     - EXIT sign emissive box at `(-3.4, 2.45, -1.2)` with red point light (1.2, range 3); moonlight SpotLight `#8096dc` intensity 140, distance 16, angle 0.42, penumbra 0.35, decay 1.4 at `(-4.2, 4.6, 3.2)` aimed at `(0.7, 0, -0.2)` with a 2x3 pane cookie and 2048 shadow map bias `-0.0004`; HemisphereLight `#1d1934`/`#050308` intensity 0.3; contact-shadow decals 1.25x1.35 under each machine
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
-  - [ ] 10.3 Checkpoint - compare the room against reference
+  - [x] 10.3 Checkpoint - compare the room against reference
     - Compare the dark room, blue checker floor, moonlight window pattern, and red EXIT glow against `01-attract-row.png`. Ask the user if it does not match.
 
 - [ ] 11. Build the hero and dead cabinets from code

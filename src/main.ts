@@ -6,16 +6,20 @@ import { loadHiScore } from "./game/hiscore";
 import { createInitialState } from "./game/state";
 import { step } from "./game/update";
 import type { InputCommand } from "./game/types";
+import {
+  createLoadingCover,
+  createRenderer,
+  isWebGLAvailable,
+  showWebGLUnavailable,
+  type SceneRenderer,
+} from "./scene/renderer";
+import { buildRoom } from "./scene/room";
 
-// Entry point. The full 3D wiring (Three.js scene, CRT shader, screen-driven
-// lights, camera, audio, and the real src/input layer) is built up in later
-// tasks (10+). This skeleton stands alone so the task 9.4 checkpoint can view
-// the pure sim: it runs `step`, paints the 320x240 game image with the 2D
-// renderer, and shows that canvas directly on the page (scaled up with crisp
-// pixels). A 320x240 CanvasTexture is created now so task 12's CRT material can
-// consume it unchanged; it is built here but not yet rendered through any
-// WebGL context (CanvasTexture construction needs no renderer).
-
+// Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
+// the 2D renderer into `gameTex`, and renders the 3D scene through the
+// post-processing stack (src/scene/renderer.ts) with the room (src/scene/room.ts).
+// The cabinet, CRT shader, screen-driven lights, camera rig, audio, and the real
+// src/input layer arrive in later tasks (11+).
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
 
 // -- Font loading ------------------------------------------------------------
@@ -33,8 +37,7 @@ const r2d = createRenderer2D(fontsReady);
 
 // 320x240 texture over the renderer's canvas. The CRT material (task 12) reads
 // this; configure it per design (§Three.js renderer): sRGB color space, linear
-// filtering, no mipmaps. Constructing the texture does not require a WebGL
-// context — it is uploaded lazily when a renderer first draws with it.
+// filtering, no mipmaps.
 const gameTex = new THREE.CanvasTexture(r2d.canvas);
 gameTex.colorSpace = THREE.SRGBColorSpace;
 gameTex.minFilter = THREE.LinearFilter;
@@ -98,48 +101,72 @@ window.addEventListener("keyup", (e: KeyboardEvent) => {
   if (e.code === "KeyC") held.toggleCamera = false;
 });
 
-// -- DOM mount ---------------------------------------------------------------
+// -- 3D renderer -------------------------------------------------------------
 //
-// Show the 320x240 game canvas directly on the page for the checkpoint: scale
-// it up with crisp pixels, center it on a dark background, and add a short hint
-// describing the temporary controls.
+// WebGL check first: without it, show a readable message and stop (brief §2).
+const host = document.getElementById("app") ?? document.body;
+host.replaceChildren();
 
-function mount(): void {
-  const host = document.getElementById("app") ?? document.body;
-  host.replaceChildren();
+// -- DEBUG camera override -----------------------------------------------------
+//
+// DEBUG ONLY (dev builds): `?cam=px,py,pz,tx,ty,tz` places the camera at
+// (px,py,pz) looking at (tx,ty,tz) and keeps it FIXED, so visual checkpoints
+// can inspect off-frame elements (EXIT sign, floor cookie, ...).
+// IMPORTANT for later camera-rig tasks (task 14+): preserve this override.
+// When `debugCamFixed` is true the rig must not move or re-aim the camera.
+function parseDebugCam(): number[] | null {
+  if (!import.meta.env.DEV) return null;
+  const raw = new URLSearchParams(window.location.search).get("cam");
+  if (!raw) return null;
+  const v = raw.split(",").map(Number);
+  return v.length === 6 && v.every(Number.isFinite) ? v : null;
+}
+const debugCam = parseDebugCam();
+/** True when the DEBUG `?cam=` override owns the camera. */
+export const debugCamFixed = debugCam !== null;
+function applyDebugCamOverride(camera: THREE.PerspectiveCamera): void {
+  if (!debugCam) return;
+  const [px, py, pz, tx, ty, tz] = debugCam as [number, number, number, number, number, number];
+  camera.position.set(px, py, pz);
+  camera.lookAt(tx, ty, tz);
+}
+function startScene(): SceneRenderer | null {
+  if (!isWebGLAvailable()) {
+    showWebGLUnavailable(host);
+    return null;
+  }
+  // TEMPORARY placeholder camera at the attract view until the camera rig
+  // (task 14) owns it.
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 60);
+  camera.position.set(0.75, 1.62, 3.15);
+  camera.lookAt(0.02, 0.82, 0.1);
+  applyDebugCamOverride(camera);
+  try {
+    return createRenderer(host, camera);
+  } catch (err) {
+    showWebGLUnavailable(host, String(err));
+    return null;
+  }
+}
 
-  const container = document.createElement("div");
-  container.style.cssText = [
-    "position:absolute",
-    "inset:0",
-    "display:flex",
-    "flex-direction:column",
-    "align-items:center",
-    "justify-content:center",
-    "gap:16px",
-    "background:#020104",
-  ].join(";");
+const sr = startScene();
+const cover = sr ? createLoadingCover(document.body) : null;
+cover?.dismissAfterFrames(4);
 
-  r2d.canvas.style.cssText = [
-    "width:768px", // 320 * 2.4, well within the 640-960 range
-    "height:576px", // 240 * 2.4, keep the 4:3 aspect
-    "image-rendering:pixelated",
-    "background:#000",
-    "box-shadow:0 0 40px rgba(120,60,200,0.35)",
-  ].join(";");
-
-  const hint = document.createElement("p");
-  hint.textContent =
-    "Enter = insert coin  ·  \u2190/\u2192 move  ·  Space = fire  (temporary 2D preview)";
-  hint.style.cssText = [
-    "margin:0",
-    "color:#8a7fb0",
-    "font:12px system-ui,sans-serif",
-    "letter-spacing:0.04em",
-  ].join(";");
-
-  container.append(r2d.canvas, hint);
-  host.append(container);
+if (sr) {
+  // The room: floor, back wall, EXIT sign, moonlight, ambient, contact shadows.
+  // Its lights live in room.group.
+  const room = buildRoom({ maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy() });
+  sr.scene.add(room.group);
+  // TEMPORARY: a flat plane showing the game texture so the screen is not
+  // empty. Replaced by the hero cabinet's CRT screen in task 11/12.
+  const tempScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.64, 0.48),
+    new THREE.MeshBasicMaterial({ map: gameTex }),
+  );
+  tempScreen.position.set(0, 0.82, 0.1);
+  tempScreen.lookAt(0.75, 1.62, 3.15);
+  sr.scene.add(tempScreen);
 }
 
 // -- Render loop -------------------------------------------------------------
@@ -166,7 +193,7 @@ function frame(now: number): void {
   // Clear the one-frame coin pulse now that this step has consumed it.
   coinPulse = false;
 
-  // Minimal event handling for the preview: pulse the renderer flash on an
+  // Minimal event handling for now: pulse the renderer flash on an
   // explosion. Audio and screen-driven lights are wired in later tasks.
   for (const e of events) {
     if (e.kind === "explosionFlash") r2d.flash?.();
@@ -175,8 +202,14 @@ function frame(now: number): void {
   r2d.draw(state);
   gameTex.needsUpdate = true;
 
+  if (sr) {
+    sr.setTime(now / 1000);
+    sr.render();
+    cover?.frameRendered();
+  }
+
   requestAnimationFrame(frame);
 }
 
-mount();
-requestAnimationFrame(frame);
+// No WebGL: the message is already shown; do not start the loop.
+if (sr) requestAnimationFrame(frame);
