@@ -124,16 +124,16 @@ are optional and may be skipped for a faster MVP.
   - Ensure all unit and property tests pass, ask the user if questions arise.
 
 - [ ] 9. Implement the 2D canvas renderer and game texture source
-  - [ ] 9.1 Implement `src/game/render2d.ts` background, sprites, and HUD
+  - [x] 9.1 Implement `src/game/render2d.ts` background, sprites, and HUD
     - `createRenderer2D(fontsReady)` owns the 320x240 canvas/ctx (the only DOM file under `src/game/`); pre-render night-sky background once (gradient `#0a0520`->`#2a1450`->`#41205e`, pale-green moon, hills, graveyard skyline, dead tree); per frame draw twinkling stars and 2-3 fog bands
     - Draw sprites from `sprites.ts` (ghost/bat/skull/player lantern), flash enemies white within their hit-flash timer, draw bolts/shots; draw HUD SCORE/HI top, "NIGHT n" top right, lantern life icons bottom-left; spawn floating score popups and kill bursts
     - Never import Three.js and never mutate `GameState`
     - _Requirements: 2.4, 11.1, 11.2, 11.4, 14.1, 14.4, 14.5_
-  - [ ] 9.2 Implement attract, NIGHT-banner, and game-over screens in render2d
+  - [x] 9.2 Implement attract, NIGHT-banner, and game-over screens in render2d
     - Attract: HI score, stacked GRAVEYARD/SHIFT title in Creepster via `fitText`, point table with sprites, "DIVING FOES SCORE DOUBLE", blinking "INSERT COIN"; NIGHT banner 2 s; GAME OVER in red Creepster over dimmed screen with final score for 5 s
     - Add a warm explosion flash to the image on `explosionFlash` events so the room pulses
     - _Requirements: 9.9, 16.1, 16.2, 16.3_
-  - [ ] 9.3 Wire the render loop skeleton in `src/main.ts`
+  - [x] 9.3 Wire the render loop skeleton in `src/main.ts`
     - Create the renderer, a 320x240 `CanvasTexture` (sRGB, linear filtering, no mipmaps), and the frame loop clamping `dt` to 0.05; call `step` then `draw` and set `needsUpdate`
     - _Requirements: 10.6, 23.5_
   - [ ] 9.4 Checkpoint - compare the 2D game image against reference

@@ -255,6 +255,42 @@
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796112499872
       }
+    ],
+    "9.1 Implement `src/game/render2d.ts` background, sprites, and HUD": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112510969
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112727598
+      }
+    ],
+    "9.2 Implement attract, NIGHT-banner, and game-over screens in render2d": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112731819
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112910584
+      }
+    ],
+    "9.3 Wire the render loop skeleton in `src/main.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112919568
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796113442531
+      }
     ]
   }
 }
