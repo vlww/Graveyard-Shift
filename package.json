@@ -1,0 +1,23 @@
+{
+  "name": "graveyard-shift",
+  "version": "0.0.0",
+  "description": "Graveyard Shift — a retro arcade shooter on a 3D CRT cabinet in an abandoned arcade. Kiroween 2026.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "fast-check": "^3.23.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

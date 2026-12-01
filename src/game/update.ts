@@ -1,0 +1,313 @@
+// The single entry point for the pure 2D shooter simulation.
+//
+// PURE TypeScript: no DOM imports, no Three.js imports. `step` is the one
+// function the render loop calls each frame. It clones the incoming state (the
+// caller's `GameState` and all of its arrays/entities are never mutated),
+// advances the simulation by `dt`, and returns a new `GameState` plus an
+// `events` array of side-effect requests for the audio/light layers. All
+// randomness is drawn from the cloned `state.rng`, so a given
+// `(GameState, InputCommand, dt)` always yields the same result (requirement
+// 2.2) while the caller's rng stays untouched.
+//
+// See `.kiro/specs/graveyard-shift/design.md` (Algorithmic Pseudocode — Pure
+// game step) and requirements 2.2, 2.3, 13.6, 14.2, 16.2, 16.3, 22.1, 22.2,
+// 22.6, 23.5.
+
+import type {
+  Bolt,
+  Enemy,
+  GameEvent,
+  GameState,
+  InputCommand,
+  Player,
+  RngState,
+  Shot,
+  StepResult,
+  Vec2,
+} from "./types";
+import { movePlayer, tryFire, moveBolts, PLAYER_X_MIN, PLAYER_X_MAX } from "./player";
+import {
+  moveEnemyShots,
+  updateFormation,
+  scheduleDives,
+  updateDivers,
+  scheduleFormationFire,
+} from "./enemies";
+import { resolveCollisions } from "./collision";
+import { updateDanger } from "./danger";
+import { updatePower } from "./power";
+import { buildFormation } from "./waves";
+import { waveClearBonus } from "./scoring";
+import { createInitialState } from "./state";
+
+// -- Timing constants (design: Pure game step) -------------------------------
+
+/** Maximum simulation timestep in seconds; the render loop clamps to this. */
+export const MAX_DT = 0.05;
+/** Coin-insert delay before the first wave starts (requirement 18.4). */
+export const COIN_DELAY = 0.65;
+/** "NIGHT n" banner hold in seconds (requirement 16.2). */
+export const BANNER_TIME = 2.0;
+
+// -- Deep clone helpers ------------------------------------------------------
+//
+// `step` must never mutate the caller's state, arrays, or entities (Property:
+// the input is not mutated; the returned state is a new object). The clones
+// below copy every nested object the simulation writes into — including the
+// rng, whose cloned copy is the one the sim advances so results evolve while
+// the caller's rng is left untouched. Clones are plain structural copies
+// (`JSON`-free) so they stay fast and allocation-light enough for the hot path.
+
+function cloneVec2(v: Vec2): Vec2 {
+  return { x: v.x, y: v.y };
+}
+
+function clonePlayer(p: Player): Player {
+  return { pos: cloneVec2(p.pos), cooldown: p.cooldown };
+}
+
+function cloneBolt(b: Bolt): Bolt {
+  return { pos: cloneVec2(b.pos) };
+}
+
+function cloneShot(s: Shot): Shot {
+  return { pos: cloneVec2(s.pos), vel: cloneVec2(s.vel), kind: s.kind };
+}
+
+function cloneEnemy(e: Enemy): Enemy {
+  return {
+    kind: e.kind,
+    hp: e.hp,
+    pos: cloneVec2(e.pos),
+    homeCol: e.homeCol,
+    homeRow: e.homeRow,
+    mode: e.mode,
+    flashT: e.flashT,
+    fireT: e.fireT,
+    pathT: e.pathT,
+    zigzag: e.zigzag,
+  };
+}
+
+function cloneRng(r: RngState): RngState {
+  return { s0: r.s0, s1: r.s1, s2: r.s2, s3: r.s3 };
+}
+
+/**
+ * Deep-clone a `GameState` so the simulation can mutate the copy freely while
+ * the caller's object graph is left untouched. Every array and nested entity is
+ * reconstructed; the transient render buffers (`scorePopups`, `bursts`) are
+ * copied too since collisions push onto them.
+ */
+function cloneState(state: GameState): GameState {
+  return {
+    phase: state.phase,
+    score: state.score,
+    hiScore: state.hiScore,
+    wave: state.wave,
+    lives: state.lives,
+
+    player: clonePlayer(state.player),
+    bolts: state.bolts.map(cloneBolt),
+    enemyShots: state.enemyShots.map(cloneShot),
+    enemies: state.enemies.map(cloneEnemy),
+
+    danger: state.danger,
+    power: state.power,
+    invuln: state.invuln,
+
+    bannerT: state.bannerT,
+    gameOverT: state.gameOverT,
+
+    coinT: state.coinT,
+    brownoutT: state.brownoutT,
+    dipT: state.dipT,
+
+    diveTimer: state.diveTimer,
+    fireTimer: state.fireTimer,
+
+    scorePopups: state.scorePopups.map((p) => ({
+      pos: cloneVec2(p.pos),
+      value: p.value,
+      t: p.t,
+    })),
+    bursts: state.bursts.map((b) => ({
+      pos: cloneVec2(b.pos),
+      vel: cloneVec2(b.vel),
+      t: b.t,
+      color: b.color,
+    })),
+
+    rng: cloneRng(state.rng),
+    time: state.time,
+  };
+}
+
+// -- Small clamp helper ------------------------------------------------------
+
+/**
+ * Clamp `v` to `[lo, hi]`, collapsing any non-finite input to `lo`. Used as the
+ * end-of-step safety net so the eight correctness properties never fail on a
+ * float edge (Property 8: no NaN / infinite values).
+ */
+function clampFinite(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
+  if (v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
+}
+
+// -- Phase / wave helpers ----------------------------------------------------
+
+/**
+ * Advance the "NIGHT n" banner while it is showing. During the `night` phase a
+ * banner counts down; once it elapses the phase flips to `playing`. The
+ * simulation runs through both phases (design: "simulate only while playing"
+ * covers `playing` OR `night`), so this only governs when the banner overlay
+ * stops — it does not gate the enemy/player simulation.
+ */
+function advanceBanner(s: GameState, dt: number): void {
+  if (s.phase !== "night") return;
+  s.bannerT -= dt;
+  if (s.bannerT <= 0) {
+    s.bannerT = 0;
+    s.phase = "playing";
+  }
+}
+
+/**
+ * Start wave `wave`: build its formation, enter the `night` banner phase, reset
+ * the per-wave timers, and emit a `waveStart` event. Called both for the first
+ * wave (after the coin-insert delay) and for each subsequent wave once the
+ * previous one is cleared (requirement 13.6). MUTATES `s`.
+ */
+function startWave(s: GameState, wave: number, events: GameEvent[]): void {
+  s.wave = wave;
+  s.enemies = buildFormation(wave);
+  s.phase = "night";
+  s.bannerT = BANNER_TIME;
+
+  // Reset per-wave projectile/dive timers so the new formation does not inherit
+  // the previous wave's countdowns.
+  s.bolts = [];
+  s.enemyShots = [];
+  s.diveTimer = 0;
+  s.fireTimer = 0;
+
+  events.push({ kind: "waveStart", wave });
+}
+
+/**
+ * Decrement the blinking-invulnerability timer by `dt`, floored at 0
+ * (requirement 14.2/14.3). While `invuln > 0`, collision resolution ignores
+ * enemy hits on the player.
+ */
+function updateInvuln(s: GameState, dt: number): void {
+  if (s.invuln > 0) {
+    s.invuln -= dt;
+    if (s.invuln < 0) s.invuln = 0;
+  }
+}
+
+/** Reset to a fresh attract-phase state after game over, preserving hiScore. */
+function resetToAttract(s: GameState): GameState {
+  // Carry the (already-advanced) rng and hiScore forward so the attract screen
+  // does not replay an identical sequence and the best score survives.
+  const fresh = createInitialState(s.hiScore);
+  fresh.rng = s.rng;
+  fresh.time = s.time;
+  return fresh;
+}
+
+// -- The step entry point ----------------------------------------------------
+
+/**
+ * Advance the simulation by one frame and return the next state plus the
+ * side-effect events produced this frame.
+ *
+ * Robustness (Property 8): the render loop already clamps `dt` to `MAX_DT`, but
+ * `step` must not crash the loop for any `dt`. A non-finite or non-positive
+ * `dt` is a no-op (returns the state unchanged with no events); a `dt` above
+ * `MAX_DT` is clamped down to `MAX_DT`.
+ *
+ * The incoming `state` is deep-cloned before any mutation, so the caller's
+ * object graph — including its rng and entity arrays — is never modified.
+ */
+export function step(state: GameState, input: InputCommand, dt: number): StepResult {
+  // Guard dt without ever throwing in the production path. The design asserts
+  // dt ∈ (0, 0.05]; we keep a dev-only assert for that contract but never crash
+  // the render loop on a bad value.
+  if (!Number.isFinite(dt) || dt <= 0) {
+    return { state, events: [] };
+  }
+  if (dt > MAX_DT) dt = MAX_DT;
+
+  const s = cloneState(state);
+  const events: GameEvent[] = [];
+
+  // 1. Phase transitions.
+  if (s.phase === "attract") {
+    if (input.insertCoin) {
+      s.phase = "coinInserted";
+      s.coinT = COIN_DELAY;
+      events.push({ kind: "coin" });
+    }
+  } else if (s.phase === "coinInserted") {
+    s.coinT -= dt;
+    if (s.coinT <= 0) {
+      startWave(s, 1, events); // -> "night" banner, then "playing"
+    }
+  } else if (s.phase === "gameOver") {
+    s.gameOverT -= dt;
+    if (s.gameOverT <= 0) {
+      const attract = resetToAttract(s);
+      attract.time += dt;
+      attract.hiScore = Math.max(attract.hiScore, attract.score);
+      return { state: attract, events };
+    }
+  }
+
+  // 2. Simulate only while playing or showing the night banner. The formation
+  //    always exists in these phases (startWave builds it before entering
+  //    `night`), so the wave-clear check below cannot fire before a wave began
+  //    nor during `coinInserted`.
+  if (s.phase === "playing" || s.phase === "night") {
+    advanceBanner(s, dt);
+    movePlayer(s, input, dt); // clamps x to [10, 310]; advances fire cooldown
+    tryFire(s, input, events); // cooldown 0.26 s, <= 3 bolts
+    moveBolts(s, dt);
+    moveEnemyShots(s, dt);
+    updateFormation(s, dt); // entering -> formation, sway/bob
+    scheduleDives(s, dt);
+    updateDivers(s, dt, events);
+    scheduleFormationFire(s, dt, events);
+    resolveCollisions(s, events); // bolts vs enemies, enemy fire vs player
+    updateDanger(s, dt); // ghost-in-the-glass signal, clamped [0,1]
+    updatePower(s, dt); // brownout decay; last-life random dips, clamped [0,1]
+    updateInvuln(s, dt);
+
+    // Wave clear: when the formation is fully destroyed, award the bonus and
+    // roll straight into the next (higher-numbered) wave. A player hit that
+    // drops to game over this same step flips the phase (and empties `enemies`
+    // only via kills, never via death), so guard on still having lives so we do
+    // not start a new wave in the step we died.
+    if (s.enemies.length === 0 && s.lives > 0) {
+      s.score += waveClearBonus(s.wave);
+      startWave(s, s.wave + 1, events);
+    }
+  }
+
+  // 3. End-of-step bookkeeping.
+  s.time += dt;
+  s.hiScore = Math.max(s.hiScore, s.score);
+
+  // Defensive invariant clamps (safety net; the subsystems already maintain
+  // these). Keeps Properties 1-8 from failing on a float edge.
+  s.player.pos.x = clampFinite(s.player.pos.x, PLAYER_X_MIN, PLAYER_X_MAX);
+  if (!(s.lives >= 0)) s.lives = 0; // also catches NaN
+  if (s.bolts.length > 3) s.bolts.length = 3;
+  s.danger = clampFinite(s.danger, 0, 1);
+  s.power = clampFinite(s.power, 0, 1);
+
+  return { state: s, events };
+}

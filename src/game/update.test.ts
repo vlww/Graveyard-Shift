@@ -1,0 +1,329 @@
+// Property-based tests for the pure game step (task 7, Properties 1-8).
+//
+// These exercise `step` over randomized InputCommand sequences and dt values,
+// using fast-check. Because `src/game/` is pure and seeded by `RngState`, a
+// given (seed, inputs, dts) always yields the same run, so counterexamples
+// shrink and reproduce. See the design "Correctness Properties" section.
+
+import { describe, it, expect } from "vitest";
+import fc from "fast-check";
+
+import { step, COIN_DELAY, BANNER_TIME } from "./update";
+import { createInitialState } from "./state";
+import { waveClearBonus } from "./scoring";
+import type { GameState, InputCommand } from "./types";
+
+// -- Helpers -----------------------------------------------------------------
+
+const MAX_DT = 0.05;
+
+/** A no-op input (nothing pressed). */
+function idleInput(): InputCommand {
+  return {
+    moveLeft: false,
+    moveRight: false,
+    fire: false,
+    insertCoin: false,
+    toggleCamera: false,
+  };
+}
+
+/**
+ * Drive a fresh state from "attract" into "playing" deterministically for the
+ * given seed. Insert a coin, step past the coin delay into the NIGHT banner,
+ * then past the banner into "playing". Returns a state whose phase is
+ * "playing" with a live formation.
+ */
+function freshPlaying(seed: number): GameState {
+  let s = createInitialState(12340, seed);
+
+  // attract -> coinInserted
+  s = step(s, { ...idleInput(), insertCoin: true }, MAX_DT).state;
+  expect(s.phase).toBe("coinInserted");
+
+  // Step through the coin delay (coinT = COIN_DELAY) until the first wave
+  // starts (phase -> "night").
+  let guard = 0;
+  while (s.phase === "coinInserted" && guard++ < 1000) {
+    s = step(s, idleInput(), MAX_DT).state;
+  }
+  expect(s.phase).toBe("night");
+
+  // Step through the NIGHT banner (bannerT = BANNER_TIME) into "playing".
+  guard = 0;
+  while (s.phase === "night" && guard++ < 1000) {
+    s = step(s, idleInput(), MAX_DT).state;
+  }
+  expect(s.phase).toBe("playing");
+  return s;
+}
+
+// -- fast-check arbitraries --------------------------------------------------
+
+/** A 32-bit seed. */
+const seedArb = fc.integer({ min: 0, max: 0xffffffff });
+
+/** A single InputCommand. */
+const inputArb: fc.Arbitrary<InputCommand> = fc.record({
+  moveLeft: fc.boolean(),
+  moveRight: fc.boolean(),
+  fire: fc.boolean(),
+  insertCoin: fc.boolean(),
+  toggleCamera: fc.boolean(),
+});
+
+/** A dt strictly in (0, 0.05]. */
+const dtArb = fc
+  .double({ min: Number.MIN_VALUE, max: MAX_DT, noNaN: true })
+  .filter((d) => d > 0 && d <= MAX_DT);
+
+/** A sequence of (input, dt) steps. */
+const sequenceArb = fc.array(fc.tuple(inputArb, dtArb), {
+  minLength: 1,
+  maxLength: 80,
+});
+
+// -- Numeric walkers (for Property 8) ----------------------------------------
+
+/** True if any number reachable in `value` is NaN or non-finite. */
+function hasBadNumber(value: unknown, seen = new Set<unknown>()): boolean {
+  if (typeof value === "number") return !Number.isFinite(value);
+  if (value === null || typeof value !== "object") return false;
+  if (seen.has(value)) return false;
+  seen.add(value);
+  for (const v of Object.values(value as Record<string, unknown>)) {
+    if (hasBadNumber(v, seen)) return true;
+  }
+  return false;
+}
+
+/** Assert the shared invariants hold on a post-step state. */
+function assertInvariants(s: GameState): void {
+  // Property 3: player x in [10, 310].
+  expect(s.player.pos.x).toBeGreaterThanOrEqual(10);
+  expect(s.player.pos.x).toBeLessThanOrEqual(310);
+  // Property 4: bolt cap.
+  expect(s.bolts.length).toBeLessThanOrEqual(3);
+  // Property 5: no dead enemy lingers.
+  expect(s.enemies.every((e) => e.hp > 0)).toBe(true);
+  // Property 7: danger in [0, 1].
+  expect(s.danger).toBeGreaterThanOrEqual(0);
+  expect(s.danger).toBeLessThanOrEqual(1);
+  // Lives floor.
+  expect(s.lives).toBeGreaterThanOrEqual(0);
+}
+
+// ---------------------------------------------------------------------------
+
+describe("step — Property 1: score monotonicity (Validates: Requirements 22.1)", () => {
+  it("score never decreases across a step, except when a game resets to attract", () => {
+    fc.assert(
+      fc.property(seedArb, sequenceArb, (seed, seq) => {
+        let s = freshPlaying(seed);
+        for (const [input, dt] of seq) {
+          const prevScore = s.score;
+          const prevPhase = s.phase;
+          const next = step(s, input, dt).state;
+          // The only path that lowers score is the gameOver -> attract reset,
+          // which rebuilds a fresh state (score 0). Within a single game score
+          // is monotonic.
+          const resetToAttract = prevPhase === "gameOver" && next.phase === "attract";
+          if (!resetToAttract) {
+            expect(next.score).toBeGreaterThanOrEqual(prevScore);
+          }
+          s = next;
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe("step — Property 2: lives floor and game-over trigger (Validates: Requirements 22.2)", () => {
+  it("lives >= 0 always, and gameOver holds exactly when lives hit 0", () => {
+    fc.assert(
+      fc.property(seedArb, sequenceArb, (seed, seq) => {
+        let s = freshPlaying(seed);
+        for (const [input, dt] of seq) {
+          const next = step(s, input, dt).state;
+          expect(next.lives).toBeGreaterThanOrEqual(0);
+
+          // While actively playing with lives remaining, we must not be in
+          // gameOver. When lives reach 0 during play, the phase must be
+          // gameOver (the hit that drops lives to 0 flips the phase in the same
+          // step). Note the gameOver screen later resets to a fresh attract
+          // state (lives 3), so only assert the biconditional for the play /
+          // night / gameOver phases driven by the simulation.
+          if (next.phase === "playing" || next.phase === "night") {
+            expect(next.lives).toBeGreaterThan(0);
+          }
+          if (next.phase === "gameOver") {
+            expect(next.lives).toBe(0);
+          }
+          s = next;
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe("step — Property 3: player bounds (Validates: Requirements 22.3)", () => {
+  it("player.pos.x stays within [10, 310] after any step", () => {
+    fc.assert(
+      fc.property(seedArb, sequenceArb, (seed, seq) => {
+        let s = freshPlaying(seed);
+        for (const [input, dt] of seq) {
+          s = step(s, input, dt).state;
+          expect(s.player.pos.x).toBeGreaterThanOrEqual(10);
+          expect(s.player.pos.x).toBeLessThanOrEqual(310);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe("step — Property 4: bolt cap (Validates: Requirements 22.4)", () => {
+  it("bolts.length never exceeds 3 after any step", () => {
+    fc.assert(
+      fc.property(seedArb, sequenceArb, (seed, seq) => {
+        let s = freshPlaying(seed);
+        for (const [input, dt] of seq) {
+          s = step(s, input, dt).state;
+          expect(s.bolts.length).toBeLessThanOrEqual(3);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe("step — Property 5: no dead enemies linger (Validates: Requirements 22.5)", () => {
+  it("no enemy with hp <= 0 remains after any step", () => {
+    fc.assert(
+      fc.property(seedArb, sequenceArb, (seed, seq) => {
+        let s = freshPlaying(seed);
+        for (const [input, dt] of seq) {
+          s = step(s, input, dt).state;
+          expect(s.enemies.every((e) => e.hp > 0)).toBe(true);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe("step — Property 6: wave progression (Validates: Requirements 22.6)", () => {
+  it("clearing all enemies awards waveClearBonus(wave) and starts wave+1", () => {
+    fc.assert(
+      fc.property(seedArb, dtArb, (seed, dt) => {
+        const base = freshPlaying(seed);
+        // Force an empty formation to model a cleared wave. step reads enemies
+        // via the public API; we mutate a copy's enemies to [] and step once.
+        const cleared: GameState = {
+          ...base,
+          enemies: [],
+          bolts: [],
+          enemyShots: [],
+        };
+        const prevWave = cleared.wave;
+        const prevScore = cleared.score;
+
+        const next = step(cleared, idleInput(), dt).state;
+
+        // Wave advances by exactly 1 and the bonus for the previous wave is
+        // awarded. startWave then enters the NIGHT banner for the next wave.
+        expect(next.wave).toBe(prevWave + 1);
+        expect(next.score).toBe(prevScore + waveClearBonus(prevWave));
+        expect(next.enemies.length).toBeGreaterThan(0);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it("a wave with enemies remaining does not advance the wave number", () => {
+    fc.assert(
+      fc.property(seedArb, dtArb, (seed, dt) => {
+        const s = freshPlaying(seed);
+        // The fresh formation still has enemies, so the wave must not advance.
+        expect(s.enemies.length).toBeGreaterThan(0);
+        const next = step(s, idleInput(), dt).state;
+        if (next.enemies.length > 0) {
+          expect(next.wave).toBe(s.wave);
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
+});
+
+describe("step — Property 7: danger range (Validates: Requirements 22.7)", () => {
+  it("danger stays within [0, 1] after any step", () => {
+    fc.assert(
+      fc.property(seedArb, sequenceArb, (seed, seq) => {
+        let s = freshPlaying(seed);
+        for (const [input, dt] of seq) {
+          s = step(s, input, dt).state;
+          expect(s.danger).toBeGreaterThanOrEqual(0);
+          expect(s.danger).toBeLessThanOrEqual(1);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe("step — Property 8: update stability (Validates: Requirements 22.8)", () => {
+  it("produces no NaN / infinite values and holds all invariants for any dt in (0, 0.05]", () => {
+    fc.assert(
+      fc.property(seedArb, sequenceArb, (seed, seq) => {
+        let s = freshPlaying(seed);
+        for (const [input, dt] of seq) {
+          s = step(s, input, dt).state;
+          expect(hasBadNumber(s)).toBe(false);
+          assertInvariants(s);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it("does not mutate the input state and returns a distinct object", () => {
+    fc.assert(
+      fc.property(seedArb, inputArb, dtArb, (seed, input, dt) => {
+        const s = freshPlaying(seed);
+        const before = JSON.stringify(s);
+        const result = step(s, input, dt);
+        const after = JSON.stringify(s);
+        // Input untouched.
+        expect(after).toBe(before);
+        // Returned state is a new object.
+        expect(result.state).not.toBe(s);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it("stepping a deeply-frozen state does not throw and leaves it unchanged", () => {
+    // A frozen input would throw if step tried to mutate it in place.
+    const deepFreeze = <T>(obj: T): T => {
+      if (obj && typeof obj === "object") {
+        for (const v of Object.values(obj)) deepFreeze(v);
+        Object.freeze(obj);
+      }
+      return obj;
+    };
+    fc.assert(
+      fc.property(seedArb, inputArb, dtArb, (seed, input, dt) => {
+        const s = deepFreeze(freshPlaying(seed));
+        expect(() => step(s, input, dt)).not.toThrow();
+      }),
+      { numRuns: 100 },
+    );
+  });
+});
+
+// Keep references used so unused-import lint never trips as the suite evolves.
+void COIN_DELAY;
+void BANNER_TIME;

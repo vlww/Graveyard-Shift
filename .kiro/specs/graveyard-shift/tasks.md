@@ -19,7 +19,7 @@ are optional and may be skipped for a faster MVP.
 
 ## Tasks
 
-- [ ] 1. Scaffold the Vite + TypeScript project and tooling
+- [x] 1. Scaffold the Vite + TypeScript project and tooling
   - Initialize a Vite + TypeScript project with `index.html` and `src/main.ts`; no UI or CSS framework
   - Add `three` to `package.json` as the exact pinned string `"three": "0.187.0"` (no `^` or `~`)
   - Add Vitest and fast-check as dev dependencies and a `vitest.config.ts`; add scripts `dev`, `build`, `preview`, `test` (test uses `--run` for single execution)
@@ -28,70 +28,70 @@ are optional and may be skipped for a faster MVP.
   - Add a `loadFonts(families, timeoutMs)` helper that awaits `document.fonts.load` per face with a 3 s timeout fallback and resolves even on failure
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.5, 3.1, 3.2_
 
-- [ ] 2. Implement pure game data model and deterministic PRNG
-  - [ ] 2.1 Define core types and state shapes in `src/game/state.ts` and `src/game/types.ts`
+- [x] 2. Implement pure game data model and deterministic PRNG
+  - [x] 2.1 Define core types and state shapes in `src/game/state.ts` and `src/game/types.ts`
     - Declare `Phase`, `GameState`, `StepResult`, `GameEvent`, `Enemy`, `Player`, `Bolt`, `Shot`, `Vec2`, `Rect`, `RgbLinear`, `SpriteDef`, `RngState`, `InputCommand`
     - Add `createInitialState()` returning the `attract` phase with 3 lives, score 0, and hiScore seeded from persistence
     - Ensure no DOM and no Three.js import appears anywhere under `src/game/`
     - _Requirements: 2.1, 2.2, 14.1_
-  - [ ] 2.2 Implement the deterministic PRNG in `src/game/rng.ts`
+  - [x] 2.2 Implement the deterministic PRNG in `src/game/rng.ts`
     - Implement a seedable `RngState` with `nextFloat`, `randomBetween`, and `roll` that mutate only the passed state
     - _Requirements: 2.2_
   - [ ]* 2.3 Write unit tests for PRNG determinism
     - Assert the same seed yields the same sequence and that no global `Math.random` is used
     - _Requirements: 2.2_
 
-- [ ] 3. Implement scoring, high-score persistence, and collision helpers
-  - [ ] 3.1 Implement `src/game/scoring.ts`
+- [x] 3. Implement scoring, high-score persistence, and collision helpers
+  - [x] 3.1 Implement `src/game/scoring.ts`
     - `pointsFor(enemy, diving)` returns 100/150/300 with diving doubling; `waveClearBonus(wave)` returns `500 * wave`
     - _Requirements: 13.4, 14.5, 13.6_
-  - [ ] 3.2 Implement high-score tracking and persistence in `src/game/hiscore.ts`
+  - [x] 3.2 Implement high-score tracking and persistence in `src/game/hiscore.ts`
     - Track hiScore as `max(score, stored)`; persist to `localStorage` through try/catch; fall back to default `12340`; treat the stored value as untrusted and clamp to a number
     - _Requirements: 15.1, 15.2, 15.3, 23.6_
-  - [ ] 3.3 Implement `src/game/collision.ts`
+  - [x] 3.3 Implement `src/game/collision.ts`
     - `aabbOverlap(a, b)` and `resolveCollisions(state, events)`: bolts vs enemies (hp, flash, score, kill/skullHit events), enemy shots/divers vs player gated on invulnerability, remove dead enemies
     - _Requirements: 12.4, 13.4, 14.2, 14.3, 22.5_
   - [ ]* 3.4 Write unit tests for scoring and collision
     - Test `pointsFor` values and diving doubling, `waveClearBonus`, `aabbOverlap` edge cases
     - _Requirements: 13.4, 13.6, 14.5_
 
-- [ ] 4. Implement waves, sprites data, player control, and firing
-  - [ ] 4.1 Implement `src/game/waves.ts`
+- [x] 4. Implement waves, sprites data, player control, and firing
+  - [x] 4.1 Implement `src/game/waves.ts`
     - `buildFormation(wave)` builds the 4x8 grid at `x = 69 + 26*col`, `y = 34 + 19*row` with ghosts/bats/skulls by row and night; `formationOffset(time)` returns sway `sin(0.7t)*18` and bob; `pickDiver(state)` selects a diver index or none
     - _Requirements: 13.1, 13.2_
-  - [ ] 4.2 Implement `src/game/sprites.ts`
+  - [x] 4.2 Implement `src/game/sprites.ts`
     - Define string-grid sprites: 10x10 mint ghost, 12x7 purple bat with red eyes, 10x9 bone skull, 11x11 player lantern, with palettes and frames; pure data, no canvas
     - _Requirements: 11.3_
-  - [ ] 4.3 Implement player movement and firing in `src/game/player.ts`
+  - [x] 4.3 Implement player movement and firing in `src/game/player.ts`
     - Keep player at `y = 214`, clamp `x` to `[10, 310]`, move at 125 px/s; fire spawns a bolt at 250 px/s with a 0.26 s cooldown and at most 3 bolts
     - _Requirements: 12.1, 12.2, 12.3, 12.4_
   - [ ]* 4.4 Write unit tests for formation layout
     - Assert `buildFormation` returns a 4x8 grid at the specified coordinates with correct kinds per row/night
     - _Requirements: 13.1_
 
-- [ ] 5. Implement enemy behavior, danger, and power/brownout
-  - [ ] 5.1 Implement dive scheduling and diver behavior in `src/game/enemies.ts`
+- [x] 5. Implement enemy behavior, danger, and power/brownout
+  - [x] 5.1 Implement dive scheduling and diver behavior in `src/game/enemies.ts`
     - Schedule dives at `max(0.7, 2.4 - 0.25*wave) * random(0.6-1.2)` s; dive speed `78 + 9*wave` with bats 1.35x, homing on the player, firing one aimed shot at 95 px/s, then returning to formation
     - Schedule formation fire at `max(0.35, 1.6 - 0.15*wave) * random(0.6-1.3)` s as a straight-down shot at `70 + 6*wave` px/s
     - _Requirements: 13.3, 13.5_
-  - [ ] 5.2 Implement danger computation in `src/game/danger.ts`
+  - [x] 5.2 Implement danger computation in `src/game/danger.ts`
     - When a diver is within 70 px horizontally and approaching, `danger = clamp(1 - (playerY - enemyY)/110, 0, 1)` smoothed; keep `danger ∈ [0, 1]`
     - _Requirements: 17.1, 22.7_
-  - [ ] 5.3 Implement power and brownout in `src/game/power.ts`
+  - [x] 5.3 Implement power and brownout in `src/game/power.ts`
     - 0.7 s brownout flicker between 15% and 100% on hit; last-life self-brownout ~0.6/s for 0.18 s each; smooth power toward 1; clamp `power ∈ [0, 1]`
     - _Requirements: 17.3, 17.4_
 
-- [ ] 6. Implement the game step, phases, and wave progression
-  - [ ] 6.1 Implement `step(state, input, dt)` in `src/game/update.ts`
+- [x] 6. Implement the game step, phases, and wave progression
+  - [x] 6.1 Implement `step(state, input, dt)` in `src/game/update.ts`
     - Clone state (never mutate inputs); assert `dt ∈ (0, 0.05]`; handle phase transitions (attract -> coinInserted -> night/playing -> gameOver -> attract) emitting `coin`, `waveStart`, `gameOver`
     - Advance player, bolts, enemy shots, formation, dives, formation fire; call collisions, danger, power, invulnerability; on no enemies remaining add wave-clear bonus and start the next wave `+1`
     - Update `time`, `hiScore`; surface all side effects in the returned `events` array; emit `explosionFlash` on kills; return a new `GameState`
     - _Requirements: 2.2, 2.3, 13.6, 14.2, 16.2, 16.3, 22.1, 22.2, 22.6, 23.5_
-  - [ ] 6.2 Implement the font-safe text-fitting helper `fitText` in `src/game/textfit.ts`
+  - [x] 6.2 Implement the font-safe text-fitting helper `fitText` in `src/game/textfit.ts`
     - Return the largest pixel size `<= startPx` whose measured width `<= maxWidth`; leave `ctx.font` set to that size (pure measurement helper usable by render2d)
     - _Requirements: 7.3, 16.1_
 
-- [ ]* 7. Write fast-check property tests for the pure game step
+- [x]* 7. Write fast-check property tests for the pure game step
   - [ ]* 7.1 Property test: score monotonicity
     - **Property 1: Score monotonicity**
     - **Validates: Requirements 22.1**
@@ -120,7 +120,7 @@ are optional and may be skipped for a faster MVP.
     - Assert it returns the maximal fitting size and never exceeds `maxWidth`
     - _Requirements: 16.1_
 
-- [ ] 8. Checkpoint - pure game logic is green before any rendering
+- [x] 8. Checkpoint - pure game logic is green before any rendering
   - Ensure all unit and property tests pass, ask the user if questions arise.
 
 - [ ] 9. Implement the 2D canvas renderer and game texture source

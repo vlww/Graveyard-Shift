@@ -1,0 +1,260 @@
+{
+  "pbtResults": {
+    "7.1 Property test: score monotonicity": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112459157
+    },
+    "7.2 Property test: lives floor and game-over trigger": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112460104
+    },
+    "7.3 Property test: player bounds": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112461503
+    },
+    "7.4 Property test: bolt cap": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112462457
+    },
+    "7.5 Property test: no dead enemies linger": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112463854
+    },
+    "7.6 Property test: wave progression": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112464806
+    },
+    "7.7 Property test: danger range": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112465816
+    },
+    "7.8 Property test: update stability": {
+      "status": "passed",
+      "lastRunTimestamp": 1796112466594
+    }
+  },
+  "executionHistory": {
+    "1. Scaffold the Vite + TypeScript project and tooling": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111149886
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111314465
+      }
+    ],
+    "2.1 Define core types and state shapes in `src/game/state.ts` and `src/game/types.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111319328
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111428476
+      }
+    ],
+    "2.2 Implement the deterministic PRNG in `src/game/rng.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111432770
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111516875
+      }
+    ],
+    "2. Implement pure game data model and deterministic PRNG": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111516900
+      }
+    ],
+    "3.1 Implement `src/game/scoring.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111522811
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111598468
+      }
+    ],
+    "3.2 Implement high-score tracking and persistence in `src/game/hiscore.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111523816
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111599217
+      }
+    ],
+    "3.3 Implement `src/game/collision.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111603772
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111676079
+      }
+    ],
+    "3. Implement scoring, high-score persistence, and collision helpers": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111676110
+      }
+    ],
+    "4.1 Implement `src/game/waves.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111681547
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111792726
+      }
+    ],
+    "4.2 Implement `src/game/sprites.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111682489
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111793678
+      }
+    ],
+    "4.3 Implement player movement and firing in `src/game/player.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111683403
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111794736
+      }
+    ],
+    "4. Implement waves, sprites data, player control, and firing": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111794762
+      }
+    ],
+    "5.1 Implement dive scheduling and diver behavior in `src/game/enemies.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111800403
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112113386
+      }
+    ],
+    "5.2 Implement danger computation in `src/game/danger.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111801358
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112114778
+      }
+    ],
+    "5.3 Implement power and brownout in `src/game/power.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111802756
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112115735
+      }
+    ],
+    "6.2 Implement the font-safe text-fitting helper `fitText` in `src/game/textfit.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796111803588
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112116646
+      }
+    ],
+    "5. Implement enemy behavior, danger, and power/brownout": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112115761
+      }
+    ],
+    "6.1 Implement `step(state, input, dt)` in `src/game/update.ts`": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112121837
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112276279
+      }
+    ],
+    "6. Implement the game step, phases, and wave progression": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112276312
+      }
+    ],
+    "7. Write fast-check property tests for the pure game step": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112287901
+      },
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112495420
+      }
+    ],
+    "8. Checkpoint - pure game logic is green before any rendering": [
+      {
+        "executionId": "49278e0d-da29-4001-85e1-26c8a55d1a1f",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796112499872
+      }
+    ]
+  }
+}
