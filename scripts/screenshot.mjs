@@ -15,6 +15,8 @@
 //   --size <WxH>       Viewport size (default 1280x800). Must precede actions.
 //   --timeout <ms>     Hard timeout for the whole run (default 60000).
 //   --url <path>       Page path to open (default "/").
+//   --preview          Serve the production build in dist/ (vite preview)
+//                      instead of the dev server. Run `npm run build` first.
 //
 // Actions (run in the order given, after the page has loaded + fonts settled):
 //   --wait <ms>        Sleep.
@@ -34,7 +36,7 @@
 //
 // Browser console errors/warnings and page errors are printed to stdout.
 
-import { createServer } from "vite";
+import { createServer, preview } from "vite";
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -48,6 +50,7 @@ let width = 1280;
 let height = 800;
 let hardTimeout = 60000;
 let urlPath = "/";
+let usePreview = false;
 const actions = [];
 
 for (let i = 0; i < argv.length; i++) {
@@ -66,6 +69,9 @@ for (let i = 0; i < argv.length; i++) {
     }
     case "--timeout":
       hardTimeout = Number(next());
+      break;
+    case "--preview":
+      usePreview = true;
       break;
     case "--url":
       urlPath = next();
@@ -128,13 +134,28 @@ async function takeShot(page, suffix) {
 }
 
 try {
-  server = await createServer({
-    root,
-    logLevel: "error",
-    server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false },
-  });
-  await server.listen();
-  const addr = server.httpServer.address();
+  let addr;
+  if (usePreview) {
+    // Production bundle from dist/. `close()` is on the preview server's
+    // httpServer, so wrap it to match the dev server's interface.
+    const pv = await preview({
+      root,
+      logLevel: "error",
+      preview: { port: 0, strictPort: false, host: "127.0.0.1", open: false },
+    });
+    server = {
+      close: () => new Promise((r) => pv.httpServer.close(() => r())),
+    };
+    addr = pv.httpServer.address();
+  } else {
+    server = await createServer({
+      root,
+      logLevel: "error",
+      server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false },
+    });
+    await server.listen();
+    addr = server.httpServer.address();
+  }
   const base = `http://127.0.0.1:${addr.port}`;
 
   browser = await chromium.launch({

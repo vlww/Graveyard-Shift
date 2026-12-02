@@ -6,7 +6,7 @@ import { loadHiScore } from "./game/hiscore";
 import { createInitialState } from "./game/state";
 import { step } from "./game/update";
 import { BROWNOUT_TIME, glitchAmount } from "./game/power";
-import type { Phase } from "./game/types";
+import type { GameState, Phase } from "./game/types";
 import { createInputSource } from "./input";
 import { createCameraRig, type CameraRig } from "./scene/camera";
 import { createOverlay } from "./overlay";
@@ -272,6 +272,8 @@ if (import.meta.env.DEV) {
   gs.forceHit = (): void => {
     debugHitPending = true;
   };
+  /** Read-only snapshot of the sim state for headless checks. */
+  gs.getState = (): GameState => state;
 }
 /** Main-side effects of a player hit (the sim already set brownoutT/power). */
 function onPlayerHit(): void {

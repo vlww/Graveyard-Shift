@@ -239,7 +239,7 @@ are optional and may be skipped for a faster MVP.
     - Optional `InputSource` with the same interface: left/right thirds move the player, the middle third fires; the core runs without it
     - _Requirements: 21.1, 21.2_
 
-- [ ] 19. Final checkpoint - full core playable and green
+- [x] 19. Final checkpoint - full core playable and green
   - Ensure all unit and property tests pass and the core game plays fairly against all four reference screenshots, ask the user if questions arise.
 
 ## Notes

@@ -1,0 +1,42 @@
+# Graveyard Shift
+
+A retro arcade shooter played on a 3D CRT cabinet, the last working machine in
+an abandoned arcade at 3 a.m. An entry for the Kiroween 2026 Costume Contest.
+
+## Run it
+
+```sh
+npm install
+npm run dev       # Vite dev server
+npm test          # Vitest unit + fast-check property tests
+npm run build     # static production build in dist/
+npm run preview   # serve dist/ locally
+```
+
+## Controls
+
+| Action      | Keyboard                         | Touch                      |
+| ----------- | -------------------------------- | -------------------------- |
+| Insert coin | Enter, Space or 1 (or click)     | Tap anywhere               |
+| Move        | Left / Right arrows, or A / D    | Hold the left / right third |
+| Fire        | Space, Z or X                    | Hold the middle third      |
+| Camera view | C (or the "C camera" button)     | The "C camera" button      |
+
+## Deploy
+
+`npm run build` produces a fully static site in `dist/` with no server runtime.
+Vite's `base` is `"./"`, so asset URLs are relative and the same build works at
+a GitHub Pages subpath or a Vercel root. Upload `dist/` as-is.
+
+## Credits
+
+- Fonts: Creepster, Press Start 2P and Space Grotesk from Google Fonts, under
+  the SIL Open Font License (OFL).
+- Audio: every sound is synthesized at runtime with the Web Audio API. There
+  are no recorded or sampled audio files.
+- Art: original. The cabinets, room, sprites and textures are all generated in
+  code.
+
+## License
+
+MIT, © 2026 Victor Lehr. See [LICENSE.md](LICENSE.md).
