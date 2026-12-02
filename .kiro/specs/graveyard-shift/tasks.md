@@ -532,7 +532,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 34.4 Checkpoint - verify the small touches
     - Confirm joystick twitches fire within bounds with a positioned click, and that sound is centered/close in play and quieter/off-axis in the wide view with audible reverb blend; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [-] 35. Demo parameters and README
+- [x] 35. Demo parameters and README
   - [ ] 35.1 Implement `src/demoParams.ts`
     - `parseDemoParams(search)`: `hour` integer [0,23], `creep` finite clamped to [0,1], `figure` 0|1|2, `skipTitle` from "1"; ignore absent/invalid values; wire `?hour` into the night window, `?creep` into the creep seed, `?figure` into the figure station, and `?skipTitle` into the title screen
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 38.5_
@@ -545,7 +545,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 35.4 Checkpoint - verify demo params
     - Confirm each parameter forces its state and invalid values are ignored; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 36. Final checkpoint - feature brief 2 §1–§8 green and within budget
+- [-] 36. Final checkpoint - feature brief 2 §1–§8 green and within budget
   - Ensure all unit and property tests pass (`npx vitest run`) and the static build succeeds (`npm run build`)
   - Confirm exactly one new light was added across tasks 25–35 (the Night_Machine RectAreaLight), no new shadow casters, no per-frame garbage in the new update paths, and no NaN black holes or noise tiling
   - Confirm every letter of "GRAVEYARD SHIFT" and the on-screen game stay readable and no brighter or hazier than `docs/reference/01-attract-row.png`, `02-play-night1-ghosts.png`, `03-play-night1-bats.png`, and `04-attract-title.png`

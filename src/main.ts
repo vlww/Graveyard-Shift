@@ -55,7 +55,8 @@ import { createFigureState, stepFigure, type FigureInputs } from "./atmosphere/f
 import { createFigureSprite, type FigureFrame, type FigureSprite } from "./scene/figureSprite";
 import { createBreath } from "./audio/breath";
 import { NIGHT_MACHINE } from "./atmosphere/config";
-import { isNightWindow, parseHourOverride } from "./atmosphere/nightWindow";
+import { isNightWindow } from "./atmosphere/nightWindow";
+import { parseDemoParams } from "./atmosphere/demoParams";
 import { createNightMachine, type NightMachine } from "./scene/nightMachine";
 import { createJoystickClick } from "./audio/click";
 import { createNightHiss } from "./audio/nightHiss";
@@ -134,13 +135,19 @@ function applyReduceFlashing(on: boolean): void {
 applyReduceFlashing(reduceFlashing);
 onReduceFlashingChange(applyReduceFlashing);
 
+// -- Demo / recording params (feature brief 2 §8, Requirement 38) --------------
+//
+// `?hour`, `?creep`, `?figure`, `?skipTitle`, parsed once by the pure
+// `parseDemoParams`. Unlike `?cam` and `__gs`, these work in production builds
+// (they exist for recording the demo video). Invalid values are ignored.
+const demo = parseDemoParams(window.location.search);
 // -- Night window (feature brief 2 §5, Requirement 35) --------------------------
 //
 // `?hour=N` (0-23, testing / demo recording) replaces the clock's hour; an
 // invalid value is ignored. The window is re-checked once per second (one Date
 // per second, nothing per frame) and fed to the sim (state.nightWindow), creep,
 // the figure, the Night_Machine and the atmosphere's haunt skip.
-const hourOverride = parseHourOverride(new URLSearchParams(window.location.search).get("hour"));
+const hourOverride = demo.hour;
 let night = isNightWindow(new Date(), hourOverride);
 /** Seconds until the next night-window check. */
 let nightCheckT = 1;
@@ -451,8 +458,8 @@ function startAudioOnce(): void {
 // Shown over the live scene on load. Audio stays silent until its click/Enter
 // (that gesture starts it). `?skipTitle=1` (testing / demo recording, not shown
 // to players) skips it; then the first key or pointer press starts audio as
-// before. The full demo-param parser arrives with task 35.
-const skipTitle = new URLSearchParams(window.location.search).get("skipTitle") === "1";
+// before.
+const skipTitle = demo.skipTitle;
 /** Set by the title's reveal hook; the next frame restarts the CRT power-on clock. */
 let revealPending = false;
 const title: TitleScreen | null =
@@ -536,6 +543,12 @@ if (import.meta.env.DEV) {
 // the tendrils. One state object and one input object are reused (no
 // per-frame garbage).
 const creepState = createCreepState();
+// `?creep=V` seeds creep and displayCreep; the normal rules (lives floor etc.)
+// apply from the first step on.
+if (demo.creep !== undefined) {
+  creepState.creep = demo.creep;
+  creepState.displayCreep = demo.creep;
+}
 const creepInputs: CreepInputs = {
   screenLuminance: 0,
   lives: state.lives,
@@ -578,13 +591,9 @@ if (import.meta.env.DEV) {
 // gameOver -> attract edge. One state, one input and one frame object are
 // reused (no per-frame garbage).
 //
-// `?figure=0|1|2` seeds the starting station (testing / demo; task 35 folds it
-// into the shared demo-param parser).
+// `?figure=0|1|2` (demo param) seeds the starting station.
 const figureState = createFigureState();
-{
-  const raw = new URLSearchParams(window.location.search).get("figure");
-  if (raw === "0" || raw === "1" || raw === "2") figureState.station = Number(raw) as 0 | 1 | 2;
-}
+if (demo.figure !== undefined) figureState.station = demo.figure;
 const figureInputs: FigureInputs = { power: 1, moonFactor: 1, isNightWindow: false, gameOverEnded: false };
 const figureFrame: FigureFrame = { station: 0, shown: 0, eyes: 0, rim: 0, rimColor: new THREE.Color(0, 0, 0) };
 /** Close breath (play view + station 2 + brownout); `breathFor` = the appearance it played for. */

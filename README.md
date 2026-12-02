@@ -14,21 +14,53 @@ npm run preview   # serve dist/ locally
 ```
 
 ## Controls
+Headphones recommended: the sound is positional.
 
-| Action      | Keyboard                         | Touch                      |
-| ----------- | -------------------------------- | -------------------------- |
-| Insert coin | Enter, Space or 1 (or click)     | Tap anywhere               |
-| Move        | Left / Right arrows, or A / D    | Hold the left / right third |
-| Fire        | Space, Z or X                    | Hold the middle third      |
-| Camera view | C                                | —                          |
+| Action           | Keyboard                              | Touch                       |
+| ---------------- | ------------------------------------- | --------------------------- |
+| Insert coin      | Enter, Space or 1 (or click)          | Tap anywhere                |
+| Move             | Left / Right arrows, or A / D         | Hold the left / right third |
+| Fire             | Space, Z or X                         | Hold the middle third       |
+| Camera view      | C                                     | —                           |
+| Help (toggle)    | H or ? (or click the cabinet's help button) | —                     |
+| Close help       | Esc                                   | —                           |
+| Initials: letter | Up / Down, W / S, or A / D           | Swipe up / down             |
+| Initials: slot   | Left / Right arrows                   | Tap the left / right third  |
+| Initials: confirm | Space, Z, X or Enter (auto after 25 s idle) | Long press            |
 
 The game opens on a title screen; click, tap or press Enter to begin your shift
 (this also starts the sound). The first Enter only begins; insert a coin after.
-The title has a **Reduce flashing** toggle (saved in your browser).
+The title has a **Reduce flashing** toggle (saved in your browser) that softens
+flicker, brownouts and flashes.
 
 The cabinet's control panel mirrors these controls: a joystick (MOVE), a single
 green FIRE button and a 1P start button. The joystick tilts and the FIRE button
-presses in as you play.
+presses in as you play. Help pauses the game.
+
+## The arcade
+- **High scores** are a handwritten note taped to the bezel. A top-3 score asks
+  for your initials on the CRT, then writes them onto the note.
+- **Creeping darkness:** tendrils of dark creep in from the edges of the view.
+  They grow over time and with lost lives; kills and a bright screen push them
+  back.
+- **The figure:** something stands between the dead machines. You only see it
+  when the lights dim.
+- **Night shift:** between 00:00 and 04:59 local time the machine next door
+  wakes up, the shift begins with "YOUR SHIFT HAS BEGUN", and the dark grows
+  faster.
+
+## Recording / demo tips
+Optional URL parameters for repeatable demo recordings. They work in the
+production build; invalid values are ignored.
+
+| Param         | Effect                                                 |
+| ------------- | ------------------------------------------------------ |
+| `?hour=N`     | Use hour N (0–23) for the night shift; `3` forces it on |
+| `?creep=V`    | Start the creeping darkness at V (0–1)                 |
+| `?figure=S`   | Start the figure at station S (0, 1 or 2)              |
+| `?skipTitle=1` | Skip the title screen                                 |
+
+Example: `/?skipTitle=1&hour=3&creep=0.8&figure=2`
 
 ## Deploy
 
