@@ -27,6 +27,15 @@ import type { TextMeasurer } from "./textfit";
 import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
 import { decayKillFlash, killFlashAlpha, pokeKillFlash } from "./killFlash";
 import { reduceFlashCap } from "../atmosphere/config";
+import {
+  HELP_CELL,
+  HELP_GLYPHS,
+  HELP_POINT_TABLE,
+  HELP_ROWS,
+  HELP_TITLE,
+  rowCells,
+  type HelpSegment,
+} from "./helpPage";
 
 // -- Public shape ------------------------------------------------------------
 
@@ -280,6 +289,14 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       }
     }
 
+    // 7b) HOW TO PLAY (Requirement 30.4-30.5): while help is open the sim is
+    //     frozen; the paused frame stays faintly visible behind the page. The
+    //     flash overlays are skipped (their levels hold and resume on close).
+    if (state.help) {
+      if (fontsLoaded) drawHelpPage(ctx, spriteCache);
+      return;
+    }
+
     // 8) Faint warm explosion-flash overlay (additive, at most 8%). Combines
     //    the renderer-local level (poked via `flash()`) with an optional
     //    sim-driven field. Requirement 24.1, 24.2.
@@ -413,6 +430,50 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.fillStyle = "#ffe08a";
     c.font = HUD_FONT;
     c.fillText(gameOverScoreText(state.score), SCREEN_W / 2, SCREEN_H / 2 + 22);
+    c.restore();
+  }
+
+  // -- HOW TO PLAY (help page) -----------------------------------------------
+  let helpTitleSize = 0;
+  function drawHelpPage(c: CanvasRenderingContext2D, cache: SpriteCache): void {
+    // Dim the frozen frame so the page reads, but keep the sky's color so the
+    // CRT still lights the room.
+    c.save();
+    c.fillStyle = "rgba(6,3,14,0.86)";
+    c.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    // A thin amber rule frames the page, like a printed instruction card.
+    c.strokeStyle = "rgba(255,176,32,0.38)";
+    c.lineWidth = 1;
+    c.strokeRect(6.5, 6.5, SCREEN_W - 13, SCREEN_H - 13);
+    c.restore();
+
+    if (helpTitleSize === 0) {
+      helpTitleSize = fitText(measurer, HELP_TITLE.text, HELP_TITLE.maxWidth, TITLE_FONT_FAMILY, HELP_TITLE.maxPx);
+    }
+    drawTitleWord(c, HELP_TITLE.text, SCREEN_W / 2, HELP_TITLE.y, helpTitleSize);
+
+    drawPointTable(c, cache, HELP_POINT_TABLE.y0, HELP_POINT_TABLE.rowH);
+
+    c.save();
+    c.font = HUD_FONT;
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    for (let r = 0; r < HELP_ROWS.length; r++) {
+      const row = HELP_ROWS[r]!;
+      let x = Math.round(SCREEN_W / 2 - (rowCells(row) * HELP_CELL) / 2);
+      for (let i = 0; i < row.segments.length; i++) {
+        const seg = row.segments[i]!;
+        if ("text" in seg) {
+          c.fillStyle = seg.color;
+          c.fillText(seg.text, x, row.y);
+          x += seg.text.length * HELP_CELL;
+        } else {
+          // Pixel-art glyph in one cell; ink rows 0-6 centered on the row.
+          c.drawImage(glyphCanvas(seg), x, Math.round(row.y - 3.5));
+          x += HELP_CELL;
+        }
+      }
+    }
     c.restore();
   }
 
@@ -1130,14 +1191,14 @@ const POINT_ROWS: ReadonlyArray<{ def: SpriteDef; label: string }> = [
 function drawPointTable(
   ctx: CanvasRenderingContext2D,
   cache: SpriteCache,
+  y0 = 130,
+  rowH = 16,
 ): void {
   const rows = POINT_ROWS;
 
   // Column anchors: icon on the left of center, text to its right.
   const iconRight = SCREEN_W / 2 - 24; // right edge of the icon column
   const textX = SCREEN_W / 2 - 14; // left edge of the "= nnn PTS" text
-  const y0 = 130;
-  const rowH = 16;
 
   ctx.save();
   ctx.textAlign = "left";
@@ -1156,6 +1217,26 @@ function drawPointTable(
     ctx.fillText(r.label, textX, cy);
   }
   ctx.restore();
+}
+
+// -- Help-page pixel glyphs -------------------------------------------------
+
+/** One small raster per glyph segment (built on first use, then reused). */
+const glyphCanvases = new WeakMap<HelpSegment, HTMLCanvasElement>();
+function glyphCanvas(seg: HelpSegment & { glyph: keyof typeof HELP_GLYPHS }): HTMLCanvasElement {
+  let cv = glyphCanvases.get(seg);
+  if (!cv) {
+    const mask = HELP_GLYPHS[seg.glyph];
+    cv = makeCanvas(HELP_CELL, HELP_CELL);
+    const g = get2d(cv);
+    g.fillStyle = seg.color;
+    for (let y = 0; y < mask.length; y++) {
+      const row = mask[y]!;
+      for (let x = 0; x < row.length; x++) if (row[x] === "#") g.fillRect(x, y, 1, 1);
+    }
+    glyphCanvases.set(seg, cv);
+  }
+  return cv;
 }
 
 // -- Attract drifting ground ghost -------------------------------------------

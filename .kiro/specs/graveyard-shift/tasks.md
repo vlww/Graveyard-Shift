@@ -419,7 +419,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 26.4 Checkpoint - verify the title screen and entry
     - Confirm the title is crisp and readable (compare glow against `docs/reference/04-attract-title.png`), the blur/darken reads, the click starts sound and glides to the attract framing of `docs/reference/01-attract-row.png`, and only the faint "H · help" marker remains; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 27. Help button and help page
+- [x] 27. Help button and help page
   - [ ] 27.1 Add the Help_Button to the hero panel
     - In `cabinetParts.ts` add `HELP_BUTTON = { x: 0.30, z: -0.085, radius: 0.014 }` (right of and slightly behind the 1P start button, inboard of the stripe art — see design conflict 2); in `cabinet.ts` build the glossy amber `#ffb020` button with a black bezel ring and a code-drawn "?" decal, with a printed "HELP" label on the panel art; expose a ref for press/hover/pulse
     - _Requirements: 30.1_

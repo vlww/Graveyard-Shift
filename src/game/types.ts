@@ -174,6 +174,14 @@ export interface GameState {
   rng: RngState;
   /** Accumulated simulation time in seconds. */
   time: number;
+  /**
+   * Help_Controller pause flag (feature brief 2 §4, Requirement 30). A boolean
+   * overlay on top of `phase`: while true, `step` is frozen (advances no time,
+   * no timers, no spawns, no collisions) and the renderer draws the HOW TO
+   * PLAY page. Timers that live outside the sim (creep, figure) must advance
+   * by `simDt(state, dt)` from `help.ts`, which is 0 while help is open.
+   */
+  help: boolean;
 }
 
 // -- Step result and events --------------------------------------------------
@@ -193,7 +201,9 @@ export type GameEvent =
   | { kind: "playerHit" }
   | { kind: "waveStart"; wave: number }
   | { kind: "gameOver" }
-  | { kind: "explosionFlash" };
+  | { kind: "explosionFlash" }
+  /** Help was toggled (button click sound + 3 mm press). `open` is the new state. */
+  | { kind: "helpToggle"; open: boolean };
 
 // -- Sprites (pure string-grid pixel art data) -------------------------------
 
@@ -214,4 +224,8 @@ export interface InputCommand {
   fire: boolean;
   insertCoin: boolean;
   toggleCamera: boolean;
+  /** Edge: H, "?", the help button, or the "H · help" marker. Toggles help. */
+  toggleHelp: boolean;
+  /** Edge: Escape. Closes help when it is open; ignored otherwise. */
+  closeHelp: boolean;
 }

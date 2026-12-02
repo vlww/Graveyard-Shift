@@ -152,4 +152,47 @@ describe("createKeyboardMouse", () => {
     fire(t, "keydown", { code: "KeyC", repeat: false });
     expect(src.poll().toggleCamera).toBe(false);
   });
+
+  it("maps H and ? to toggleHelp and Escape to closeHelp, one poll per press", () => {
+    const t = new EventTarget();
+    const src = createKeyboardMouse(t);
+    for (const code of ["KeyH", "Slash"]) {
+      fire(t, "keydown", { code, repeat: false });
+      expect(src.poll().toggleHelp).toBe(true);
+      expect(src.poll().toggleHelp).toBe(false);
+      fire(t, "keydown", { code, repeat: true });
+      expect(src.poll().toggleHelp).toBe(false);
+    }
+    fire(t, "keydown", { code: "Escape", repeat: false });
+    const c = src.poll();
+    expect(c.closeHelp).toBe(true);
+    expect(c.toggleHelp).toBe(false);
+    expect(src.poll().closeHelp).toBe(false);
+    src.requestHelp();
+    expect(src.poll().toggleHelp).toBe(true);
+    src.dispose();
+  });
+
+  it("a click over the help button toggles help and never inserts a coin", () => {
+    const t = new EventTarget();
+    const src = createKeyboardMouse(t);
+    // Hit test: the help button covers the right half of the viewport.
+    src.help.test = (ndc) => ndc.x > 0;
+    const w = (globalThis as { innerWidth?: number }).innerWidth ?? 1;
+    const h = (globalThis as { innerHeight?: number }).innerHeight ?? 1;
+    fire(t, "pointerdown", { button: 0, isPrimary: true, clientX: w, clientY: h / 2 });
+    let c = src.poll();
+    expect(c.toggleHelp).toBe(true);
+    expect(c.insertCoin).toBe(false);
+    fire(t, "pointerdown", { button: 0, isPrimary: true, clientX: 0, clientY: h / 2 });
+    c = src.poll();
+    expect(c.toggleHelp).toBe(false);
+    expect(c.insertCoin).toBe(true);
+    // Hover follows pointermove.
+    fire(t, "pointermove", { clientX: w, clientY: h / 2 });
+    expect(src.help.hover).toBe(true);
+    fire(t, "pointermove", { clientX: 0, clientY: h / 2 });
+    expect(src.help.hover).toBe(false);
+    src.dispose();
+  });
 });

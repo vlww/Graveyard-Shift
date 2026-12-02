@@ -13,6 +13,8 @@ const idle: InputCommand = {
   fire: false,
   insertCoin: false,
   toggleCamera: false,
+  toggleHelp: false,
+  closeHelp: false,
 };
 
 describe("glitchAmount", () => {

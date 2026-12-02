@@ -106,6 +106,44 @@ export function pulseOrderFor(layout: PanelLayout): readonly PanelButtonName[] {
   return layout === "fire-only" ? PULSE_FIRE_ONLY : PULSE_THREE_BUTTON;
 }
 
+/**
+ * The amber "?" help button on the hero panel (feature brief 2 §4, design
+ * conflict 2): right of and slightly behind the 1P start button, inboard of the
+ * stripe art. Panel-local x / z (m), cap radius, and black bezel-ring radius.
+ */
+export const HELP_BUTTON = { x: 0.3, z: -0.085, radius: 0.014, ringRadius: 0.0172 } as const;
+
+/**
+ * Help-button press travel in [0, 1] at `t` seconds after a press: down over
+ * the first `downShare` of `seconds`, then springs back to 0. 0 outside
+ * [0, seconds) and for non-finite input.
+ */
+export function helpPressAmount(t: number, seconds: number, downShare: number): number {
+  if (!Number.isFinite(t) || !(seconds > 0) || t < 0 || t >= seconds) return 0;
+  const down = Math.min(Math.max(downShare, 1e-3), 0.999) * seconds;
+  if (t < down) return t / down;
+  const u = (t - down) / (seconds - down);
+  return 1 - u * u;
+}
+
+/**
+ * Help-button emissive intensity (before power): idle, raised on hover, and lit
+ * with a slow sine pulse while help is open. Always finite and >= 0.
+ */
+export function helpEmissive(
+  hover: boolean,
+  open: boolean,
+  time: number,
+  c: { idleEmissive: number; hoverEmissive: number; openEmissive: number; openPulse: number; openPulseSeconds: number },
+): number {
+  if (open) {
+    const t = Number.isFinite(time) ? time : 0;
+    const p = c.openPulseSeconds > 0 ? Math.sin((t / c.openPulseSeconds) * Math.PI * 2) : 0;
+    return Math.max(0, c.openEmissive + c.openPulse * p);
+  }
+  return hover ? c.hoverEmissive : c.idleEmissive;
+}
+
 export const JOYSTICK_MAX_TILT = 0.38;
 export const FIRE_PRESS_DEPTH = 0.004;
 

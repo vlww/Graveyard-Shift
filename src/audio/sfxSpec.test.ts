@@ -4,7 +4,7 @@ import type { GameEvent } from "../game/types";
 import { MASTER, SOUNDS, noteFreq, soundDuration, soundForEvent, type ToneVoice } from "./sfxSpec";
 
 const ALL_KINDS: GameEvent["kind"][] = [
-  "coin", "shoot", "kill", "skullHit", "playerHit", "waveStart", "gameOver", "explosionFlash",
+  "coin", "shoot", "kill", "skullHit", "playerHit", "waveStart", "gameOver", "explosionFlash", "helpToggle",
 ];
 
 const tones = (id: keyof typeof SOUNDS): ToneVoice[] =>
@@ -34,6 +34,7 @@ describe("event mapping", () => {
     for (const k of ALL_KINDS) {
       const id = soundForEvent(k);
       if (k === "explosionFlash") expect(id).toBeNull();
+      else if (k === "helpToggle") expect(id).toBe("helpClick");
       else {
         expect(id).toBe(k);
         expect(SOUNDS[id!].length).toBeGreaterThan(0);
@@ -108,5 +109,12 @@ describe("sound shapes (brief §11)", () => {
   it("master routes through a 3.8 kHz lowpass at moderate volume", () => {
     expect(MASTER.lowpassHz).toBe(3800);
     expect(MASTER.gain).toBeLessThanOrEqual(0.5);
+  });
+
+  it("help click is a short synthesized click with a release tick", () => {
+    const v = SOUNDS.helpClick;
+    expect(v.some((x) => x.type === "noise" && x.start === 0)).toBe(true);
+    expect(v.some((x) => x.type === "noise" && x.start > 0.05)).toBe(true);
+    expect(soundDuration("helpClick")).toBeLessThan(0.15);
   });
 });

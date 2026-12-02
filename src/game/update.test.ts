@@ -11,6 +11,7 @@ import fc from "fast-check";
 import { step, COIN_DELAY, BANNER_TIME } from "./update";
 import { createInitialState } from "./state";
 import { waveClearBonus } from "./scoring";
+import { helpRequested, simDt, toggleHelp } from "./help";
 import type { GameState, InputCommand } from "./types";
 
 // -- Helpers -----------------------------------------------------------------
@@ -25,6 +26,8 @@ function idleInput(): InputCommand {
     fire: false,
     insertCoin: false,
     toggleCamera: false,
+    toggleHelp: false,
+    closeHelp: false,
   };
 }
 
@@ -63,6 +66,13 @@ function freshPlaying(seed: number): GameState {
 /** A 32-bit seed. */
 const seedArb = fc.integer({ min: 0, max: 0xffffffff });
 
+/**
+ * A rare edge (~1 in 8). Help toggles use it so `help = true` states are
+ * reachable in every sequence without freezing most of the run (Properties
+ * 1-8 must keep holding in, and around, the paused states).
+ */
+const rareArb = fc.integer({ min: 0, max: 7 }).map((n) => n === 0);
+
 /** A single InputCommand. */
 const inputArb: fc.Arbitrary<InputCommand> = fc.record({
   moveLeft: fc.boolean(),
@@ -70,7 +80,16 @@ const inputArb: fc.Arbitrary<InputCommand> = fc.record({
   fire: fc.boolean(),
   insertCoin: fc.boolean(),
   toggleCamera: fc.boolean(),
+  toggleHelp: rareArb,
+  closeHelp: rareArb,
 });
+
+/** An InputCommand that never toggles or closes help. */
+const noToggleInputArb: fc.Arbitrary<InputCommand> = inputArb.map((i) => ({
+  ...i,
+  toggleHelp: false,
+  closeHelp: false,
+}));
 
 /** A dt strictly in (0, 0.05]. */
 const dtArb = fc
@@ -359,6 +378,121 @@ describe("step — timers: coin delay and NIGHT banner (seconds via dt)", () => 
     s = step(s, idleInput(), dt).state;
     expect(s.bannerT).toBe(0);
     expect(s.phase).toBe("playing");
+  });
+});
+
+// -- Help_Controller (feature brief 2 §4, Requirement 30) --------------------
+
+/**
+ * A reachable state: start in attract or in play for `seed`, then run `seq`
+ * (which may itself open and close help, so the result can be paused or not).
+ */
+function reachable(seed: number, fromPlay: boolean, seq: ReadonlyArray<[InputCommand, number]>): GameState {
+  let s = fromPlay ? freshPlaying(seed) : createInitialState(12340, seed);
+  for (const [input, dt] of seq) s = step(s, input, dt).state;
+  return s;
+}
+
+const reachableArb = fc
+  .tuple(seedArb, fc.boolean(), fc.array(fc.tuple(inputArb, dtArb), { maxLength: 60 }))
+  .map(([seed, fromPlay, seq]) => reachable(seed, fromPlay, seq));
+
+describe("step — Property 25: help pause freezes the simulation (Validates: Requirements 30.8)", () => {
+  it("with help open, any non-toggle input and dt leave the whole state unchanged", () => {
+    fc.assert(
+      fc.property(
+        reachableArb,
+        fc.array(fc.tuple(noToggleInputArb, dtArb), { minLength: 1, maxLength: 40 }),
+        (base, frozenSeq) => {
+          const paused = base.help ? base : toggleHelp(base);
+          const before = JSON.stringify(paused);
+          let s = paused;
+          for (const [input, dt] of frozenSeq) {
+            const r = step(s, input, dt);
+            s = r.state;
+            expect(r.events).toEqual([]);
+          }
+          // Score, lives, positions, danger, power, invuln, bannerT, every
+          // timer, the rng, and time: all identical (the whole state is).
+          expect(s.score).toBe(paused.score);
+          expect(s.lives).toBe(paused.lives);
+          expect(s.player.pos).toEqual(paused.player.pos);
+          expect(s.enemies.map((e) => e.pos)).toEqual(paused.enemies.map((e) => e.pos));
+          expect(s.danger).toBe(paused.danger);
+          expect(s.power).toBe(paused.power);
+          expect(s.invuln).toBe(paused.invuln);
+          expect(s.bannerT).toBe(paused.bannerT);
+          expect(s.time).toBe(paused.time);
+          expect(s.rng).toEqual(paused.rng);
+          expect(JSON.stringify(s)).toBe(before);
+          // Sim-fed timers outside step (creep, figure) freeze via simDt.
+          expect(simDt(s, 0.05)).toBe(0);
+        },
+      ),
+      { numRuns: 150 },
+    );
+  });
+});
+
+describe("step — Property 26: toggling help twice is identity (Validates: Requirements 30.9)", () => {
+  it("toggleHelp(toggleHelp(s)) is deep-equal to s", () => {
+    fc.assert(
+      fc.property(reachableArb, (s) => {
+        expect(toggleHelp(toggleHelp(s))).toEqual(s);
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it("opening help via step, waiting, then closing resumes exactly where it paused", () => {
+    fc.assert(
+      fc.property(
+        reachableArb.filter((s) => !s.help),
+        dtArb,
+        fc.array(fc.tuple(noToggleInputArb, dtArb), { maxLength: 30 }),
+        noToggleInputArb,
+        dtArb,
+        (s, openDt, frozenSeq, resumeInput, resumeDt) => {
+          // Open: the state is only flagged, nothing advances on this frame.
+          const opened = step(s, { ...idleInput(), toggleHelp: true }, openDt);
+          expect(opened.events).toEqual([{ kind: "helpToggle", open: true }]);
+          expect(opened.state).toEqual(toggleHelp(s));
+          let p = opened.state;
+          for (const [input, dt] of frozenSeq) p = step(p, input, dt).state;
+          // Toggling back yields the exact pre-help state.
+          expect(toggleHelp(p)).toEqual(s);
+          // Closing via step (H or Escape) then runs the same frame the
+          // un-paused game would have run.
+          const close = { ...resumeInput, closeHelp: true };
+          const resumed = step(p, close, resumeDt);
+          expect(resumed.events[0]).toEqual({ kind: "helpToggle", open: false });
+          expect(resumed.state).toEqual(step(s, resumeInput, resumeDt).state);
+        },
+      ),
+      { numRuns: 150 },
+    );
+  });
+});
+
+describe("help controls", () => {
+  it("Escape only closes; it never opens help", () => {
+    const s = createInitialState(12340, 7);
+    const r = step(s, { ...idleInput(), closeHelp: true }, MAX_DT);
+    expect(r.state.help).toBe(false);
+    expect(helpRequested(s, { ...idleInput(), closeHelp: true })).toBe(false);
+    const open = toggleHelp(s);
+    expect(helpRequested(open, { ...idleInput(), closeHelp: true })).toBe(true);
+  });
+
+  it("an insert-coin press while help is open is ignored", () => {
+    const open = toggleHelp(createInitialState(12340, 3));
+    const r = step(open, { ...idleInput(), insertCoin: true }, MAX_DT);
+    expect(r.state).toBe(open);
+    expect(r.state.phase).toBe("attract");
+  });
+
+  it("simDt passes dt through while help is closed", () => {
+    expect(simDt(createInitialState(), 0.016)).toBe(0.016);
   });
 });
 

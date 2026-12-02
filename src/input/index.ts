@@ -2,30 +2,44 @@
 //
 // Keys (KeyboardEvent.code): ArrowLeft/KeyA move left, ArrowRight/KeyD move
 // right, Space/KeyZ/KeyX fire (held), Enter/Space/Digit1/Numpad1 insert coin
-// (edge), KeyC toggle camera (edge). A primary click/tap outside `[data-ui]`
-// overlay elements also inserts a coin. Space is both fire and insertCoin; the
-// sim only reads insertCoin in attract, so that is harmless.
+// (edge), KeyC toggle camera (edge), KeyH / Slash ("?") toggle help (edge),
+// Escape close help (edge). A primary click/tap outside `[data-ui]` overlay
+// elements inserts a coin, unless it lands on the 3D help button (the scene's
+// hit test in `help.test`), which toggles help instead. Space is both fire and
+// insertCoin; the sim only reads insertCoin in attract, so that is harmless.
 import type { InputCommand, Vec2 } from "../game/types";
 import { attachKeyboard } from "./keyboard";
-import { consumeEdges, createCommand, createKeyState } from "./keymap";
-import { attachMouse } from "./mouse";
+import { consumeEdges, createCommand, createKeyState, requestHelp } from "./keymap";
+import { attachMouse, createHelpPointer, type HelpPointer } from "./mouse";
 import { createTouch } from "./touch";
 import type { InputSource } from "./types";
 
 export type { InputSource } from "./types";
+export type { HelpPointer } from "./mouse";
+
+/** An InputSource that also takes help-toggle requests and a help-button hit test. */
+export interface HelpInputSource extends InputSource {
+  /** Hit-test slot for the 3D help button: set `.test`; read `.hover`. */
+  readonly help: HelpPointer;
+  /** Latch a help-toggle edge (e.g. the "H · help" marker was clicked). */
+  requestHelp(): void;
+}
 
 export function createKeyboardMouse(
   target: HTMLElement | Window | EventTarget = window,
-): InputSource {
+  help: HelpPointer = createHelpPointer(),
+): HelpInputSource {
   const state = createKeyState();
   const cmd: InputCommand = createCommand();
   const pos: Vec2 = { x: 0, y: 0 };
   const disposeKeys = attachKeyboard(target, state);
-  const disposeMouse = attachMouse(target, state, pos);
+  const disposeMouse = attachMouse(target, state, pos, help);
   let disposed = false;
   return {
     poll: () => consumeEdges(state, cmd),
     mousePos: () => pos,
+    help,
+    requestHelp: () => requestHelp(state),
     dispose: () => {
       if (disposed) return;
       disposed = true;
@@ -55,9 +69,10 @@ export type { TouchZone, TouchZones } from "./touch";
  */
 export function createInputSource(
   target: HTMLElement | Window | EventTarget = window,
-): InputSource {
-  const km = createKeyboardMouse(target);
-  const touch = createTouch(target);
+): HelpInputSource {
+  const help = createHelpPointer();
+  const km = createKeyboardMouse(target, help);
+  const touch = createTouch(target, help);
   const cmd: InputCommand = createCommand();
   return {
     poll: () => {
@@ -68,9 +83,13 @@ export function createInputSource(
       cmd.fire = a.fire || b.fire;
       cmd.insertCoin = a.insertCoin || b.insertCoin;
       cmd.toggleCamera = a.toggleCamera || b.toggleCamera;
+      cmd.toggleHelp = a.toggleHelp || b.toggleHelp;
+      cmd.closeHelp = a.closeHelp || b.closeHelp;
       return cmd;
     },
     mousePos: () => km.mousePos(),
+    help,
+    requestHelp: km.requestHelp,
     dispose: () => {
       km.dispose();
       touch.dispose();

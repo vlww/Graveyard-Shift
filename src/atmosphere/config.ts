@@ -165,6 +165,30 @@ export const TITLE = {
 
 // -- Reduce flashing (§3 setting, Requirement 28) ------------------------------------
 
+// -- Help button (§4, Requirement 30) ------------------------------------------------
+//
+// The button's panel position and radius live with the other panel geometry in
+// `src/scene/cabinetParts.ts` (HELP_BUTTON); these are its look and feel.
+export const HELP = {
+  /** Cap color (glossy amber). */
+  color: 0xffb020,
+  /** Emissive intensity at rest ("lit from inside", like the other hero buttons). */
+  idleEmissive: 0.3,
+  /** Emissive intensity while the pointer is over the button (glow rises slightly). */
+  hoverEmissive: 0.6,
+  /** While help is open: lit at `openEmissive`, pulsing by +/- `openPulse`. */
+  openEmissive: 1.1,
+  openPulse: 0.35,
+  /** Slow pulse period while help is open, s. */
+  openPulseSeconds: 2.4,
+  /** The cap travels this far down on a press, m. */
+  pressDepth: 0.003,
+  /** Press + release animation length, s (down fast, spring back). */
+  pressSeconds: 0.16,
+  /** Share of `pressSeconds` spent going down. */
+  pressDownShare: 0.3,
+} as const;
+
 /** Highest opacity any flash overlay may reach while Reduce_Flashing is on. */
 export const FLASH_CAP = 0.04;
 

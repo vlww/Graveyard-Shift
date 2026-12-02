@@ -22,6 +22,10 @@ const RIGHT_CODES = new Set(["ArrowRight", "KeyD"]);
 const FIRE_CODES = new Set(["Space", "KeyZ", "KeyX"]);
 const COIN_CODES = new Set(["Enter", "NumpadEnter", "Space", "Digit1", "Numpad1"]);
 const CAMERA_CODES = new Set(["KeyC"]);
+/** H and "?" (Shift+Slash; the code is Slash) toggle help (Requirement 30). */
+const HELP_CODES = new Set(["KeyH", "Slash"]);
+/** Escape closes an open help page. */
+const CLOSE_HELP_CODES = new Set(["Escape"]);
 /** Keys whose default action (page scrolling) must be suppressed (§10). */
 const PREVENT_CODES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"]);
 
@@ -31,14 +35,32 @@ export interface KeyState {
   fireMask: number;
   coinEdge: boolean;
   cameraEdge: boolean;
+  helpEdge: boolean;
+  closeHelpEdge: boolean;
 }
 
 export function createKeyState(): KeyState {
-  return { leftMask: 0, rightMask: 0, fireMask: 0, coinEdge: false, cameraEdge: false };
+  return {
+    leftMask: 0,
+    rightMask: 0,
+    fireMask: 0,
+    coinEdge: false,
+    cameraEdge: false,
+    helpEdge: false,
+    closeHelpEdge: false,
+  };
 }
 
 export function createCommand(): InputCommand {
-  return { moveLeft: false, moveRight: false, fire: false, insertCoin: false, toggleCamera: false };
+  return {
+    moveLeft: false,
+    moveRight: false,
+    fire: false,
+    insertCoin: false,
+    toggleCamera: false,
+    toggleHelp: false,
+    closeHelp: false,
+  };
 }
 
 /** True when the browser default for this key's keydown should be prevented. */
@@ -55,12 +77,19 @@ export function applyKey(state: KeyState, code: string, down: boolean, repeat: b
   if (down && !repeat) {
     if (COIN_CODES.has(code)) state.coinEdge = true;
     if (CAMERA_CODES.has(code)) state.cameraEdge = true;
+    if (HELP_CODES.has(code)) state.helpEdge = true;
+    if (CLOSE_HELP_CODES.has(code)) state.closeHelpEdge = true;
   }
 }
 
 /** Latch an insert-coin edge from a non-key source (click/tap). */
 export function requestCoin(state: KeyState): void {
   state.coinEdge = true;
+}
+
+/** Latch a help-toggle edge from a non-key source (the 3D button, the marker). */
+export function requestHelp(state: KeyState): void {
+  state.helpEdge = true;
 }
 
 /** Release every held key (window blur / tab hidden), so nothing sticks. */
@@ -80,7 +109,11 @@ export function consumeEdges(state: KeyState, out: InputCommand): InputCommand {
   out.fire = state.fireMask !== 0;
   out.insertCoin = state.coinEdge;
   out.toggleCamera = state.cameraEdge;
+  out.toggleHelp = state.helpEdge;
+  out.closeHelp = state.closeHelpEdge;
   state.coinEdge = false;
   state.cameraEdge = false;
+  state.helpEdge = false;
+  state.closeHelpEdge = false;
   return out;
 }

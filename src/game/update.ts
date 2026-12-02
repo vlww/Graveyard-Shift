@@ -40,6 +40,7 @@ import { updatePower } from "./power";
 import { buildFormation } from "./waves";
 import { waveClearBonus } from "./scoring";
 import { createInitialState } from "./state";
+import { helpRequested, toggleHelp } from "./help";
 
 // -- Timing constants (design: Pure game step) -------------------------------
 
@@ -141,6 +142,7 @@ function cloneState(state: GameState): GameState {
 
     rng: cloneRng(state.rng),
     time: state.time,
+    help: state.help,
   };
 }
 
@@ -243,8 +245,20 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
   }
   if (dt > MAX_DT) dt = MAX_DT;
 
-  const s = cloneState(state);
   const events: GameEvent[] = [];
+
+  // 0. Help_Controller (Requirement 30.7-30.9). The toggle edge flips the flag
+  //    (Escape only closes). While help is open the sim is frozen: the state is
+  //    returned as-is (no time, timers, spawns, or collisions), so closing help
+  //    resumes exactly where it paused. The frame that closes help simulates
+  //    normally from the paused state.
+  if (helpRequested(state, input)) {
+    state = toggleHelp(state);
+    events.push({ kind: "helpToggle", open: state.help });
+  }
+  if (state.help) return { state, events };
+
+  const s = cloneState(state);
 
   // 1. Phase transitions.
   if (s.phase === "attract") {

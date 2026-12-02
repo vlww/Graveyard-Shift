@@ -39,6 +39,8 @@ import { createAtmosphere, type Atmosphere } from "./scene/atmosphere";
 import { TITLE, getReduceFlashing, onReduceFlashingChange, setReduceFlashing } from "./atmosphere/config";
 import { createTitleScreen, type TitleScreen } from "./title";
 import { displayPower } from "./atmosphere/flashing";
+import { HELP } from "./atmosphere/config";
+import { helpPressAmount } from "./scene/cabinetParts";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -251,7 +253,17 @@ let bootStart = -1;
 let coinFlash = 0;
 const COIN_FLASH_SECONDS = 0.6;
 /** Reused per-frame cabinet drive values (no per-frame allocation). */
-const heroFrame: CabinetFrame = { time: 0, power: 1, attract: true, joystick: 0, firePressed: false, coinFlash: 0 };
+const heroFrame: CabinetFrame = {
+  time: 0,
+  power: 1,
+  attract: true,
+  joystick: 0,
+  firePressed: false,
+  coinFlash: 0,
+  helpHover: false,
+  helpOpen: false,
+  helpPress: 0,
+};
 /** Rendered-frame counter (drives the every-2nd-frame screen sampling). */
 let frameNo = 0;
 /** Latest screen sample (the sampler returns the same object each call). */
@@ -263,7 +275,37 @@ let lastSample: ScreenSample = createScreenSample();
  */
 const input = createInputSource(window);
 /** The faint "H · help" marker (the former hint chips are gone, Requirement 29.12). */
-const overlay = sr ? createOverlay(document.body) : null;
+const overlay = sr ? createOverlay(document.body, () => input.requestHelp()) : null;
+
+// -- Help button (feature brief 2 §4, Requirement 30) --------------------------
+//
+// The input layer asks `input.help.test(ndc)` on pointer move and pointerdown;
+// a press over the button toggles help instead of inserting a coin. The test
+// raycasts only against the help button's cap and ring, with one reused
+// Raycaster / Vector2 / hit array (no allocation unless the ray hits). It is
+// off while the Title_Screen is up.
+const helpRay = new THREE.Raycaster();
+const helpNdc = new THREE.Vector2();
+const helpHits: THREE.Intersection[] = [];
+/** True while help input is accepted (every phase, but not on the Title_Screen). */
+let helpEnabled = true;
+if (hero) {
+  const targets = (hero as Cabinet).helpButton?.hitTargets ?? null;
+  if (targets) {
+    input.help.test = (ndc) => {
+      if (!helpEnabled) return false;
+      helpNdc.set(ndc.x, ndc.y);
+      helpRay.setFromCamera(helpNdc, rig.camera);
+      helpHits.length = 0;
+      helpRay.intersectObjects(targets, false, helpHits);
+      return helpHits.length > 0;
+    };
+  }
+}
+/** Seconds since the last help press (wall clock); drives the 3 mm press. */
+let helpPressT = Number.POSITIVE_INFINITY;
+/** Cursor state last applied to the page (only written on change). */
+let helpCursor = false;
 /** Phase seen last frame, to detect gameOver -> attract (camera returns). */
 let prevPhase: Phase = state.phase;
 /** Smoothed joystick tilt in [-1, 1]. */
@@ -344,6 +386,15 @@ if (import.meta.env.DEV) {
   /** Toggle / read Reduce_Flashing for screenshot runs (not saved). */
   gs.setReduceFlashing = (on: unknown): void => setReduceFlashing(on === true || on === 1, false);
   gs.getReduceFlashing = (): boolean => reduceFlashing;
+  /** Client-space center of the help button's cap (for hover/click checks). */
+  gs.helpButtonClient = (): { x: number; y: number } | null => {
+    const cap = hero?.helpButton?.mesh;
+    if (!cap) return null;
+    const v = new THREE.Vector3();
+    cap.getWorldPosition(v).project(rig.camera);
+    return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+  };
+  gs.helpHover = (): boolean => input.help.hover;
 }
 /** Main-side effects of a player hit (the sim already set brownoutT/power). */
 function onPlayerHit(): void {
@@ -392,6 +443,15 @@ function frame(now: number): void {
       cmd.insertCoin = false;
       cmd.toggleCamera = false;
     }
+    // Help works in every phase except the Title_Screen (Requirement 30.3).
+    cmd.toggleHelp = false;
+    cmd.closeHelp = false;
+  }
+  helpEnabled = !title || title.done;
+  const hoverHelp = helpEnabled && input.help.hover;
+  if (hoverHelp !== helpCursor) {
+    helpCursor = hoverHelp;
+    document.body.style.cursor = hoverHelp ? "pointer" : "";
   }
   if (cmd.toggleCamera) rig.toggleView();
 
@@ -417,7 +477,9 @@ function frame(now: number): void {
     else if (kind === "kill" || kind === "skullHit") lights?.pulse(); // Room_Pulse (Req 24.3); not on playerHit
     else if (kind === "coin") onCoinInserted();
     else if (kind === "playerHit") onPlayerHit();
+    else if (kind === "helpToggle") helpPressT = 0; // press 3 mm; the click plays via audio.play
   }
+  helpPressT += Math.min(Math.max(0, rawDt), 0.25);
   if (debugHit) onPlayerHit();
 
   // The camera stays in the play view through game over and returns to the
@@ -452,7 +514,12 @@ function frame(now: number): void {
     }
     const bootSeconds = (now - bootStart) / 1000;
     // Displayed power: the sim's power, or (Reduce_Flashing) its smooth dip.
-    const shownPower = displayPower(state.power, state.brownoutT, state.dipT, state.lives, reduceFlashing);
+    // While help is open the sim (power included) is frozen; the page itself
+    // shows at full power with no glitch so it stays legible (display only).
+    const helpOpen = state.help;
+    const shownPower = helpOpen
+      ? 1
+      : displayPower(state.power, state.brownoutT, state.dipT, state.lives, reduceFlashing);
     bootLight = Math.max(bootLight, bootLightLevel(bootSeconds));
     if (lights && sampler) {
       // Sample every 2nd frame. The 2D game canvas is GPU-backed, so reading it
@@ -474,23 +541,26 @@ function frame(now: number): void {
     // self-brownout dip adds a light 0.3 glitch.
     // Under Reduce_Flashing, shownPower replaces the strobe with one smooth
     // dip, and the CRT turns the glitch into gentle static only.
-    const glitch = glitchAmount(state);
+    const glitch = helpOpen ? 0 : glitchAmount(state);
     crt?.setFrame(time, shownPower, glitch, bootSeconds);
     // Ghost in the glass: the sim's danger is already smoothed; the final
     // strength is smoothed again so phase changes (play -> game over linger ->
     // attract) fade instead of popping.
-    ghost = smoothGhost(ghost, ghostTarget(phase, state.danger), dt);
+    ghost = smoothGhost(ghost, helpOpen ? 0 : ghostTarget(phase, state.danger), dt);
     crt?.setGhost(ghostTex, debugForceGhost() ?? ghost);
     if (hero) {
       heroFrame.time = time;
       heroFrame.power = shownPower;
       heroFrame.attract = attractUi;
-      const playing = !attractUi && phase !== "gameOver";
+      const playing = !attractUi && phase !== "gameOver" && !helpOpen;
       const stickGoal = playing ? (cmd.moveRight ? 1 : 0) - (cmd.moveLeft ? 1 : 0) : 0;
       stick += (stickGoal - stick) * Math.min(1, dt * STICK_RATE);
       heroFrame.joystick = stick;
       heroFrame.firePressed = playing && cmd.fire;
       heroFrame.coinFlash = coinFlash;
+      heroFrame.helpHover = hoverHelp;
+      heroFrame.helpOpen = helpOpen;
+      heroFrame.helpPress = helpPressAmount(helpPressT, HELP.pressSeconds, HELP.pressDownShare);
       hero.setFrame(heroFrame);
     }
     atmosphere?.update(dt, time);

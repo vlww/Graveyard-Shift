@@ -65,5 +65,6 @@ export function createInitialState(
 
     rng: seedRng(seed),
     time: 0,
+    help: false,
   };
 }

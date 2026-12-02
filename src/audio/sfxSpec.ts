@@ -62,7 +62,8 @@ export type SoundId =
   | "skullHit"
   | "playerHit"
   | "waveStart"
-  | "gameOver";
+  | "gameOver"
+  | "helpClick";
 
 /** Envelope attack time shared by all voices, s (avoids clicks). */
 export const ATTACK = 0.004;
@@ -120,6 +121,14 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Voice[]>> = {
   ],
   waveStart: arpeggio(["C5", "E5", "G5", "C6"], "square", 0.09, 0.14),
   gameOver: arpeggio(["G4", "E4", "C4", "G3"], "triangle", 0.25, 0.32),
+  // The help button (Requirement 30.3): a plastic arcade-button click. A
+  // bright noise tick and a short low "thock" on the press, then a fainter
+  // tick when the plunger springs back ~90 ms later.
+  helpClick: [
+    { type: "noise", filter: "highpass", freq: 2600, q: 0.8, start: 0, dur: 0.018, gain: 0.32 },
+    { type: "tone", wave: "triangle", freq: 210, freqEnd: 95, start: 0, dur: 0.045, gain: 0.2 },
+    { type: "noise", filter: "bandpass", freq: 3400, q: 1.2, start: 0.09, dur: 0.012, gain: 0.18 },
+  ],
 };
 
 /** Which sound a game event plays; null for silent events (explosionFlash). */
@@ -133,6 +142,8 @@ export function soundForEvent(kind: GameEvent["kind"]): SoundId | null {
     case "waveStart":
     case "gameOver":
       return kind;
+    case "helpToggle":
+      return "helpClick";
     case "explosionFlash":
       return null;
   }

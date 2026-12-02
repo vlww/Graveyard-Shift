@@ -11,8 +11,33 @@
 // pointerdown still latches the coin edge here (keeps tap-to-coin working with
 // keyboard/mouse alone); when merged with the touch source the edges are ORed
 // into one poll, so the double latch yields a single insertCoin.
+//
+// Help button gate (Requirement 30.2-30.3): the scene registers a hit test
+// (`HelpPointer.test`, a raycast against the 3D help button in NDC). A primary
+// pointerdown over the button latches a help-toggle edge INSTEAD of a coin; a
+// pointermove updates `HelpPointer.hover` (the scene shows a pointer cursor).
 import type { Vec2 } from "../game/types";
-import { requestCoin, type KeyState } from "./keymap";
+import { requestCoin, requestHelp, type KeyState } from "./keymap";
+
+/** Shared help-button hit-test slot (set by the scene once the button exists). */
+export interface HelpPointer {
+  /** NDC (x right, y up, [-1, 1]) -> true when over the help button. Null = no button. */
+  test: ((ndc: Vec2) => boolean) | null;
+  /** Last pointermove result (mouse/pen only). */
+  hover: boolean;
+}
+
+export function createHelpPointer(): HelpPointer {
+  return { test: null, hover: false };
+}
+
+/** True when the pointer at client (x, y) is over the help button. Writes `scratch`. */
+export function overHelp(help: HelpPointer | undefined, clientX: number, clientY: number, scratch: Vec2): boolean {
+  if (!help || !help.test) return false;
+  const g = globalThis as { innerWidth?: number; innerHeight?: number };
+  normalizePointer(clientX, clientY, g.innerWidth ?? 1, g.innerHeight ?? 1, scratch);
+  return help.test(scratch);
+}
 
 /**
  * Normalize a client-space pointer position to [-1, 1] (x right-positive,
@@ -55,7 +80,13 @@ function viewportSize(): { w: number; h: number } {
 }
 
 /** Attach pointer listeners to `target`, writing into `pos`. Returns dispose. */
-export function attachMouse(target: EventTarget, state: KeyState, pos: Vec2): () => void {
+export function attachMouse(
+  target: EventTarget,
+  state: KeyState,
+  pos: Vec2,
+  help?: HelpPointer,
+): () => void {
+  const scratch: Vec2 = { x: 0, y: 0 };
   let w = 1;
   let h = 1;
   const refreshSize = (): void => {
@@ -68,12 +99,15 @@ export function attachMouse(target: EventTarget, state: KeyState, pos: Vec2): ()
     const p = e as unknown as PointerLike;
     if (p.pointerType === "touch") return;
     normalizePointer(p.clientX, p.clientY, w, h, pos);
+    if (help) help.hover = !isUiTarget(p.target) && help.test !== null && help.test(pos);
   };
   const onDown = (e: Event): void => {
     const p = e as unknown as PointerLike;
     if (p.button !== 0 || p.isPrimary === false) return;
     if (isUiTarget(p.target)) return;
-    requestCoin(state);
+    // Over the help button: toggle help, never insert a coin.
+    if (overHelp(help, p.clientX, p.clientY, scratch)) requestHelp(state);
+    else requestCoin(state);
   };
   const win = typeof window !== "undefined" ? window : undefined;
 

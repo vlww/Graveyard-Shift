@@ -23,7 +23,7 @@
 // finger dragging between zones never swings the camera.
 import type { InputCommand, Vec2 } from "../game/types";
 import { createCommand } from "./keymap";
-import { isUiTarget } from "./mouse";
+import { isUiTarget, overHelp, type HelpPointer } from "./mouse";
 import type { InputSource } from "./types";
 
 export type TouchZone = "left" | "fire" | "right";
@@ -74,6 +74,7 @@ interface PointerLike {
   pointerId: number;
   pointerType?: string;
   clientX: number;
+  clientY: number;
   target: EventTarget | null;
   preventDefault(): void;
 }
@@ -83,7 +84,11 @@ function viewportWidth(): number {
 }
 
 /** Touch-only InputSource. Mouse/pen pointers are ignored. */
-export function createTouch(target: HTMLElement | Window | EventTarget = window): InputSource {
+export function createTouch(
+  target: HTMLElement | Window | EventTarget = window,
+  help?: HelpPointer,
+): InputSource {
+  const scratch: Vec2 = { x: 0, y: 0 };
   // Parallel arrays (no per-frame allocation): active pointer ids and their x.
   const ids: number[] = [];
   const xs: number[] = [];
@@ -114,6 +119,9 @@ export function createTouch(target: HTMLElement | Window | EventTarget = window)
     if (p.pointerType !== "touch") return;
     if (isUiTarget(p.target)) return;
     p.preventDefault();
+    // A tap on the help button only toggles help (mouse.ts latches that edge):
+    // no coin, no move/fire zone.
+    if (overHelp(help, p.clientX, p.clientY, scratch)) return;
     const i = indexOf(p.pointerId);
     if (i >= 0) xs[i] = p.clientX;
     else {

@@ -38,6 +38,7 @@ import {
   BUTTON_COLORS,
   COIN_DOOR,
   FIRE_PRESS_DEPTH,
+  HELP_BUTTON,
   LAMINATE,
   MARQUEE,
   MARQUEE_GLOW,
@@ -50,6 +51,7 @@ import {
   SIDE_THICKNESS,
   T_MOLDING,
   attractPulse,
+  helpEmissive,
   joystickTilt,
   pulseOrderFor,
   screenBulge,
@@ -57,6 +59,7 @@ import {
   type PanelLayout,
 } from "./cabinetParts";
 import { mulberry32 } from "./roomTextures";
+import { HELP } from "../atmosphere/config";
 
 // -- Public API --------------------------------------------------------------
 
@@ -133,6 +136,24 @@ export interface CabinetFrame {
   firePressed: boolean;
   /** Coin-slot flash in [0, 1] (1 = just inserted). */
   coinFlash: number;
+  /** Pointer is over the help button (glow rises). Hero only. */
+  helpHover?: boolean;
+  /** Help page is open (button lit, pulsing slowly). Hero only. */
+  helpOpen?: boolean;
+  /** Help-button press travel in [0, 1] (1 = pressed the full 3 mm). Hero only. */
+  helpPress?: number;
+}
+
+/** The amber "?" help button (hero fire-only panel only, Requirement 30.1). */
+export interface HelpButtonRef {
+  /** The cap mesh (side + "?" decal top); it moves down when pressed. */
+  mesh: THREE.Mesh;
+  /** Raycast targets: the cap and its black bezel ring. */
+  hitTargets: THREE.Object3D[];
+  /** Side material and "?" decal material (driven together). */
+  material: THREE.MeshPhysicalMaterial;
+  decalMaterial: THREE.MeshPhysicalMaterial;
+  restY: number;
 }
 
 export interface Cabinet {
@@ -152,6 +173,8 @@ export interface Cabinet {
   buttons: { green: ButtonRef; start: ButtonRef; purple?: ButtonRef; orange?: ButtonRef };
   /** The green fire button (same ref as `buttons.green`). */
   fireButton: ButtonRef;
+  /** The amber "?" help button; null on dead machines and three-button panels. */
+  helpButton: HelpButtonRef | null;
   coinSlots: CoinSlots;
   /** World-space screen normal from the bezel group's world matrix, normalized. */
   screenNormalWorld(target?: THREE.Vector3): THREE.Vector3;
@@ -513,6 +536,41 @@ const panelPainter = (layout: PanelLayout): Painter => (ctx, w, h, withText) => 
   ctx.fillText("FIRE", ux(fireX), vz(0.057));
   ctx.fillStyle = "#8f63ff";
   ctx.fillText("1P", ux(0.2), vz(-0.075));
+  if (layout === "fire-only") {
+    // Printed "HELP" just in front of the amber "?" button (Requirement 30.1).
+    ctx.font = `${Math.round(h * 0.062)}px ${PIXEL_FONT}`;
+    ctx.fillStyle = "#d8962a";
+    ctx.fillText("HELP", ux(HELP_BUTTON.x), vz(HELP_BUTTON.z + HELP_BUTTON.ringRadius + 0.0085));
+  }
+};
+
+/**
+ * The help button's top decal: glossy amber with a black "?" drawn as paths
+ * (no font, so it never bakes a fallback face). Canvas up = away from the
+ * player once the cap is turned (see buildCabinet).
+ */
+const helpDecalPainter: Painter = (ctx, w, h) => {
+  const g = ctx.createRadialGradient(w * 0.42, h * 0.38, w * 0.05, w * 0.5, h * 0.5, w * 0.55);
+  g.addColorStop(0, "#ffd070");
+  g.addColorStop(0.6, "#ffb020");
+  g.addColorStop(1, "#d98a10");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#0a0806";
+  ctx.fillStyle = "#0a0806";
+  ctx.lineWidth = w * 0.11;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const cx = w * 0.5;
+  // Hook: an arc over the top, then down to the stem.
+  ctx.beginPath();
+  ctx.arc(cx, h * 0.36, w * 0.15, Math.PI * 1.08, Math.PI * 2.25);
+  ctx.quadraticCurveTo(cx, h * 0.5, cx, h * 0.6);
+  ctx.stroke();
+  // Dot.
+  ctx.beginPath();
+  ctx.arc(cx, h * 0.77, w * 0.065, 0, Math.PI * 2);
+  ctx.fill();
 };
 
 const coinPlatePainter: Painter = (ctx, w, h, withText) => {
@@ -567,6 +625,8 @@ interface Shared {
   fireCapGeom: THREE.CylinderGeometry;
   startRingGeom: THREE.CylinderGeometry;
   startCapGeom: THREE.CylinderGeometry;
+  helpRingGeom: THREE.CylinderGeometry;
+  helpCapGeom: THREE.CylinderGeometry;
   doorGeom: RoundedBoxGeometry;
   plateGeom: THREE.BoxGeometry;
   returnGeom: THREE.BoxGeometry;
@@ -732,6 +792,9 @@ function getShared(): Shared {
     fireCapGeom: new THREE.CylinderGeometry(PANEL_FIRE_ONLY.capRadius, PANEL_FIRE_ONLY.capRadius + 0.0005, 0.012, 40),
     startRingGeom: new THREE.CylinderGeometry(0.0135, 0.014, 0.006, 24),
     startCapGeom: new THREE.CylinderGeometry(0.0105, 0.011, 0.01, 24),
+    // Help button (Requirement 30.1): groups 0 side, 1 top ("?" decal), 2 bottom.
+    helpRingGeom: new THREE.CylinderGeometry(HELP_BUTTON.ringRadius, HELP_BUTTON.ringRadius + 0.0008, 0.007, 32),
+    helpCapGeom: new THREE.CylinderGeometry(HELP_BUTTON.radius, HELP_BUTTON.radius + 0.0004, 0.011, 32),
     doorGeom: new RoundedBoxGeometry(COIN_DOOR.width, COIN_DOOR.height, COIN_DOOR.depth, 3, 0.008),
     plateGeom: new THREE.BoxGeometry(0.05, 0.032, 0.005),
     returnGeom: new THREE.BoxGeometry(0.04, 0.032, 0.01),
@@ -979,6 +1042,37 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
     if (b) pulseOrder.push(b);
   }
 
+  // Amber "?" help button (Requirement 30.1): hero fire-only panel only.
+  let helpButton: HelpButtonRef | null = null;
+  if (hero && layout === "fire-only") {
+    const top = PANEL.thickness;
+    const ring = solid(new THREE.Mesh(s.helpRingGeom, s.blackPlastic));
+    ring.name = "HelpButtonRing";
+    ring.position.set(HELP_BUTTON.x, top + 0.0035, HELP_BUTTON.z);
+    panelGroup.add(ring);
+    const material = buttonMaterial(HELP.color, HELP.idleEmissive);
+    const decalTex = canvasTexture("helpDecal", 128, 128, helpDecalPainter, fonts, aniso);
+    const decalMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: decalTex,
+      roughness: 0.24,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.1,
+      emissive: 0xffffff,
+      emissiveMap: decalTex,
+      emissiveIntensity: HELP.idleEmissive,
+    });
+    const cap = solid(new THREE.Mesh(s.helpCapGeom, [material, decalMaterial, material]));
+    cap.name = "HelpButton";
+    const restY = top + 0.0055 + 0.002;
+    cap.position.set(HELP_BUTTON.x, restY, HELP_BUTTON.z);
+    // The cylinder's top-cap UVs run u along +z and v along +x; a quarter turn
+    // stands the "?" upright for a player looking toward the screen.
+    cap.rotation.y = Math.PI / 2;
+    panelGroup.add(cap);
+    helpButton = { mesh: cap, hitTargets: [cap, ring], material, decalMaterial, restY };
+  }
+
   // -- Coin door, slots, returns, kick plate
   const doorZ = COIN_DOOR.frontZ + COIN_DOOR.depth / 2;
   // Coin door parts stand < 3 cm proud of the front: their moon shadows are
@@ -1071,6 +1165,13 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
       if (b === fireButton && firePressed) e = FIRE_LIT_EMISSIVE;
       b.material.emissiveIntensity = e * power;
     }
+    if (helpButton) {
+      const he = helpEmissive(f.helpHover === true, f.helpOpen === true, f.time, HELP) * power;
+      helpButton.material.emissiveIntensity = he;
+      helpButton.decalMaterial.emissiveIntensity = he;
+      const press = Number.isFinite(f.helpPress) ? Math.max(0, Math.min(1, f.helpPress as number)) : 0;
+      helpButton.mesh.position.y = helpButton.restY - HELP.pressDepth * press;
+    }
     const flash = Number.isFinite(f.coinFlash) ? Math.max(0, Math.min(1, f.coinFlash)) : 0;
     const ce = (coinBase + COIN_SLOT_FLASH * flash) * power;
     for (const m of coinMaterials) m.emissiveIntensity = ce;
@@ -1089,6 +1190,7 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
     joystick,
     buttons,
     fireButton,
+    helpButton,
     coinSlots: {
       materials: coinMaterials,
       light: coinLight,

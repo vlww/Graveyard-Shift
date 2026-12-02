@@ -9,7 +9,10 @@ import {
   SCREEN,
   SIDE_PROFILE,
   PANEL_FIRE_ONLY,
+  HELP_BUTTON,
   attractPulse,
+  helpEmissive,
+  helpPressAmount,
   joystickTilt,
   pulseOrderFor,
   screenBulge,
@@ -141,5 +144,47 @@ describe("marquee glow (Requirement 27.14-27.15)", () => {
     expect(MARQUEE_GLOW.blur).toBe(14);
     expect(MARQUEE_GLOW.alpha).toBeLessThanOrEqual(0.55);
     expect(MARQUEE_GLOW.alpha).toBeGreaterThan(0);
+  });
+});
+
+describe("help button (Requirement 30.1)", () => {
+  const dist = (ax: number, az: number, bx: number, bz: number): number => Math.hypot(ax - bx, az - bz);
+  it("sits at panel-local (0.30, -0.085), radius 0.014, clear of joystick, FIRE, and 1P", () => {
+    expect([HELP_BUTTON.x, HELP_BUTTON.z, HELP_BUTTON.radius]).toEqual([0.3, -0.085, 0.014]);
+    const r = HELP_BUTTON.ringRadius;
+    const [sx, sz] = PANEL.startButton;
+    expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, sx, sz)).toBeGreaterThan(r + 0.014);
+    expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, PANEL_FIRE_ONLY.fireX, PANEL.rowZ)).toBeGreaterThan(r + PANEL_FIRE_ONLY.ringRadius);
+    expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, PANEL.joystickX, PANEL.rowZ)).toBeGreaterThan(r + 0.032);
+    expect(HELP_BUTTON.x + r).toBeLessThan(PANEL.width / 2);
+  });
+  it("stays right of the stripe art at its depth", () => {
+    // Panel art stripes (cabinet.ts panelPainter): u from u0-0.004 at the front
+    // edge (v = 1.04) to u0+0.094 at the back (v = -0.04), ~0.017 wide.
+    const lastU0 = 0.695 + 2 * 0.035;
+    const v = (HELP_BUTTON.z + PANEL.depth / 2) / PANEL.depth;
+    const t = (1.04 - v) / 1.08;
+    const u = lastU0 - 0.004 + t * 0.098 + 0.0085;
+    const stripeX = u * PANEL.width - PANEL.width / 2;
+    expect(HELP_BUTTON.x - HELP_BUTTON.ringRadius).toBeGreaterThan(stripeX);
+  });
+  it("press goes down then springs back, within [0, 1]", () => {
+    fc.assert(
+      fc.property(fc.double({ min: -1, max: 1, noNaN: true }), (t) => {
+        const p = helpPressAmount(t, 0.16, 0.3);
+        expect(p).toBeGreaterThanOrEqual(0);
+        expect(p).toBeLessThanOrEqual(1);
+      }),
+    );
+    expect(helpPressAmount(0.048, 0.16, 0.3)).toBeCloseTo(1, 6);
+    expect(helpPressAmount(0.16, 0.16, 0.3)).toBe(0);
+    expect(helpPressAmount(Number.POSITIVE_INFINITY, 0.16, 0.3)).toBe(0);
+  });
+  it("glow rises on hover and pulses while open", () => {
+    const c = { idleEmissive: 0.3, hoverEmissive: 0.6, openEmissive: 1.1, openPulse: 0.35, openPulseSeconds: 2.4 };
+    expect(helpEmissive(true, false, 0, c)).toBeGreaterThan(helpEmissive(false, false, 0, c));
+    expect(helpEmissive(false, true, 0.6, c)).toBeCloseTo(1.45, 6);
+    expect(helpEmissive(false, true, 1.8, c)).toBeCloseTo(0.75, 6);
+    expect(Number.isFinite(helpEmissive(false, true, Number.NaN, c))).toBe(true);
   });
 });
