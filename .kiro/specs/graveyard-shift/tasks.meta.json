@@ -79,6 +79,10 @@
     "31.2 Write property tests for the figure": {
       "status": "passed",
       "lastRunTimestamp": 1796243571032
+    },
+    "32.2 Write property + edge tests for the night window": {
+      "status": "passed",
+      "lastRunTimestamp": 1796243857055
     }
   },
   "executionHistory": {
@@ -1299,6 +1303,25 @@
         "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796243640201
+      }
+    ],
+    "32. Night-shift mode": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796243641552
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796245065817
+      }
+    ],
+    "33. High-score note and initials entry": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796245066857
       }
     ]
   }

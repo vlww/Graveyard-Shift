@@ -177,6 +177,11 @@ export interface AtmosphereState {
   hauntSeed: number;
   /** Debug: hold the active haunt at full static (and face). */
   hauntHold: boolean;
+  /**
+   * Machine the scheduler must not haunt (-1 = none): the Night_Machine while
+   * it is awake (Requirement 35.3) shows its own static.
+   */
+  skipIndex: number;
   exitNext: number;
   exitT: number;
   exitDuration: number;
@@ -199,6 +204,7 @@ export function createAtmosphereState(seed: number, machineCount: number): Atmos
     hauntWithFace: false,
     hauntSeed: 0,
     hauntHold: false,
+    skipIndex: -1,
     exitNext: intervalFrom(rand(), EXIT_INTERVAL),
     exitT: -1,
     exitDuration: 0,
@@ -219,6 +225,20 @@ export function startHaunt(s: AtmosphereState, index: number, withFace: boolean,
   s.hauntSeed = (s.rand() * 4294967296) >>> 0;
   s.hauntT = 0;
   s.hauntHold = hold;
+}
+
+/**
+ * Exclude machine `index` from haunts (-1 = none). An active haunt on it ends
+ * now and the scheduler waits a fresh interval.
+ */
+export function setHauntSkip(s: AtmosphereState, index: number): void {
+  s.skipIndex = Number.isInteger(index) && index >= 0 && index < s.machineCount ? index : -1;
+  if (s.skipIndex >= 0 && s.hauntT >= 0 && s.hauntIndex === s.skipIndex) {
+    s.hauntT = -1;
+    s.hauntIndex = -1;
+    s.hauntHold = false;
+    s.hauntNext = intervalFrom(s.rand(), HAUNT_INTERVAL);
+  }
 }
 
 /** Start an EXIT buzz now. */
@@ -266,8 +286,11 @@ export function stepAtmosphere(s: AtmosphereState, dt: number, time: number, red
   } else if (s.machineCount > 0) {
     s.hauntNext -= d;
     if (s.hauntNext <= 0) {
-      const idx = Math.min(s.machineCount - 1, Math.floor(s.rand() * s.machineCount));
-      startHaunt(s, idx, s.rand() < HAUNT_FACE_CHANCE);
+      let idx = Math.min(s.machineCount - 1, Math.floor(s.rand() * s.machineCount));
+      // Skip the awake Night_Machine: take the next machine instead.
+      if (idx === s.skipIndex) idx = (idx + 1) % s.machineCount;
+      if (idx === s.skipIndex) s.hauntNext = intervalFrom(s.rand(), HAUNT_INTERVAL);
+      else startHaunt(s, idx, s.rand() < HAUNT_FACE_CHANCE);
     }
   }
   if (s.hauntT >= 0) {

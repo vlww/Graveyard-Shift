@@ -5,6 +5,7 @@ import { MASTER, SOUNDS, noteFreq, soundDuration, soundForEvent, type ToneVoice 
 
 const ALL_KINDS: GameEvent["kind"][] = [
   "coin", "shoot", "kill", "skullHit", "playerHit", "waveStart", "gameOver", "explosionFlash", "helpToggle",
+  "shiftBegins",
 ];
 
 const tones = (id: keyof typeof SOUNDS): ToneVoice[] =>
@@ -35,6 +36,7 @@ describe("event mapping", () => {
       const id = soundForEvent(k);
       if (k === "explosionFlash") expect(id).toBeNull();
       else if (k === "helpToggle") expect(id).toBe("helpClick");
+      else if (k === "shiftBegins") expect(id).toBe("shiftTone");
       else {
         expect(id).toBe(k);
         expect(SOUNDS[id!].length).toBeGreaterThan(0);
@@ -116,5 +118,12 @@ describe("sound shapes (brief §11)", () => {
     expect(v.some((x) => x.type === "noise" && x.start === 0)).toBe(true);
     expect(v.some((x) => x.type === "noise" && x.start > 0.05)).toBe(true);
     expect(soundDuration("helpClick")).toBeLessThan(0.15);
+  });
+  it("the night-shift tone is low, long and synthesized (Requirement 35.6)", () => {
+    const t = tones("shiftTone");
+    expect(t.length).toBeGreaterThan(0);
+    for (const v of t) expect(v.freq).toBeLessThan(200);
+    expect(soundDuration("shiftTone")).toBeGreaterThan(2);
+    expect(soundDuration("shiftTone")).toBeLessThanOrEqual(3);
   });
 });

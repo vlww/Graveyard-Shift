@@ -7,8 +7,8 @@
 // `localStorage` / `matchMedia` through `globalThis`, behind `typeof` checks and
 // try/catch, so this module also loads (and is testable) under Node.
 //
-// Later brief-2 tasks consume the CREEP, TENDRIL_TUBES, FIGURE, NIGHT_WINDOW, TENDRIL_REACH and
-// JOYSTICK_TWITCH blocks; values follow `.kiro/specs/graveyard-shift/design.md`
+// Later brief-2 tasks consume the CREEP, TENDRIL_TUBES, FIGURE, NIGHT_WINDOW, SHIFT_INTRO,
+// ATTRACT_AWAKE, NIGHT_MACHINE, TENDRIL_REACH and JOYSTICK_TWITCH blocks; values follow `.kiro/specs/graveyard-shift/design.md`
 // ("Feature brief 2") and `docs/feature-brief-2.md`.
 
 // -- Creep (§1.1) --------------------------------------------------------------
@@ -354,6 +354,101 @@ export const NIGHT_WINDOW = {
   startHour: 0,
   /** First hour after the window (exclusive): 00:00-04:59 is night. */
   endHour: 5,
+} as const;
+/**
+ * The "YOUR SHIFT / HAS BEGUN" intro (§5, Requirement 35.6): shown on the hero
+ * CRT before the NIGHT 1 banner when a game starts in the night window. The
+ * sim holds it as `state.shiftIntroT` (seconds remaining); render2d draws it.
+ */
+export const SHIFT_INTRO = {
+  /** How long the intro holds before the normal NIGHT 1 banner, s. */
+  seconds: 3,
+  /** Slow fade-in at the start, s. */
+  fadeInSeconds: 1.4,
+  /** Short fade-out at the end, s. */
+  fadeOutSeconds: 0.3,
+  lines: ["YOUR SHIFT", "HAS BEGUN"] as readonly [string, string],
+  color: "#ff3b2a",
+  /** Each line is auto-fit to this width (px on the 320x240 game canvas)... */
+  maxWidth: 280,
+  /** ...capped at this Creepster size, px. */
+  maxPx: 56,
+  /** Vertical centers of the two lines, px. */
+  y: [118, 164] as readonly [number, number],
+  /** Glitch: re-rolled this many times per second; chance a tick glitches. */
+  glitchRate: 12,
+  glitchChance: 0.22,
+  /** Largest horizontal slice shift, px (Reduce_Flashing: gentleShift). */
+  glitchShift: 9,
+  gentleShift: 1,
+} as const;
+/** "THEY ARE AWAKE" under INSERT COIN in attract during the night window (§5). */
+export const ATTRACT_AWAKE = {
+  text: "THEY ARE AWAKE",
+  y: 218,
+  color: "#d8382a",
+  /** Blink rate (Hz) and phase, chosen out of sync with INSERT COIN (1.6 Hz). */
+  blinkHz: 1.05,
+  blinkPhase: 0.37,
+} as const;
+/**
+ * The Night_Machine (§5, Requirement 35.3-35.5): KRAKEN wakes up, broken.
+ * Its glass shows rolling static through a second CRT material; one cool
+ * blue-white RectAreaLight (the only new light of brief 2) follows the
+ * static's brightness x flicker.
+ */
+export const NIGHT_MACHINE = {
+  /** Index of KRAKEN in DEAD_MACHINES (the machine right of the hero). */
+  deadIndex: 2,
+  /** Noise canvas size and update rate. */
+  noiseW: 160,
+  noiseH: 120,
+  noiseFps: 20,
+  /** Precomputed noise frames cycled by the canvas update. */
+  noiseFrames: 6,
+  /** Vertical roll speed, screen heights per second. */
+  rollSpeed: 0.11,
+  /** Height of the dark blanking bar that rolls with the picture, px of noiseH. */
+  rollBarPx: 14,
+  /** CRT uPower for the static at full brightness (kept below the hero's 1). */
+  staticPower: 0.34,
+  /** Small CRT glitch (tearing) while broken; surges add to it. */
+  baseGlitch: 0.12,
+  surgeGlitch: 0.5,
+  /** Seconds between dropouts to black and how long each lasts. */
+  dropoutGapMin: 0.5,
+  dropoutGapMax: 3.2,
+  dropoutMin: 0.06,
+  dropoutMax: 0.45,
+  /** Ghost face through the static: every 15-30 s for 0.5 s. */
+  faceIntervalMin: 15,
+  faceIntervalMax: 30,
+  faceSeconds: 0.5,
+  /** Face strength in the CRT ghost uniform at its peak. */
+  faceStrength: 0.85,
+  /** Brightness flicker: holds for 0.03-0.16 s at a level in [flickerMin, 1]. */
+  flickerHoldMin: 0.03,
+  flickerHoldMax: 0.16,
+  flickerMin: 0.55,
+  /** Marquee: about 20% of the hero's glow, unstable (drops to marqueeMin). */
+  marqueeLevel: 0.2,
+  marqueeMin: 0.25,
+  marqueeHoldMin: 0.04,
+  marqueeHoldMax: 0.5,
+  /** Chance a marquee hold is a deep drop rather than a small wobble. */
+  marqueeDropChance: 0.18,
+  /** Player-hit surge: extra brightness that decays over surgeSeconds. */
+  surgeSeconds: 0.7,
+  surgeGain: 1.1,
+  /** The one new light: cool blue-white, intensity = gain x brightness x flicker. */
+  lightColor: 0xc4d6ff,
+  lightGain: 28,
+  /** Light offset in front of the screen along its normal, m. */
+  lightOffset: 0.03,
+  /** Reduce_Flashing: dropouts dip to this level, smoothing rate (1/s), surge cap. */
+  reduceDropoutFloor: 0.45,
+  reduceSmoothRate: 7,
+  reduceSurgeGain: 0.35,
 } as const;
 
 // -- Joystick twitch (§7) ----------------------------------------------------------

@@ -8,7 +8,7 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 
-import { step, COIN_DELAY, BANNER_TIME } from "./update";
+import { step, COIN_DELAY, BANNER_TIME, SHIFT_INTRO_TIME } from "./update";
 import { createInitialState } from "./state";
 import { waveClearBonus } from "./scoring";
 import { helpRequested, simDt, toggleHelp } from "./help";
@@ -493,6 +493,125 @@ describe("help controls", () => {
 
   it("simDt passes dt through while help is closed", () => {
     expect(simDt(createInitialState(), 0.016)).toBe(0.016);
+  });
+});
+
+// -- Night-shift intro (feature brief 2 §5, Requirement 35.6) -----------------
+
+/** A fresh attract state in (or out of) the night window. */
+function nightState(seed: number, night: boolean): GameState {
+  return { ...createInitialState(12340, seed), nightWindow: night };
+}
+
+describe("step — YOUR SHIFT / HAS BEGUN intro (Requirement 35.6)", () => {
+  it("a night-window game shows the 3 s intro, then the 2 s NIGHT 1 banner, then play", () => {
+    const dt = 0.05;
+    let s = step(nightState(5, true), { ...idleInput(), insertCoin: true }, dt).state;
+    const allEvents: string[] = [];
+    let guard = 0;
+    while (s.phase === "coinInserted" && guard++ < 100) {
+      const r = step(s, idleInput(), dt);
+      s = r.state;
+      allEvents.push(...r.events.map((e) => e.kind));
+    }
+    expect(s.phase).toBe("night");
+    expect(s.wave).toBe(1);
+    expect(s.shiftIntroT).toBeCloseTo(SHIFT_INTRO_TIME - dt, 6);
+    expect(allEvents).toContain("shiftBegins");
+    expect(allEvents).not.toContain("waveStart");
+    // The playfield is held during the intro (input ignored, enemies frozen).
+    const enemiesAtStart = JSON.stringify(s.enemies);
+    const playerAtStart = s.player.pos.x;
+    let introTime = dt;
+    while (s.shiftIntroT > 0 && guard++ < 1000) {
+      expect(s.phase).toBe("night");
+      expect(s.bannerT).toBe(BANNER_TIME);
+      const r = step(s, { ...idleInput(), moveLeft: true, fire: true }, dt);
+      s = r.state;
+      introTime += dt;
+      if (s.shiftIntroT > 0) {
+        expect(r.events.map((e) => e.kind)).not.toContain("waveStart");
+        expect(JSON.stringify(s.enemies)).toBe(enemiesAtStart);
+        expect(s.player.pos.x).toBe(playerAtStart);
+        expect(s.bolts.length).toBe(0);
+      } else {
+        expect(r.events).toContainEqual({ kind: "waveStart", wave: 1 });
+      }
+    }
+    // Within one step of 3 s (float sums of dt may need one extra frame).
+    expect(introTime).toBeGreaterThanOrEqual(SHIFT_INTRO_TIME - 1e-9);
+    expect(introTime).toBeLessThanOrEqual(SHIFT_INTRO_TIME + dt + 1e-9);
+    expect(s.shiftIntroT).toBe(0);
+    expect(s.bannerT).toBe(BANNER_TIME);
+    // Then the normal NIGHT 1 banner for BANNER_TIME.
+    let bannerTime = 0;
+    while (s.phase === "night" && guard++ < 2000) {
+      s = step(s, idleInput(), dt).state;
+      bannerTime += dt;
+    }
+    expect(s.phase).toBe("playing");
+    expect(bannerTime).toBeGreaterThanOrEqual(BANNER_TIME - 1e-9);
+    expect(bannerTime).toBeLessThanOrEqual(BANNER_TIME + dt + 1e-9);
+  });
+
+  it("outside the night window the first wave goes straight to NIGHT 1", () => {
+    let s = step(nightState(5, false), { ...idleInput(), insertCoin: true }, MAX_DT).state;
+    const kinds: string[] = [];
+    let guard = 0;
+    while (s.phase !== "playing" && guard++ < 1000) {
+      const r = step(s, idleInput(), MAX_DT);
+      s = r.state;
+      kinds.push(...r.events.map((e) => e.kind));
+      expect(s.shiftIntroT).toBe(0);
+    }
+    expect(kinds).toContain("waveStart");
+    expect(kinds).not.toContain("shiftBegins");
+  });
+
+  it("help pauses the intro: shiftIntroT freezes while help is open", () => {
+    let s = step(nightState(9, true), { ...idleInput(), insertCoin: true }, MAX_DT).state;
+    while (s.phase === "coinInserted") s = step(s, idleInput(), MAX_DT).state;
+    s = step(s, idleInput(), MAX_DT).state;
+    const t = s.shiftIntroT;
+    expect(t).toBeGreaterThan(0);
+    s = step(s, { ...idleInput(), toggleHelp: true }, MAX_DT).state;
+    for (let i = 0; i < 200; i++) s = step(s, idleInput(), MAX_DT).state;
+    expect(s.shiftIntroT).toBe(t);
+    s = step(s, { ...idleInput(), toggleHelp: true }, MAX_DT).state;
+    expect(s.shiftIntroT).toBeCloseTo(t - MAX_DT, 9);
+  });
+
+  // **Validates: Requirements 35.6**
+  it("property: the intro only ever shows on wave 1 in the night phase, within [0, 3] s, and invariants hold", () => {
+    fc.assert(
+      fc.property(seedArb, fc.boolean(), fc.array(fc.tuple(inputArb, dtArb), { minLength: 1, maxLength: 200 }), (seed, night, seq) => {
+        let s = nightState(seed, night);
+        for (const [input, dt] of seq) {
+          s = step(s, input, dt).state;
+          expect(Number.isFinite(s.shiftIntroT)).toBe(true);
+          expect(s.shiftIntroT).toBeGreaterThanOrEqual(0);
+          expect(s.shiftIntroT).toBeLessThanOrEqual(SHIFT_INTRO_TIME);
+          if (s.shiftIntroT > 0) {
+            expect(night).toBe(true);
+            expect(s.wave).toBe(1);
+            expect(s.phase).toBe("night");
+          }
+          expect(s.nightWindow).toBe(night);
+          assertInvariants(s);
+          expect(hasBadNumber(s)).toBe(false);
+        }
+      }),
+      { numRuns: 120 },
+    );
+  });
+
+  it("later waves show only NIGHT n, even in the night window", () => {
+    // Clear wave 1 instantly from a playing night-window state.
+    const s0 = { ...freshPlaying(4), nightWindow: true, enemies: [] };
+    const r = step(s0, idleInput(), 0.016);
+    expect(r.state.wave).toBe(2);
+    expect(r.state.shiftIntroT).toBe(0);
+    expect(r.events).toContainEqual({ kind: "waveStart", wave: 2 });
   });
 });
 

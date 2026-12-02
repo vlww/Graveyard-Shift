@@ -41,6 +41,7 @@ import { buildFormation } from "./waves";
 import { waveClearBonus } from "./scoring";
 import { createInitialState } from "./state";
 import { helpRequested, toggleHelp } from "./help";
+import { SHIFT_INTRO } from "../atmosphere/config";
 
 // -- Timing constants (design: Pure game step) -------------------------------
 
@@ -50,6 +51,8 @@ export const MAX_DT = 0.05;
 export const COIN_DELAY = 0.65;
 /** "NIGHT n" banner hold in seconds (requirement 16.2). */
 export const BANNER_TIME = 2.0;
+/** "YOUR SHIFT / HAS BEGUN" hold before NIGHT 1 in the night window (Requirement 35.6). */
+export const SHIFT_INTRO_TIME = SHIFT_INTRO.seconds;
 
 // -- Deep clone helpers ------------------------------------------------------
 //
@@ -143,6 +146,8 @@ function cloneState(state: GameState): GameState {
     rng: cloneRng(state.rng),
     time: state.time,
     help: state.help,
+    nightWindow: state.nightWindow,
+    shiftIntroT: state.shiftIntroT,
   };
 }
 
@@ -197,7 +202,33 @@ function startWave(s: GameState, wave: number, events: GameEvent[]): void {
   s.diveTimer = 0;
   s.fireTimer = 0;
 
+  // Night window (Requirement 35.6): the first wave of a night-window game
+  // opens with "YOUR SHIFT / HAS BEGUN"; the NIGHT 1 banner (and its
+  // waveStart jingle) follows when the intro ends. Later waves: NIGHT n only.
+  if (wave === 1 && s.nightWindow) {
+    s.shiftIntroT = SHIFT_INTRO_TIME;
+    events.push({ kind: "shiftBegins" });
+    return;
+  }
+  s.shiftIntroT = 0;
   events.push({ kind: "waveStart", wave });
+}
+
+/**
+ * Advance the "YOUR SHIFT / HAS BEGUN" intro. The playfield is held while it
+ * shows (only power and particles age), and the NIGHT 1 banner starts at its
+ * full BANNER_TIME when it ends. MUTATES `s`.
+ */
+function advanceShiftIntro(s: GameState, dt: number, events: GameEvent[]): void {
+  s.shiftIntroT -= dt;
+  updatePower(s, dt);
+  updateInvuln(s, dt);
+  ageParticles(s, dt);
+  if (s.shiftIntroT <= 0) {
+    s.shiftIntroT = 0;
+    s.bannerT = BANNER_TIME;
+    events.push({ kind: "waveStart", wave: s.wave });
+  }
 }
 
 /**
@@ -219,6 +250,7 @@ function resetToAttract(s: GameState): GameState {
   const fresh = createInitialState(s.hiScore);
   fresh.rng = s.rng;
   fresh.time = s.time;
+  fresh.nightWindow = s.nightWindow;
   return fresh;
 }
 
@@ -290,7 +322,9 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
   //    always exists in these phases (startWave builds it before entering
   //    `night`), so the wave-clear check below cannot fire before a wave began
   //    nor during `coinInserted`.
-  if (s.phase === "playing" || s.phase === "night") {
+  if (s.phase === "night" && s.shiftIntroT > 0) {
+    advanceShiftIntro(s, dt, events);
+  } else if (s.phase === "playing" || s.phase === "night") {
     advanceBanner(s, dt);
     movePlayer(s, input, dt); // clamps x to [10, 310]; advances fire cooldown
     tryFire(s, input, events); // cooldown 0.26 s, <= 3 bolts

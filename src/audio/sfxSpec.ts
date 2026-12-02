@@ -63,7 +63,8 @@ export type SoundId =
   | "playerHit"
   | "waveStart"
   | "gameOver"
-  | "helpClick";
+  | "helpClick"
+  | "shiftTone";
 
 /** Envelope attack time shared by all voices, s (avoids clicks). */
 export const ATTACK = 0.004;
@@ -129,6 +130,16 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Voice[]>> = {
     { type: "tone", wave: "triangle", freq: 210, freqEnd: 95, start: 0, dur: 0.045, gain: 0.2 },
     { type: "noise", filter: "bandpass", freq: 3400, q: 1.2, start: 0.09, dur: 0.012, gain: 0.18 },
   ],
+  // "YOUR SHIFT / HAS BEGUN" (Requirement 35.6): a low, slightly sour tone
+  // under the 3 s intro. A 55 Hz sine for weight, a triangle on A2 that sags
+  // flat as it decays, a quiet sawtooth near the fifth entering later (it
+  // beats against the sagging A2), and a soft low noise rumble.
+  shiftTone: [
+    { type: "tone", wave: "sine", freq: noteFreq("A1"), start: 0, dur: 2.9, gain: 0.34 },
+    { type: "tone", wave: "triangle", freq: noteFreq("A2"), freqEnd: noteFreq("A2") * 0.94, start: 0.05, dur: 2.8, gain: 0.26 },
+    { type: "tone", wave: "sawtooth", freq: noteFreq("A2") * 1.497, freqEnd: noteFreq("A2") * 1.46, start: 0.6, dur: 2.2, gain: 0.05 },
+    { type: "noise", filter: "lowpass", freq: 160, q: 0.7, start: 0, dur: 2.6, gain: 0.22 },
+  ],
 };
 
 /** Which sound a game event plays; null for silent events (explosionFlash). */
@@ -144,6 +155,8 @@ export function soundForEvent(kind: GameEvent["kind"]): SoundId | null {
       return kind;
     case "helpToggle":
       return "helpClick";
+    case "shiftBegins":
+      return "shiftTone";
     case "explosionFlash":
       return null;
   }

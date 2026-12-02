@@ -26,6 +26,7 @@ import {
   NOISE_FRAMES,
   createAtmosphereState,
   releaseHolds,
+  setHauntSkip,
   startExitBuzz,
   startHaunt,
   stepAtmosphere,
@@ -64,6 +65,11 @@ export interface Atmosphere {
   forceExitFlicker(hold?: boolean): void;
   /** Debug: end held events. */
   release(): void;
+  /**
+   * Exclude dead machine `index` from the haunts (-1 = none): the awake
+   * Night_Machine (Requirement 35.3) shows its own static instead.
+   */
+  setSkip(index: number): void;
   /**
    * Reduce_Flashing (Requirement 28.6): when on, the EXIT buzz becomes one
    * smooth dim and dead-screen haunts swell smoothly instead of stuttering.
@@ -214,6 +220,14 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
     },
     release(): void {
       releaseHolds(state);
+    },
+    setSkip(index: number): void {
+      const prev = state.hauntIndex;
+      setHauntSkip(state, index);
+      if (prev >= 0 && state.hauntIndex < 0) {
+        darkenScreen(prev);
+        lastHaunted = -1;
+      }
     },
     get outputs() {
       return state.out;

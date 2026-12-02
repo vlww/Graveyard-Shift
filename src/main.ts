@@ -50,6 +50,9 @@ import { FIGURE } from "./atmosphere/config";
 import { createFigureState, stepFigure, type FigureInputs } from "./atmosphere/figure";
 import { createFigureSprite, type FigureFrame, type FigureSprite } from "./scene/figureSprite";
 import { createBreath } from "./audio/breath";
+import { NIGHT_MACHINE } from "./atmosphere/config";
+import { isNightWindow, parseHourOverride } from "./atmosphere/nightWindow";
+import { createNightMachine, type NightMachine } from "./scene/nightMachine";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -110,20 +113,41 @@ let tendrils: Tendrils | null = null;
 let tendrils3d: Tendrils3d | null = null;
 /** The figure between the machines (src/scene/figureSprite.ts, Requirement 34). */
 let figure: FigureSprite | null = null;
+/** KRAKEN waking up in the night window (src/scene/nightMachine.ts, Requirement 35). */
+let nightMachine: NightMachine | null = null;
 function applyReduceFlashing(on: boolean): void {
   reduceFlashing = on;
   r2d.setReduceFlashing(on);
   crt?.setReduceFlashing(on);
   lights?.setReduceFlashing(on);
   atmosphere?.setReduceFlashing(on);
+  nightMachine?.setReduceFlashing(on);
 }
 applyReduceFlashing(reduceFlashing);
 onReduceFlashingChange(applyReduceFlashing);
 
+// -- Night window (feature brief 2 §5, Requirement 35) --------------------------
+//
+// `?hour=N` (0-23, testing / demo recording) replaces the clock's hour; an
+// invalid value is ignored. The window is re-checked once per second (one Date
+// per second, nothing per frame) and fed to the sim (state.nightWindow), creep,
+// the figure, the Night_Machine and the atmosphere's haunt skip.
+const hourOverride = parseHourOverride(new URLSearchParams(window.location.search).get("hour"));
+let night = isNightWindow(new Date(), hourOverride);
+/** Seconds until the next night-window check. */
+let nightCheckT = 1;
+
 // -- Game state --------------------------------------------------------------
 
-const state0 = createInitialState(loadHiScore());
+const state0 = { ...createInitialState(loadHiScore()), nightWindow: night };
 let state = state0;
+/** Dead-row index the haunts skip while KRAKEN is awake. */
+let krakenSkipIndex = -1;
+/** Push the night-window flag to every consumer that keeps its own copy. */
+function applyNight(on: boolean): void {
+  nightMachine?.setAwake(on);
+  atmosphere?.setSkip(on ? krakenSkipIndex : -1);
+}
 
 // -- 3D renderer -------------------------------------------------------------
 //
@@ -256,13 +280,24 @@ if (sr) {
     filmUniforms: sr.filmPass.uniforms,
   });
   atmosphere.setEnabled(true);
+  // The Night_Machine (Requirement 35.3-35.5): KRAKEN, right of the hero.
+  {
+    const idx = arcade.dead.findIndex((d) => d.spec.title === "KRAKEN");
+    const krakenIndex = idx >= 0 ? idx : NIGHT_MACHINE.deadIndex;
+    const machine = arcade.dead[krakenIndex];
+    if (machine) {
+      nightMachine = createNightMachine({ machine, scene: sr.scene, ghostTexture: ghostTex, seed: (Date.now() >>> 0) ^ 0x4b52 });
+      krakenSkipIndex = krakenIndex;
+    }
+  }
+  applyNight(night);
   // Reduce_Flashing (Requirement 28): push the shared setting to the
   // scene-side readers created above (later changes arrive via the listener).
   applyReduceFlashing(reduceFlashing);
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils, tendrils3d, figure };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils, tendrils3d, figure, nightMachine, get state() { return state; } };
   }
 }
 
@@ -453,10 +488,6 @@ const creepInputs: CreepInputs = {
   reduceFlashing,
   kills: 0,
 };
-/** Night window (§5). Placeholder until task 32 adds the real clock test. */
-function isNightWindow(): boolean {
-  return false;
-}
 /**
  * DEBUG ONLY (dev builds): `window.__gs.forceCreep = v` holds creep AND
  * displayCreep at v (clamped to [0, 1]) for visual checks; delete it (or set
@@ -538,6 +569,7 @@ if (import.meta.env.DEV) {
 function onPlayerHit(): void {
   r2d.hitFlash(); // before r2d.draw, so the sampler sees the red this frame
   rig.addShake(HIT_SHAKE);
+  nightMachine?.surge(); // KRAKEN's static surges with the brownout (Req 35.5)
 }
 /** Coin-insert hook (the coin sound plays via audio.play in the event loop). */
 function onCoinInserted(): void {
@@ -592,6 +624,18 @@ function frame(now: number): void {
     document.body.style.cursor = hoverHelp ? "pointer" : "";
   }
   if (cmd.toggleCamera) rig.toggleView();
+
+  // Night window: re-checked once per second (wall clock).
+  nightCheckT -= Math.min(Math.max(0, rawDt), 0.25);
+  if (nightCheckT <= 0) {
+    nightCheckT = 1;
+    const n = isNightWindow(new Date(), hourOverride);
+    if (n !== night) {
+      night = n;
+      applyNight(n);
+    }
+  }
+  if (state.nightWindow !== night) state = { ...state, nightWindow: night };
 
   let debugHit = false;
   if (import.meta.env.DEV && debugHitPending) {
@@ -680,7 +724,7 @@ function frame(now: number): void {
     creepInputs.screenLuminance = lastSample.luminance;
     creepInputs.lives = state.lives;
     creepInputs.phase = phase;
-    creepInputs.isNightWindow = isNightWindow();
+    creepInputs.isNightWindow = night;
     creepInputs.reduceFlashing = reduceFlashing;
     creepInputs.kills = kills;
     stepCreep(creepState, simDt(state, dt), creepInputs, creepState);
@@ -731,12 +775,13 @@ function frame(now: number): void {
       hero.setFrame(heroFrame);
     }
     atmosphere?.update(dt, time);
+    nightMachine?.update(dt, time);
     rig.update(input.mousePos(), dt, time);
     // The figure (Requirement 34): after the atmosphere (this frame's moon
     // factor) and the camera (the billboard faces its final yaw).
     figureInputs.power = shownPower;
     figureInputs.moonFactor = atmosphere ? atmosphere.moonFactor : 1;
-    figureInputs.isNightWindow = isNightWindow();
+    figureInputs.isNightWindow = night;
     figureInputs.gameOverEnded = gameOverEnded;
     stepFigure(figureState, simDt(state, dt), figureInputs, figureState);
     if (figureForce) {

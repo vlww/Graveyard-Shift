@@ -484,7 +484,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 31.4 Checkpoint - verify the figure
     - Confirm the figure only shows when the lights fail, steps closer each appearance, resets after game over, and shows eye-glints at station 2; confirm it is absent in steady light and never overlaps a machine, against `docs/reference/01-attract-row.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 32. Night-shift mode
+- [x] 32. Night-shift mode
   - [ ] 32.1 Implement `src/atmosphere/nightWindow.ts`
     - `isNightWindow(date, hourOverride?)` true exactly for local hour in [0, 5); honor a valid integer `hourOverride`; no DOM or Three.js import
     - _Requirements: 35.1, 35.2_
@@ -501,7 +501,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 32.5 Checkpoint - verify night-shift mode
     - With `?hour=3`, confirm the KRAKEN machine shows rolling static lit by one new light, the YOUR SHIFT banner and THEY ARE AWAKE line appear, and creep/figure are worse; confirm exactly one new light was added and the hero screen stays readable, against `docs/reference/03-play-night1-bats.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 33. High-score note and initials entry
+- [-] 33. High-score note and initials entry
   - [ ] 33.1 Implement `src/game/hiscoreTable.ts`
     - `qualifies`, `insertScore` (push, sort descending, slice to 3, normalize initials to 3 allowed chars), `migrateFromLegacy` (seed the top entry from the old single value), and the pure `reduceInitials` reducer; persist the table under `graveyard-shift.hiscores` through try/catch; no DOM import beyond the guarded storage
     - _Requirements: 36.1, 36.2, 36.3, 36.4_

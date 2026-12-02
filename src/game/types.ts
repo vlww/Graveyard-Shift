@@ -182,6 +182,20 @@ export interface GameState {
    * by `simDt(state, dt)` from `help.ts`, which is 0 while help is open.
    */
   help: boolean;
+  /**
+   * Night window (feature brief 2 §5, Requirement 35.6), set by the main loop
+   * from `src/atmosphere/nightWindow.ts` (the sim never reads the clock). A
+   * game whose first wave starts while this is true shows the
+   * "YOUR SHIFT / HAS BEGUN" intro before the NIGHT 1 banner.
+   */
+  nightWindow: boolean;
+  /**
+   * Seconds left in the "YOUR SHIFT / HAS BEGUN" intro (0 = none). Only set on
+   * wave 1 of a night-window game. While positive the phase is "night", the
+   * NIGHT 1 banner timer waits, and the playfield is held (no enemy movement,
+   * fire or collisions), so the intro costs the player nothing.
+   */
+  shiftIntroT: number;
 }
 
 // -- Step result and events --------------------------------------------------
@@ -202,6 +216,8 @@ export type GameEvent =
   | { kind: "waveStart"; wave: number }
   | { kind: "gameOver" }
   | { kind: "explosionFlash" }
+  /** The night-window "YOUR SHIFT / HAS BEGUN" intro started (low tone). */
+  | { kind: "shiftBegins" }
   /** Help was toggled (button click sound + 3 mm press). `open` is the new state. */
   | { kind: "helpToggle"; open: boolean };
 

@@ -19,6 +19,7 @@ import {
   intervalFrom,
   moonFactor,
   releaseHolds,
+  setHauntSkip,
   startExitBuzz,
   startHaunt,
   stepAtmosphere,
@@ -224,6 +225,32 @@ describe("atmosphereMath properties", () => {
           return true;
         },
       ),
+    );
+  });
+});
+
+describe("haunt skip (awake Night_Machine, Requirement 35.3)", () => {
+  // **Validates: Requirements 35.3**
+  it("never haunts the skipped machine, and setting the skip ends a haunt on it", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 0xffffffff }), fc.integer({ min: 0, max: 3 }), (seed, skip) => {
+        const s = createAtmosphereState(seed, 4);
+        startHaunt(s, skip, true);
+        setHauntSkip(s, skip);
+        expect(s.hauntIndex).toBe(-1);
+        let t = 0;
+        let haunts = 0;
+        for (let k = 0; k < 60 * 100; k++) {
+          t += DT;
+          const o = stepAtmosphere(s, DT, t);
+          expect(o.hauntIndex).not.toBe(skip);
+          if (s.hauntT === 0) haunts++;
+        }
+        expect(haunts).toBeGreaterThan(0);
+        setHauntSkip(s, -1);
+        expect(s.skipIndex).toBe(-1);
+      }),
+      { numRuns: 100 },
     );
   });
 });

@@ -26,7 +26,7 @@ import { fitText } from "./textfit";
 import type { TextMeasurer } from "./textfit";
 import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
 import { decayKillFlash, killFlashAlpha, pokeKillFlash } from "./killFlash";
-import { reduceFlashCap } from "../atmosphere/config";
+import { ATTRACT_AWAKE, SHIFT_INTRO, reduceFlashCap } from "../atmosphere/config";
 import {
   HELP_CELL,
   HELP_GLYPHS,
@@ -278,7 +278,11 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       }
 
       // 6) NIGHT banner over the live scene while the sim is counting it down.
-      if (fontsLoaded && (state.phase === "night" || state.bannerT > 0)) {
+      //    In a night-window game, "YOUR SHIFT / HAS BEGUN" comes first
+      //    (state.shiftIntroT, Requirement 35.6) and the banner waits for it.
+      if (fontsLoaded && state.phase === "night" && state.shiftIntroT > 0) {
+        drawShiftIntro(ctx, state);
+      } else if (fontsLoaded && (state.phase === "night" || state.bannerT > 0)) {
         drawNightBanner(ctx, state);
       }
 
@@ -384,6 +388,92 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       c.fillStyle = "#ffe08a";
       c.font = HUD_FONT;
       c.fillText("INSERT COIN", SCREEN_W / 2, 204);
+      c.restore();
+    }
+
+    // Night window (Requirement 35.8): "THEY ARE AWAKE" under INSERT COIN,
+    // blinking at its own rate and phase so the two lines drift in and out of
+    // step.
+    const A = ATTRACT_AWAKE;
+    if (state.nightWindow && Math.floor(state.time * A.blinkHz + A.blinkPhase) % 2 === 0) {
+      c.save();
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = A.color;
+      c.font = HUD_FONT;
+      c.fillText(A.text, SCREEN_W / 2, A.y);
+      c.restore();
+    }
+  }
+
+  // -- YOUR SHIFT / HAS BEGUN (night window, Requirement 35.6) ---------------
+
+  /** Fitted Creepster sizes of the two intro lines (once fonts are ready). */
+  let shiftSizes: [number, number] | null = null;
+  function drawShiftIntro(c: CanvasRenderingContext2D, state: GameState): void {
+    const I = SHIFT_INTRO;
+    if (!shiftSizes) {
+      shiftSizes = [
+        fitText(measurer, I.lines[0], I.maxWidth, TITLE_FONT_FAMILY, I.maxPx),
+        fitText(measurer, I.lines[1], I.maxWidth, TITLE_FONT_FAMILY, I.maxPx),
+      ];
+    }
+    const elapsed = I.seconds - state.shiftIntroT;
+    const fadeIn = Math.min(1, Math.max(0, elapsed / I.fadeInSeconds));
+    const fadeOut = Math.min(1, Math.max(0, state.shiftIntroT / I.fadeOutSeconds));
+    // Slow ease-in (smoothstep) so the words seep out of the dark.
+    const alpha = fadeIn * fadeIn * (3 - 2 * fadeIn) * fadeOut;
+    if (!(alpha > 0.001)) return;
+
+    // Darken the held playfield a little so the red words read.
+    c.save();
+    c.globalAlpha = 0.68 * alpha;
+    c.fillStyle = "#040208";
+    c.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    c.restore();
+
+    // Glitch tick: a deterministic hash of the sim time (no Math.random).
+    const tick = Math.floor(state.time * I.glitchRate);
+    const glitching = hash01(tick * 7 + 3) < I.glitchChance;
+    const jitter = reduceFlashing
+      ? (glitching ? I.gentleShift : 0)
+      : glitching
+        ? Math.round((hash01(tick * 13 + 5) - 0.5) * 2 * I.glitchShift)
+        : 0;
+
+    c.save();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.globalAlpha = alpha;
+    for (let i = 0; i < 2; i++) {
+      const size = shiftSizes[i]!;
+      const y = I.y[i]!;
+      c.font = titleFont(size);
+      // A faint offset cyan ghost on glitch ticks (skipped when reduced).
+      if (glitching && !reduceFlashing) {
+        c.globalAlpha = alpha * 0.35;
+        c.fillStyle = "#3ad8ff";
+        c.fillText(I.lines[i]!, SCREEN_W / 2 - jitter * 0.5, y + 1);
+        c.globalAlpha = alpha;
+      }
+      c.shadowColor = "rgba(255,40,24,0.75)";
+      c.shadowBlur = Math.max(4, size * 0.2);
+      c.shadowOffsetY = 1;
+      c.fillStyle = I.color;
+      c.fillText(I.lines[i]!, SCREEN_W / 2 + (i === 0 ? jitter : -jitter * 0.5), y);
+      c.shadowBlur = 0;
+    }
+    c.restore();
+
+    // Torn horizontal slice across the words on hard glitch ticks: copy a thin
+    // band of the canvas onto itself, shifted sideways (no allocation).
+    if (glitching && !reduceFlashing) {
+      const band = Math.floor(hash01(tick * 31 + 11) * 4);
+      const sy = Math.round(I.y[0] - 24 + band * 16);
+      const sh = 3 + Math.floor(hash01(tick * 17 + 2) * 5);
+      c.save();
+      c.globalAlpha = alpha;
+      c.drawImage(canvas, 0, sy, SCREEN_W, sh, jitter * 1.5, sy, SCREEN_W, sh);
       c.restore();
     }
   }
