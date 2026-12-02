@@ -46,6 +46,10 @@ import { createCreepState, stepCreep, type CreepInputs } from "./atmosphere/cree
 import { TENDRIL_SHADER } from "./atmosphere/config";
 import { createTendrils, type Tendrils } from "./scene/tendrils";
 import { createTendrils3d, type Tendrils3d } from "./scene/tendrils3d";
+import { FIGURE } from "./atmosphere/config";
+import { createFigureState, stepFigure, type FigureInputs } from "./atmosphere/figure";
+import { createFigureSprite, type FigureFrame, type FigureSprite } from "./scene/figureSprite";
+import { createBreath } from "./audio/breath";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -104,6 +108,8 @@ let atmosphere: Atmosphere | null = null;
 let tendrils: Tendrils | null = null;
 /** 3D floor tendril tubes (src/scene/tendrils3d.ts, Requirement 33). */
 let tendrils3d: Tendrils3d | null = null;
+/** The figure between the machines (src/scene/figureSprite.ts, Requirement 34). */
+let figure: FigureSprite | null = null;
 function applyReduceFlashing(on: boolean): void {
   reduceFlashing = on;
   r2d.setReduceFlashing(on);
@@ -239,6 +245,10 @@ if (sr) {
     hero: { x: hero.group.position.x, z: hero.group.position.z, yaw: hero.group.rotation.y },
   });
   sr.scene.add(tendrils3d.group);
+  // The figure (Requirement 34): one black alpha plane + two tiny eye sprites,
+  // no lights, no shadows; hidden (no draw calls) in steady light.
+  figure = createFigureSprite();
+  sr.scene.add(figure.group);
   atmosphere = createAtmosphere({
     room,
     arcade,
@@ -252,7 +262,7 @@ if (sr) {
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils, tendrils3d };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils, tendrils3d, figure };
   }
 }
 
@@ -474,6 +484,56 @@ if (import.meta.env.DEV) {
   gs.getCreep = () => ({ ...creepState });
 }
 
+// -- The figure between the machines (feature brief 2 §2, Requirement 34) -------
+//
+// Stepped each frame (with simDt, so help freezes it) from the displayed
+// power, the atmosphere's moon factor, the night window and the
+// gameOver -> attract edge. One state, one input and one frame object are
+// reused (no per-frame garbage).
+//
+// `?figure=0|1|2` seeds the starting station (testing / demo; task 35 folds it
+// into the shared demo-param parser).
+const figureState = createFigureState();
+{
+  const raw = new URLSearchParams(window.location.search).get("figure");
+  if (raw === "0" || raw === "1" || raw === "2") figureState.station = Number(raw) as 0 | 1 | 2;
+}
+const figureInputs: FigureInputs = { power: 1, moonFactor: 1, isNightWindow: false, gameOverEnded: false };
+const figureFrame: FigureFrame = { station: 0, shown: 0, eyes: 0, rim: 0, rimColor: new THREE.Color(0, 0, 0) };
+/** Close breath (play view + station 2 + brownout); `breathFor` = the appearance it played for. */
+const breath = createBreath(audio);
+let breathFor = -1;
+/**
+ * DEBUG ONLY (dev builds): `__gs.forceFigure(station, visibility, eyes?)` holds
+ * the figure at a station with a smoothed visibility (and optional eye level);
+ * `__gs.forceFigure()` releases it, after which the normal rules continue
+ * (the forced appearance fades out and the station advances).
+ */
+let figureForce: { station: 0 | 1 | 2; shown: number; eyes: number } | null = null;
+if (import.meta.env.DEV) {
+  const gs = ((window as unknown as { __gs?: Record<string, unknown> }).__gs ??= {});
+  gs.forceFigure = (station?: unknown, visibility?: unknown, eyes?: unknown): void => {
+    if (station !== 0 && station !== 1 && station !== 2) {
+      figureForce = null;
+      return;
+    }
+    const v = typeof visibility === "number" && Number.isFinite(visibility) ? Math.min(1, Math.max(0, visibility)) : 1;
+    const e = typeof eyes === "number" && Number.isFinite(eyes) ? Math.min(1, Math.max(0, eyes)) : 0;
+    figureForce = { station, shown: v, eyes: e };
+  };
+  gs.getFigure = () => ({ ...figureState });
+  /** Client-space positions of the figure's feet and head top (for framing checks). */
+  gs.figureClient = () => {
+    const st = FIGURE.stations[figureState.station]!;
+    const out: Array<{ x: number; y: number; z: number }> = [];
+    for (const y of [0, 1.0, FIGURE.height]) {
+      const v = new THREE.Vector3(st.x, y, st.z).project(rig.camera);
+      out.push({ x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight, z: v.z });
+    }
+    return out;
+  };
+}
+
 /** Main-side effects of a player hit (the sim already set brownoutT/power). */
 function onPlayerHit(): void {
   r2d.hitFlash(); // before r2d.draw, so the sampler sees the red this frame
@@ -565,8 +625,10 @@ function frame(now: number): void {
   // The camera stays in the play view through game over and returns to the
   // attract view when the sim goes back to attract.
   const phase = state.phase;
+  let gameOverEnded = false;
   if (phase !== prevPhase) {
-    if (phase === "attract" && prevPhase === "gameOver") rig.setView("attract");
+    gameOverEnded = phase === "attract" && prevPhase === "gameOver";
+    if (gameOverEnded) rig.setView("attract");
     prevPhase = phase;
   }
   const attractUi = phase === "attract" || phase === "coinInserted";
@@ -670,6 +732,44 @@ function frame(now: number): void {
     }
     atmosphere?.update(dt, time);
     rig.update(input.mousePos(), dt, time);
+    // The figure (Requirement 34): after the atmosphere (this frame's moon
+    // factor) and the camera (the billboard faces its final yaw).
+    figureInputs.power = shownPower;
+    figureInputs.moonFactor = atmosphere ? atmosphere.moonFactor : 1;
+    figureInputs.isNightWindow = isNightWindow();
+    figureInputs.gameOverEnded = gameOverEnded;
+    stepFigure(figureState, simDt(state, dt), figureInputs, figureState);
+    if (figureForce) {
+      figureState.station = figureForce.station;
+      figureState.shown = figureForce.shown;
+      figureState.wasVisible = figureForce.shown > FIGURE.epsilon;
+      figureState.eyes = figureForce.eyes;
+      figureState.idleT = 0;
+    }
+    if (figure) {
+      figureFrame.station = figureState.station;
+      figureFrame.shown = figureState.shown;
+      figureFrame.eyes = figureState.eyes;
+      // Station 2 stands at the edge of the hero's screen light: let it catch
+      // the near (right) edge, very faintly.
+      figureFrame.rim = figureState.station === 2 && lights ? lights.displayIntensity * FIGURE.rimGain : 0;
+      if (lights) figureFrame.rimColor.copy(lights.displayColor);
+      figure.update(figureFrame, rig.camera, window.innerHeight);
+    }
+    // Optional scare (Requirement 34.8): play view + station 2 + hit brownout,
+    // once per appearance.
+    if (
+      figureState.station === 2 &&
+      figureState.wasVisible &&
+      state.brownoutT > 0 &&
+      !helpOpen &&
+      rig.view === "play" &&
+      rig.playProgress >= FIGURE.breath.minPlayProgress &&
+      breathFor !== figureState.appearances
+    ) {
+      breathFor = figureState.appearances;
+      breath.play();
+    }
     // Screen glow: smoothed screen color x smoothed I (includes power and
     // boot), scaled by the view so it shows mainly in the play view (Req 27.7).
     if (halo && lights) halo.setFrame(lights.glowColor, lights.glowIntensity, rig.playProgress);

@@ -269,24 +269,82 @@ export const FIGURE = {
   /** Silhouette height, m. */
   height: 1.95,
   /**
-   * Station world positions (x, z; feet on the floor): 0 deep left among the
-   * dead machines, 1 at the play-view frame edge, 2 beside the hero's left
-   * control panel. Tuned visually in the figure task.
+   * Station world positions (x, z; feet on the floor), tuned against the
+   * attract and play framings (task 31):
+   * 0: in the NEBULA / ORBITAL gap, half hidden behind ORBITAL's left side.
+   * 1: in front of the ORBITAL / hero gap, in the dark left of the hero; in
+   *    the play view only a sliver shows at the left frame edge.
+   * 2: in the ORBITAL / hero gap right beside the hero's left side panel,
+   *    against ORBITAL's screen-lit side; just outside the play frame.
+   * The opaque body (FIGURE.bodyHalfWidth either side of the plane center,
+   * facing either rest camera) never enters a cabinet footprint
+   * (src/scene/figureStations.test.ts).
    */
   stations: [
-    { x: -2.35, z: -0.7 },
-    { x: -1.3, z: 0.15 },
-    { x: -0.55, z: 0.45 },
+    { x: -1.405, z: 0.18 },
+    { x: -0.47, z: 0.47 },
+    { x: -0.468, z: 0.22 },
   ] as ReadonlyArray<{ readonly x: number; readonly z: number }>,
   /** Power below which the figure starts to show (day / night window). */
   powerThresholdDay: 0.6,
   powerThresholdNight: 0.7,
   /** Power span over which visibility ramps from 0 to 1. */
   powerRamp: 0.45,
-  /** Moon factor below which a cloud alone can reveal the figure. */
+  /**
+   * Moon factor below which a cloud alone can reveal the figure, the span
+   * below it over which the cloud term ramps up (the moon factor bottoms out
+   * at 0.55, MOON_MIN in src/scene/atmosphereMath.ts), and the cloud term's
+   * ceiling: moonDim = cloudMax x clamp((cloudThreshold - moon) / cloudRamp, 0, 1).
+   * The moon dips below 65% about 70 times an hour for ~6 s, so a cloud alone
+   * only ever shows a faint figure; the strong appearances belong to the
+   * brownouts.
+   */
   cloudThreshold: 0.65,
+  cloudRamp: 0.1,
+  cloudMax: 0.35,
   /** Seconds without an appearance after which the station resets to 0. */
   idleResetSeconds: 180,
+  /** Smoothed visibility: attack rate (1/s, exponential) and linear release (per s). */
+  attackRate: 12,
+  releaseRate: 1.5,
+  /** Smoothed visibility above this counts as "visible" (an appearance). */
+  epsilon: 0.02,
+  /** Eye glints: show while the body fades below this level... */
+  eyeStart: 0.35,
+  /** ...and only after the appearance has been visible this long, s. */
+  eyeMinVisible: 0.3,
+  /** Rendered opacity at visibility 1 (a little under 1: soft, never a cut-out). */
+  maxOpacity: 0.92,
+  /** Silhouette plane width, m (the body itself is ~0.27 m across, arms included). */
+  planeWidth: 0.36,
+  /** Half width of the opaque body (to the arms' centerlines), m; for footprint checks. */
+  bodyHalfWidth: 0.13,
+  /** Eye glints: color (very dim red), peak brightness, size in screen px at 1080p-equivalent. */
+  eyeColor: 0xff2a14,
+  eyeBrightness: 0.55,
+  eyeMaxPx: 3,
+  /** Eye height (m) and half spacing (m) on the silhouette (follows the head tilt). */
+  eyeY: 1.855,
+  eyeHalfSpacing: 0.02,
+  /**
+   * Faint rim catch at station 2: the screen light's displayed intensity is
+   * multiplied by this to lift the near edge of the silhouette slightly (0 = off).
+   */
+  rimGain: 0.03,
+  /** Close breath (play view + station 2 + brownout), once per appearance. */
+  breath: {
+    /** Stereo pan (-1 left .. 1 right). */
+    pan: -0.35,
+    gain: 0.09,
+    /** Inhale / exhale lengths, s. */
+    inSeconds: 0.55,
+    outSeconds: 0.9,
+    /** Band-pass center and Q (low, airy). */
+    freq: 420,
+    q: 0.9,
+    /** Play-view blend above which the breath may play. */
+    minPlayProgress: 0.85,
+  },
 } as const;
 
 // -- Night window (§5) ------------------------------------------------------------

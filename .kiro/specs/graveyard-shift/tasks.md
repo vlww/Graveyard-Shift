@@ -460,7 +460,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 29.3 Checkpoint - verify wall/floor tendrils
     - Confirm clean walls at 0 creep, faint strands in the far corners after ~60 s in attract, a visible flinch on an explosion, and the bright pool staying clear until 1 life; confirm no NaN black holes and no noise tiling, and that the room is no darker than `docs/reference/01-attract-row.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [-] 30. 3D tendrils near the floor
+- [ ] 30. 3D tendrils near the floor
   - [ ] 30.1 Build the 8 tube tendrils in `src/scene/tendrils3d.ts`
     - `TubeGeometry` along hand-shaped `CatmullRomCurve3` paths, radius tapering 0.018 → 0.002 m, rising ≤ 0.15 m off the floor and curling around the dead-machine bases; near-black `MeshPhysicalMaterial`, roughness 0.3, faint clearcoat; `receiveShadow` on, `castShadow` off; grow with `displayCreep` via `setDrawRange`; a ≤ 0.01 m vertex-shader sway; on 1 life, two tubes curl around the hero's front legs
     - _Requirements: 33.1, 33.2, 33.3, 33.4, 33.5, 39.1_
@@ -470,7 +470,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 30.3 Checkpoint - verify the 3D tendrils
     - Confirm the tubes grow off the floor with creep, curl toward the hero, and on the last life invade the machine base; confirm they cast no shadows and add no new light, against `docs/reference/02-play-night1-ghosts.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [-] 31. The figure between the machines
+- [x] 31. The figure between the machines
   - [ ] 31.1 Implement `src/atmosphere/figure.ts`
     - `figureVisibility(power, moonFrac, isNight)` and `stepFigure(...)` per the design: station in {0,1,2} advancing only when a visible appearance ends, reset on game-over end or after 180 s idle; day threshold 0.6, night 0.7; station world positions in `config.ts`; no DOM or Three.js import
     - _Requirements: 34.2, 34.3, 34.4, 34.5, 34.6, 34.9_

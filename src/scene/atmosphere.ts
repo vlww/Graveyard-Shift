@@ -71,6 +71,11 @@ export interface Atmosphere {
   setReduceFlashing(on: boolean): void;
   /** Latest outputs (read-only view, for checks). */
   readonly outputs: Readonly<AtmosphereOutputs>;
+  /**
+   * Moonlight cloud factor applied this frame, [MOON_MIN, 1] (1 = clear; 1
+   * while disabled). The figure (src/atmosphere/figure.ts) reads it.
+   */
+  readonly moonFactor: number;
 }
 
 function paintNoise(ctx: CanvasRenderingContext2D, rand: () => number, alpha: number): void {
@@ -212,6 +217,9 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
     },
     get outputs() {
       return state.out;
+    },
+    get moonFactor() {
+      return enabled ? state.out.moon : 1;
     },
   };
 }
