@@ -194,8 +194,10 @@ if (sr) {
 //   step -> explosionFlash pokes r2d.flash() -> r2d.draw -> gameTex.needsUpdate
 //   -> sampler.sample() (every 2nd frame) -> lights.update -> crt.setFrame
 //   -> render.
-// The explosion flash is painted into the game canvas by r2d.draw, so the
-// sampler reads it in the same frame and the screen lights pulse warm with it.
+// The explosion flash is painted into the game canvas by r2d.draw at most 8%
+// opacity (Requirement 24.1), too faint to move the sampled color much, so
+// enemy hits and kills pulse the room explicitly via lights.pulse() (applied in
+// lights.update after smoothing). Player hits keep the strong red hitFlash.
 
 let last = performance.now();
 /**
@@ -323,8 +325,8 @@ function frame(now: number): void {
   state = result.state;
   const events = result.events;
 
-  // Explosion flashes go into the game canvas BEFORE draw/sample, so the warm
-  // tint reaches the screen lights this frame (brief §5). Each event also goes
+  // Explosion flashes go into the game canvas BEFORE draw/sample; kills and
+  // skull hits restart the red Room_Pulse. Each event also goes
   // to the audio engine (silent kinds are ignored there).
   coinFlash = Math.max(0, coinFlash - dt / COIN_FLASH_SECONDS);
   for (let i = 0; i < events.length; i++) {
@@ -332,6 +334,7 @@ function frame(now: number): void {
     audio.play(ev);
     const kind = ev.kind;
     if (kind === "explosionFlash") r2d.flash();
+    else if (kind === "kill" || kind === "skullHit") lights?.pulse(); // Room_Pulse (Req 24.3); not on playerHit
     else if (kind === "coin") onCoinInserted();
     else if (kind === "playerHit") onPlayerHit();
   }

@@ -5,7 +5,11 @@ import {
   FLICKER_GAP_MAX,
   FLICKER_GAP_MIN,
   FlickerMode,
+  PULSE_DURATION,
   createMarqueeFlicker,
+  pulseFactor,
+  pulseIntensityScale,
+  tintToward,
   screenIntensity,
   smoothFactor,
   smoothToward,
@@ -125,5 +129,72 @@ describe("marquee flicker", () => {
     expect(f.step(Number.NaN)).toBe(1);
     expect(f.step(-3)).toBe(1);
     expect(f.timer).toBe(timer);
+  });
+});
+
+describe("Room_Pulse math", () => {
+  const RED = { r: 1, g: 0.0423, b: 0.0232 };
+
+  it("starts at 1, is 0 at 0.25 s, and scales intensity by up to 15%", () => {
+    expect(pulseFactor(PULSE_DURATION)).toBe(1);
+    expect(pulseFactor(PULSE_DURATION / 2)).toBeCloseTo(0.25);
+    expect(pulseFactor(0)).toBe(0);
+    expect(pulseFactor(Number.NaN)).toBe(0);
+    expect(pulseIntensityScale(1)).toBeCloseTo(1.15);
+    expect(pulseIntensityScale(0)).toBe(1);
+  });
+
+  it("tints 25% of the way toward red at mix 0.25", () => {
+    const out = { r: 0, g: 0, b: 0 };
+    tintToward({ r: 0.2, g: 0.6, b: 1 }, RED, 0.25, out);
+    expect(out.r).toBeCloseTo(0.2 + 0.8 * 0.25);
+    expect(out.g).toBeCloseTo(0.6 + (0.0423 - 0.6) * 0.25);
+    expect(out.b).toBeCloseTo(1 + (0.0232 - 1) * 0.25);
+  });
+
+  // Feature: graveyard-shift, Property 10: Pulse factor decays within 0.25 s and stays in [0, 1]
+  // **Validates: Requirements 24.3, 24.4, 24.6**
+  it("Property 10: pulse factor in [0, 1], monotone, 0 at/after 0.25 s; scale in [1, 1.15]; tint identity at 0", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: 0, max: 0.1, noNaN: true }), { minLength: 1, maxLength: 40 }),
+        anyNumber,
+        fc.record({
+          r: fc.double({ min: 0, max: 1, noNaN: true }),
+          g: fc.double({ min: 0, max: 1, noNaN: true }),
+          b: fc.double({ min: 0, max: 1, noNaN: true }),
+        }),
+        (dts, junk, base) => {
+          // Simulate the light update: trigger sets remaining = 0.25, then decay.
+          let remaining = PULSE_DURATION;
+          let prev = pulseFactor(remaining);
+          expect(prev).toBe(1);
+          let elapsed = 0;
+          for (const dt of dts) {
+            remaining = Math.max(0, remaining - dt);
+            elapsed += dt;
+            const f = pulseFactor(remaining);
+            expect(f).toBeGreaterThanOrEqual(0);
+            expect(f).toBeLessThanOrEqual(1);
+            expect(f).toBeLessThanOrEqual(prev);
+            if (elapsed >= PULSE_DURATION + 1e-9) expect(f).toBe(0);
+            const k = pulseIntensityScale(f);
+            expect(k).toBeGreaterThanOrEqual(1);
+            expect(k).toBeLessThanOrEqual(1.15 + 1e-12);
+            prev = f;
+          }
+          // Arbitrary input stays bounded and finite.
+          const fj = pulseFactor(junk);
+          expect(fj >= 0 && fj <= 1).toBe(true);
+          const kj = pulseIntensityScale(junk);
+          expect(kj >= 1 && kj <= 1.15 + 1e-12).toBe(true);
+          // Tint is the identity at factor 0.
+          const out = { r: -1, g: -1, b: -1 };
+          tintToward(base, RED, 0, out);
+          expect(out).toEqual(base);
+        },
+      ),
+      { numRuns: 300 },
+    );
   });
 });

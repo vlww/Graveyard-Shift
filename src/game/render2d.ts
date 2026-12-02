@@ -25,6 +25,7 @@ import { POPUP_LIFETIME, BURST_LIFETIME } from "./collision";
 import { fitText } from "./textfit";
 import type { TextMeasurer } from "./textfit";
 import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
+import { decayKillFlash, killFlashAlpha, pokeKillFlash } from "./killFlash";
 
 // -- Public shape ------------------------------------------------------------
 
@@ -33,13 +34,14 @@ export interface Renderer2D {
   readonly ctx: CanvasRenderingContext2D;
   draw(state: GameState): void;
   /**
-   * Poke a brief warm full-screen flash. The main loop (task 16 / main wiring)
-   * calls this when it sees an `explosionFlash` event from the sim, since this
-   * layer only receives state, not events. `amount` scales the pulse strength
-   * (default 1); multiple pokes accumulate and the flash decays over time in
-   * `draw` using `state.time` deltas. Requirement 9.9.
+   * Poke a brief, faint warm full-screen flash. The main loop calls this when
+   * it sees an `explosionFlash` event from the sim, since this layer only
+   * receives state, not events. Each poke restarts the flash at full level
+   * (pokes do not stack); the overlay is capped at 8% opacity and fades to 0
+   * over 0.15 s of `state.time` (killFlash.ts). Requirement 24.1, 24.2
+   * (supersedes 9.9: the room pulse on kills is now `ScreenLights.pulse()`).
    */
-  flash(amount?: number): void;
+  flash(): void;
   /**
    * Start the red hit flash (brief §8 "the game image flashes red"). The main
    * loop calls this on a `playerHit` event BEFORE `draw`, so the red reaches
@@ -212,12 +214,12 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
 
   function draw(state: GameState): void {
     // Advance the renderer-local flash decay from the sim-time delta. First
-    // frame seeds `lastTime`; thereafter the flash fades at ~1/0.15 s so a poke
-    // lasts roughly 0.15 s. Clamp dt so a tab-restore gap can't produce a huge
+    // frame seeds `lastTime`; thereafter the kill flash fades to 0 within
+    // 0.15 s of a poke (killFlash.ts). Clamp dt so a tab-restore gap can't produce a huge
     // step (and ignore a non-increasing time, e.g. a reset to attract).
     if (Number.isFinite(lastTime)) {
       const dt = Math.min(0.1, Math.max(0, state.time - lastTime));
-      flashIntensity = Math.max(0, flashIntensity - dt / 0.15);
+      flashIntensity = decayKillFlash(flashIntensity, dt);
       hitIntensity = decayHitFlash(hitIntensity, state.time - lastTime);
     }
     lastTime = state.time;
@@ -265,9 +267,9 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       }
     }
 
-    // 8) Warm explosion-flash overlay (additive). Combines the renderer-local
-    //    pulse (poked via `flash()`) with an optional sim-driven field so the
-    //    room pulses on kills. Requirement 9.9.
+    // 8) Faint warm explosion-flash overlay (additive, at most 8%). Combines
+    //    the renderer-local level (poked via `flash()`) with an optional
+    //    sim-driven field. Requirement 24.1, 24.2.
     drawExplosionFlash(ctx, state, flashIntensity);
 
     // 9) Red hit flash over everything (brief §8). Drawn into the game canvas,
@@ -280,10 +282,9 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     hitIntensity = 1;
   }
 
-  /** Poke the warm explosion flash. See the interface doc. Requirement 9.9. */
-  function flash(amount = 1): void {
-    const a = Number.isFinite(amount) ? amount : 1;
-    flashIntensity = Math.min(1.5, flashIntensity + Math.max(0, a));
+  /** Poke the faint warm explosion flash. See the interface doc. Requirement 24.1. */
+  function flash(): void {
+    flashIntensity = pokeKillFlash(flashIntensity);
   }
 
   // Compute and memoize the fitted title sizes the first time we have fonts.
@@ -1167,20 +1168,20 @@ function drawAttractGhost(
 // -- Explosion flash overlay -------------------------------------------------
 
 /**
- * A brief additive warm tint over the whole screen. Strength combines the
- * renderer-local pulse `local` (poked via `flash()` from the main loop on an
- * `explosionFlash` event) with an optional transient `flashT` the sim may set
- * on state. When both are zero this is a no-op. It never mutates state.
- * Requirement 9.9.
+ * A brief, faint additive warm tint over the whole screen. Strength combines
+ * the renderer-local level `local` (poked via `flash()` from the main loop on
+ * an `explosionFlash` event) with an optional transient `flashT` the sim may
+ * set on state; the alpha is capped at KILL_FLASH_MAX_ALPHA (0.08) by
+ * `killFlashAlpha`. When both are zero this is a no-op. It never mutates
+ * state. Requirement 24.1, 24.2.
  */
 function drawExplosionFlash(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   local: number,
 ): void {
-  const flash = Math.max(local, readFlash(state));
-  if (flash <= 0) return;
-  const a = Math.min(0.6, flash);
+  const a = killFlashAlpha(Math.max(local, readFlash(state)));
+  if (a <= 0) return;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   // Constant color + globalAlpha: same result as rgba(255,170,80,a) without

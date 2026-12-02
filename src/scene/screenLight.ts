@@ -31,6 +31,14 @@
  * face and its light dim together. `Cabinet.setFrame()` leaves the hero
  * marquee alone (it still drives dead machines, whose base is 0).
  *
+ * Room_Pulse (Requirement 24): `pulse()` on an enemy hit or kill briefly
+ * shifts the screen lights 25% toward #ff3b2a and raises them 15%, decaying
+ * over 0.25 s. It is applied in `update()` after sampling and smoothing, into
+ * `displayColor` / `displayIntensity`; the smoothed state is never written by
+ * the tint, so pulses cannot accumulate. Any screen-driven light (rectArea,
+ * spot, and the edge lights added later) reads its color from `displayColor`
+ * and its intensity as `gain * displayIntensity`. The marquee is untouched.
+ *
  * `update()` is allocation-free.
  */
 import * as THREE from "three";
@@ -39,10 +47,16 @@ import type { ScreenSample } from "../crt/screenColor";
 import type { Cabinet } from "./cabinet";
 import { MARQUEE, SCREEN } from "./cabinetParts";
 import {
+  PULSE_COLOR_HEX,
+  PULSE_COLOR_MIX,
+  PULSE_DURATION,
   createMarqueeFlicker,
+  pulseFactor,
+  pulseIntensityScale,
   screenIntensity,
   smoothFactor,
   smoothToward,
+  tintToward,
   type MarqueeFlicker,
 } from "./screenLightMath";
 
@@ -52,6 +66,22 @@ export interface ScreenLights {
   marquee: THREE.RectAreaLight;
   /** The marquee flicker state (factor in [0.15, 1]). */
   flicker: MarqueeFlicker;
+  /**
+   * Color every screen-driven light shows this frame: the smoothed screen
+   * color with the Room_Pulse tint applied (linear). Read-only for callers;
+   * rewritten in place by `update()`.
+   */
+  readonly displayColor: THREE.Color;
+  /**
+   * Screen-light strength this frame, before per-light gain:
+   * smoothed `I` x power x pulse intensity scale. A light's intensity is
+   * `gain * displayIntensity`.
+   */
+  readonly displayIntensity: number;
+  /** Current Room_Pulse factor in [0, 1] (1 right after `pulse()`). */
+  readonly pulseLevel: number;
+  /** Restart the Room_Pulse (enemy hit or kill). Retriggers restart, never stack. */
+  pulse(): void;
   /**
    * Drive the lights for one frame. `time` is accepted for API symmetry; the
    * flicker advances by `dt`.
@@ -74,6 +104,9 @@ export const MARQUEE_LIGHT = {
   height: 0.2,
   target: [0, 1.0, 1.2] as const,
 } as const;
+
+/** #ff3b2a in the linear working space, converted once at module load. */
+const PULSE_RED_LINEAR = new THREE.Color(PULSE_COLOR_HEX);
 
 function clamp01(v: number): number {
   return Number.isFinite(v) ? (v < 0 ? 0 : v > 1 ? 1 : v) : 0;
@@ -135,6 +168,13 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
   // Smoothed state (start dark and neutral; boot fades it in).
   const cur = new THREE.Color(1, 1, 1);
   let curI = 0;
+  // Room_Pulse state and the pulsed output (scratch color, reused each frame).
+  let pulseRemaining = 0;
+  /** Set by pulse(); the trigger frame shows the full pulse (Req 24.3). */
+  let pulseFresh = false;
+  let pulseLevel = 0;
+  const displayColor = new THREE.Color(1, 1, 1);
+  let displayIntensity = 0;
 
   const update = (sample: ScreenSample, power: number, bootLight: number, dt: number): void => {
     const k = smoothFactor(dt);
@@ -151,15 +191,47 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     cur.r = clamp01(smoothToward(cur.r, c.r, k));
     cur.g = clamp01(smoothToward(cur.g, c.g, k));
     cur.b = clamp01(smoothToward(cur.b, c.b, k));
-    rectArea.color.copy(cur);
-    spot.color.copy(cur);
-    rectArea.intensity = RECT_AREA_GAIN * litI;
-    spot.intensity = SPOT_GAIN * litI;
+
+    // Room_Pulse, after sampling + smoothing (Req 24.7): tint and scale the
+    // output only; `cur` / `curI` stay untouched. litI already includes power,
+    // so the pulse dims with a brownout.
+    // The kill happened inside this frame's step, so this frame's dt is not
+    // counted against the pulse: the trigger frame shows Pulse_Factor 1.
+    const d = pulseFresh ? 0 : Number.isFinite(dt) && dt > 0 ? dt : 0;
+    pulseFresh = false;
+    pulseRemaining = Math.max(0, pulseRemaining - d);
+    pulseLevel = pulseFactor(pulseRemaining);
+    tintToward(cur, PULSE_RED_LINEAR, PULSE_COLOR_MIX * pulseLevel, displayColor);
+    displayIntensity = litI * pulseIntensityScale(pulseLevel);
+
+    rectArea.color.copy(displayColor);
+    spot.color.copy(displayColor);
+    rectArea.intensity = RECT_AREA_GAIN * displayIntensity;
+    spot.intensity = SPOT_GAIN * displayIntensity;
 
     const fl = flicker.step(dt);
     marquee.intensity = MARQUEE_LIGHT.intensity * fl * p;
     marqueeMat.emissiveIntensity = marqueeBase * fl * p;
   };
 
-  return { rectArea, spot, marquee, flicker, update };
+  const pulse = (): void => {
+    pulseRemaining = PULSE_DURATION;
+    pulseFresh = true;
+  };
+
+  return {
+    rectArea,
+    spot,
+    marquee,
+    flicker,
+    displayColor,
+    get displayIntensity() {
+      return displayIntensity;
+    },
+    get pulseLevel() {
+      return pulseLevel;
+    },
+    pulse,
+    update,
+  };
 }

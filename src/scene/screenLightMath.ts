@@ -5,6 +5,7 @@
  * any input (NaN, ±Infinity, negative) so nothing invalid reaches a light
  * intensity or the bloom pass (brief §13).
  */
+import type { RgbLinear } from "../game/types";
 import { mulberry32 } from "./roomTextures";
 
 /** Smoothing rate: current values move toward their targets at `dt * 10`. */
@@ -157,4 +158,53 @@ export function createMarqueeFlicker(seed = 0x9a50): MarqueeFlicker {
 
   enterSteady();
   return f;
+}
+
+// -- Room_Pulse on enemy hits / kills (Requirement 24) ----------------------
+
+/** Seconds for the red room pulse to decay from full to 0. */
+export const PULSE_DURATION = 0.25;
+/** Fraction of the way the light color moves toward the pulse red at full pulse. */
+export const PULSE_COLOR_MIX = 0.25;
+/** Extra intensity at full pulse (x1.15). */
+export const PULSE_INTENSITY_GAIN = 0.15;
+/** The pulse red, sRGB hex (#ff3b2a); screenLight.ts converts it to linear once. */
+export const PULSE_COLOR_HEX = 0xff3b2a;
+
+/**
+ * Pulse factor for `remaining` seconds left of the pulse:
+ * `s = clamp(remaining / 0.25, 0, 1)`, `f = s²`. In [0, 1]; 1 right after a
+ * trigger, decreasing monotonically to 0 once 0.25 s have passed. Non-finite
+ * input gives 0.
+ */
+export function pulseFactor(remaining: number): number {
+  const s = clamp01(remaining / PULSE_DURATION);
+  return s * s;
+}
+
+/**
+ * Lerp `base` toward `red` by `f` (clamped to [0, 1]; non-finite -> 0) and
+ * write the result into `out` (which may alias `base`). `f = 0` copies `base`
+ * exactly. Allocation-free; returns `out`.
+ */
+export function tintToward(base: RgbLinear, red: RgbLinear, f: number, out: RgbLinear): RgbLinear {
+  const t = clamp01(f);
+  const r = base.r;
+  const g = base.g;
+  const b = base.b;
+  if (t === 0) {
+    out.r = r;
+    out.g = g;
+    out.b = b;
+    return out;
+  }
+  out.r = r + (red.r - r) * t;
+  out.g = g + (red.g - g) * t;
+  out.b = b + (red.b - b) * t;
+  return out;
+}
+
+/** Intensity multiplier `1 + 0.15 * clamp(f, 0, 1)`, in [1, 1.15]; non-finite f -> 1. */
+export function pulseIntensityScale(f: number): number {
+  return 1 + PULSE_INTENSITY_GAIN * clamp01(f);
 }
