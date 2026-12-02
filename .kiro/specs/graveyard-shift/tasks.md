@@ -37,7 +37,7 @@ are optional and may be skipped for a faster MVP.
   - [x] 2.2 Implement the deterministic PRNG in `src/game/rng.ts`
     - Implement a seedable `RngState` with `nextFloat`, `randomBetween`, and `roll` that mutate only the passed state
     - _Requirements: 2.2_
-  - [ ]* 2.3 Write unit tests for PRNG determinism
+  - [x]* 2.3 Write unit tests for PRNG determinism
     - Assert the same seed yields the same sequence and that no global `Math.random` is used
     - _Requirements: 2.2_
 
@@ -51,7 +51,7 @@ are optional and may be skipped for a faster MVP.
   - [x] 3.3 Implement `src/game/collision.ts`
     - `aabbOverlap(a, b)` and `resolveCollisions(state, events)`: bolts vs enemies (hp, flash, score, kill/skullHit events), enemy shots/divers vs player gated on invulnerability, remove dead enemies
     - _Requirements: 12.4, 13.4, 14.2, 14.3, 22.5_
-  - [ ]* 3.4 Write unit tests for scoring and collision
+  - [x]* 3.4 Write unit tests for scoring and collision
     - Test `pointsFor` values and diving doubling, `waveClearBonus`, `aabbOverlap` edge cases
     - _Requirements: 13.4, 13.6, 14.5_
 
@@ -65,7 +65,7 @@ are optional and may be skipped for a faster MVP.
   - [x] 4.3 Implement player movement and firing in `src/game/player.ts`
     - Keep player at `y = 214`, clamp `x` to `[10, 310]`, move at 125 px/s; fire spawns a bolt at 250 px/s with a 0.26 s cooldown and at most 3 bolts
     - _Requirements: 12.1, 12.2, 12.3, 12.4_
-  - [ ]* 4.4 Write unit tests for formation layout
+  - [x]* 4.4 Write unit tests for formation layout
     - Assert `buildFormation` returns a 4x8 grid at the specified coordinates with correct kinds per row/night
     - _Requirements: 13.1_
 
@@ -92,31 +92,31 @@ are optional and may be skipped for a faster MVP.
     - _Requirements: 7.3, 16.1_
 
 - [x]* 7. Write fast-check property tests for the pure game step
-  - [ ]* 7.1 Property test: score monotonicity
+  - [x]* 7.1 Property test: score monotonicity
     - **Property 1: Score monotonicity**
     - **Validates: Requirements 22.1**
-  - [ ]* 7.2 Property test: lives floor and game-over trigger
+  - [x]* 7.2 Property test: lives floor and game-over trigger
     - **Property 2: Lives floor and game-over trigger**
     - **Validates: Requirements 22.2**
-  - [ ]* 7.3 Property test: player bounds
+  - [x]* 7.3 Property test: player bounds
     - **Property 3: Player bounds**
     - **Validates: Requirements 22.3**
-  - [ ]* 7.4 Property test: bolt cap
+  - [x]* 7.4 Property test: bolt cap
     - **Property 4: Bolt cap**
     - **Validates: Requirements 22.4**
-  - [ ]* 7.5 Property test: no dead enemies linger
+  - [x]* 7.5 Property test: no dead enemies linger
     - **Property 5: No dead enemies linger**
     - **Validates: Requirements 22.5**
-  - [ ]* 7.6 Property test: wave progression
+  - [x]* 7.6 Property test: wave progression
     - **Property 6: Wave progression**
     - **Validates: Requirements 22.6**
-  - [ ]* 7.7 Property test: danger range
+  - [x]* 7.7 Property test: danger range
     - **Property 7: Danger range**
     - **Validates: Requirements 22.7**
-  - [ ]* 7.8 Property test: update stability
+  - [x]* 7.8 Property test: update stability
     - **Property 8: Update stability** (no NaN, no infinite values for any `dt ∈ (0, 0.05]`)
     - **Validates: Requirements 22.8**
-  - [ ]* 7.9 Unit test for `fitText`
+  - [x]* 7.9 Unit test for `fitText`
     - Assert it returns the maximal fitting size and never exceeds `maxWidth`
     - _Requirements: 16.1_
 

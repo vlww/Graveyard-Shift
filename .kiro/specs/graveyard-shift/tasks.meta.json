@@ -719,6 +719,95 @@
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796176356495
       }
+    ],
+    "3.4 Write unit tests for scoring and collision": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176520919
+      },
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176605006
+      }
+    ],
+    "2.3 Write unit tests for PRNG determinism": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176606040
+      }
+    ],
+    "4.4 Write unit tests for formation layout": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176607035
+      }
+    ],
+    "7.1 Property test: score monotonicity": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176608109
+      }
+    ],
+    "7.2 Property test: lives floor and game-over trigger": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176608505
+      }
+    ],
+    "7.3 Property test: player bounds": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176609511
+      }
+    ],
+    "7.4 Property test: bolt cap": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176610506
+      }
+    ],
+    "7.5 Property test: no dead enemies linger": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176611498
+      }
+    ],
+    "7.6 Property test: wave progression": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176612004
+      }
+    ],
+    "7.7 Property test: danger range": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176613001
+      }
+    ],
+    "7.8 Property test: update stability": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176614370
+      }
+    ],
+    "7.9 Unit test for `fitText`": [
+      {
+        "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796176614404
+      }
     ]
   }
 }
