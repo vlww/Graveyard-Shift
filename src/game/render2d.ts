@@ -26,6 +26,7 @@ import { fitText } from "./textfit";
 import type { TextMeasurer } from "./textfit";
 import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
 import { decayKillFlash, killFlashAlpha, pokeKillFlash } from "./killFlash";
+import { reduceFlashCap } from "../atmosphere/config";
 
 // -- Public shape ------------------------------------------------------------
 
@@ -50,6 +51,12 @@ export interface Renderer2D {
    * `state.time` deltas.
    */
   hitFlash(): void;
+  /**
+   * Reduce_Flashing (Requirement 28.6): when on, the explosion and red hit
+   * overlays are capped at FLASH_CAP (4%) opacity. The main loop passes the
+   * one shared setting from `src/atmosphere/config.ts`.
+   */
+  setReduceFlashing(on: boolean): void;
 }
 
 // -- Virtual-screen constants ------------------------------------------------
@@ -202,6 +209,8 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
   /** Red hit-flash intensity 0..1 (renderer-local, decayed in seconds). */
   let hitIntensity = 0;
   let lastTime = Number.NaN; // seeded on the first frame
+  /** Reduce_Flashing: cap flash overlays at 4% (set by the main loop). */
+  let reduceFlashing = false;
 
   // Cache the fitted GRAVEYARD/SHIFT title sizes. fitText measures per call; the
   // title text is constant so we only recompute once fonts are ready.
@@ -274,11 +283,11 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     // 8) Faint warm explosion-flash overlay (additive, at most 8%). Combines
     //    the renderer-local level (poked via `flash()`) with an optional
     //    sim-driven field. Requirement 24.1, 24.2.
-    drawExplosionFlash(ctx, state, flashIntensity);
+    drawExplosionFlash(ctx, state, flashIntensity, reduceFlashing);
 
     // 9) Red hit flash over everything (brief §8). Drawn into the game canvas,
     //    so the CRT shows it and the screen lights tint the room red.
-    drawHitFlash(ctx, hitIntensity);
+    drawHitFlash(ctx, hitIntensity, reduceFlashing);
   }
 
   /** Start the red hit flash. See the interface doc. */
@@ -407,7 +416,10 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.restore();
   }
 
-  return { canvas, ctx, draw, flash, hitFlash };
+  function setReduceFlashing(on: boolean): void {
+    reduceFlashing = on;
+  }
+  return { canvas, ctx, draw, flash, hitFlash, setReduceFlashing };
 }
 
 // -- Canvas helpers ----------------------------------------------------------
@@ -1185,8 +1197,9 @@ function drawExplosionFlash(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   local: number,
+  reduce: boolean,
 ): void {
-  const a = killFlashAlpha(Math.max(local, readFlash(state)));
+  const a = reduceFlashCap(killFlashAlpha(Math.max(local, readFlash(state))), reduce);
   if (a <= 0) return;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -1202,8 +1215,8 @@ function drawExplosionFlash(
  * Red hit-flash overlay: a source-over red wash (pulls the whole image toward
  * red rather than only brightening it). No-op at intensity 0.
  */
-function drawHitFlash(ctx: CanvasRenderingContext2D, intensity: number): void {
-  const a = hitFlashAlpha(intensity);
+function drawHitFlash(ctx: CanvasRenderingContext2D, intensity: number, reduce: boolean): void {
+  const a = reduceFlashCap(hitFlashAlpha(intensity), reduce);
   if (a <= 0) return;
   ctx.save();
   ctx.globalCompositeOperation = "source-over";

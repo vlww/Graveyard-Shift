@@ -81,6 +81,22 @@ describe("createCrtMaterial", () => {
     expect(m.uniforms.uBoot!.value).toBe(0);
   });
 
+  it("setReduceFlashing removes tearing, caps static and softens the frame flicker", () => {
+    const m = createCrtMaterial(makeTex());
+    m.setFrame(1, 1, 0.8, BOOT_DONE);
+    expect(m.uniforms.uGlitch!.value).toBe(0.8);
+    expect(m.uniforms.uStatic!.value).toBe(0.8);
+    expect(m.uniforms.uFlicker!.value).toBe(0.04);
+    m.setReduceFlashing(true);
+    m.setFrame(1, 1, 0.8, BOOT_DONE);
+    expect(m.uniforms.uGlitch!.value).toBe(0);
+    expect(m.uniforms.uStatic!.value).toBeCloseTo(0.8 * 0.35, 10);
+    expect(m.uniforms.uFlicker!.value).toBe(0.01);
+    m.setReduceFlashing(false);
+    m.setFrame(1, 1, 0.8, BOOT_DONE);
+    expect(m.uniforms.uGlitch!.value).toBe(0.8);
+    expect(m.uniforms.uFlicker!.value).toBe(0.04);
+  });
   it("setGhost binds a texture and falls back to a black texture with zero strength", () => {
     const m = createCrtMaterial(makeTex());
     const ghost = makeTex();

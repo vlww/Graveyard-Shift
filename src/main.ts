@@ -36,6 +36,8 @@ import { bootLightLevel } from "./crt/barrel";
 import { createAudioEngine } from "./audio/sfx";
 import { createAmbient } from "./audio/ambient";
 import { createAtmosphere, type Atmosphere } from "./scene/atmosphere";
+import { getReduceFlashing, onReduceFlashingChange, setReduceFlashing } from "./atmosphere/config";
+import { displayPower } from "./atmosphere/flashing";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -70,6 +72,35 @@ gameTex.colorSpace = THREE.SRGBColorSpace;
 gameTex.minFilter = THREE.LinearFilter;
 gameTex.magFilter = THREE.LinearFilter;
 gameTex.generateMipmaps = false;
+
+// -- Reduce_Flashing -----------------------------------------------------------
+//
+// The one shared setting (src/atmosphere/config.ts) is read by the 2D renderer
+// (flash overlays capped at 4%), the CRT (no tearing, gentle static), the
+// screen lights (gentle marquee), the §9 atmosphere (gentle EXIT buzz and
+// haunts) and the frame loop (the brownout strobe becomes one smooth dip via
+// displayPower). The title-screen toggle (task 26) calls setReduceFlashing.
+//
+// DEBUG ONLY (dev builds): `?reduceFlashing=1|0` forces the setting for this
+// page load without saving it.
+if (import.meta.env.DEV) {
+  const rf = new URLSearchParams(window.location.search).get("reduceFlashing");
+  if (rf === "1" || rf === "0") setReduceFlashing(rf === "1", false);
+}
+let reduceFlashing = getReduceFlashing();
+let crt: CrtMaterial | null = null;
+let lights: ScreenLights | null = null;
+/** §9 atmosphere (src/scene/atmosphere.ts); reads room/arcade handles only. */
+let atmosphere: Atmosphere | null = null;
+function applyReduceFlashing(on: boolean): void {
+  reduceFlashing = on;
+  r2d.setReduceFlashing(on);
+  crt?.setReduceFlashing(on);
+  lights?.setReduceFlashing(on);
+  atmosphere?.setReduceFlashing(on);
+}
+applyReduceFlashing(reduceFlashing);
+onReduceFlashingChange(applyReduceFlashing);
 
 // -- Game state --------------------------------------------------------------
 
@@ -128,13 +159,9 @@ function startScene(): SceneRenderer | null {
 
 const sr = startScene();
 let hero: Cabinet | null = null;
-let crt: CrtMaterial | null = null;
-let lights: ScreenLights | null = null;
 let sampler: ScreenSampler | null = null;
 /** Screen_Halo (src/crt/screenHalo.ts): featureless screen-colored glow around the opening. */
 let halo: ScreenHalo | null = null;
-/** §9 atmosphere (src/scene/atmosphere.ts); reads room/arcade handles only. */
-let atmosphere: Atmosphere | null = null;
 /** Static ghost-face reflection texture for the CRT glass (brief §8). */
 let ghostTex: THREE.Texture | null = null;
 const cover = sr ? createLoadingCover(document.body) : null;
@@ -188,6 +215,9 @@ if (sr) {
     filmUniforms: sr.filmPass.uniforms,
   });
   atmosphere.setEnabled(true);
+  // Reduce_Flashing (Requirement 28): push the shared setting to the
+  // scene-side readers created above (later changes arrive via the listener).
+  applyReduceFlashing(reduceFlashing);
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
@@ -284,6 +314,9 @@ if (import.meta.env.DEV) {
   };
   /** Read-only snapshot of the sim state for headless checks. */
   gs.getState = (): GameState => state;
+  /** Toggle / read Reduce_Flashing for screenshot runs (not saved). */
+  gs.setReduceFlashing = (on: unknown): void => setReduceFlashing(on === true || on === 1, false);
+  gs.getReduceFlashing = (): boolean => reduceFlashing;
 }
 /** Main-side effects of a player hit (the sim already set brownoutT/power). */
 function onPlayerHit(): void {
@@ -369,6 +402,8 @@ function frame(now: number): void {
       if (!rig.fixed) rig.snap(time);
     }
     const bootSeconds = (now - bootStart) / 1000;
+    // Displayed power: the sim's power, or (Reduce_Flashing) its smooth dip.
+    const shownPower = displayPower(state.power, state.brownoutT, state.dipT, state.lives, reduceFlashing);
     bootLight = Math.max(bootLight, bootLightLevel(bootSeconds));
     if (lights && sampler) {
       // Sample every 2nd frame. The 2D game canvas is GPU-backed, so reading it
@@ -379,7 +414,7 @@ function frame(now: number): void {
       if ((frameNo & 1) === 0) {
         lastSample = sampler.sample();
       }
-      lights.update(lastSample, state.power, bootLight, dt, time);
+      lights.update(lastSample, shownPower, bootLight, dt, time);
     }
     frameNo++;
     // Brownout (brief §8): the same state.power dims, this frame, the CRT
@@ -388,8 +423,10 @@ function frame(now: number): void {
     // consumer multiplies by power exactly once. The hit drives full glitch
     // (tearing / static / aberration) decaying over 0.7 s; a last-life
     // self-brownout dip adds a light 0.3 glitch.
+    // Under Reduce_Flashing, shownPower replaces the strobe with one smooth
+    // dip, and the CRT turns the glitch into gentle static only.
     const glitch = glitchAmount(state);
-    crt?.setFrame(time, state.power, glitch, bootSeconds);
+    crt?.setFrame(time, shownPower, glitch, bootSeconds);
     // Ghost in the glass: the sim's danger is already smoothed; the final
     // strength is smoothed again so phase changes (play -> game over linger ->
     // attract) fade instead of popping.
@@ -397,7 +434,7 @@ function frame(now: number): void {
     crt?.setGhost(ghostTex, debugForceGhost() ?? ghost);
     if (hero) {
       heroFrame.time = time;
-      heroFrame.power = state.power;
+      heroFrame.power = shownPower;
       heroFrame.attract = attractUi;
       const playing = !attractUi && phase !== "gameOver";
       const stickGoal = playing ? (cmd.moveRight ? 1 : 0) - (cmd.moveLeft ? 1 : 0) : 0;

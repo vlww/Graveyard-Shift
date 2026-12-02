@@ -49,6 +49,8 @@
 import * as THREE from "three";
 
 import type { ScreenSample } from "../crt/screenColor";
+import { REDUCE_FLASHING } from "../atmosphere/config";
+import { marqueeLevel } from "../atmosphere/flashing";
 import type { Cabinet } from "./cabinet";
 import { MARQUEE, SCREEN } from "./cabinetParts";
 import {
@@ -111,6 +113,11 @@ export interface ScreenLights {
    * flicker advances by `dt`.
    */
   update(sample: ScreenSample, power: number, bootLight: number, dt: number, time?: number): void;
+  /**
+   * Reduce_Flashing (Requirement 28.6): when on, the marquee's failing-tube
+   * stutter becomes a shallow, low-passed dim instead of hard drops.
+   */
+  setReduceFlashing(on: boolean): void;
 }
 
 export const RECT_AREA_GAIN = 14;
@@ -220,6 +227,9 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
   const displayColor = new THREE.Color(1, 1, 1);
   let displayIntensity = 0;
   let glowIntensity = 0;
+  /** Reduce_Flashing flag and the displayed marquee level (low-passed when on). */
+  let reduceFlashing = false;
+  let marqueeLvl = 1;
 
   const update = (sample: ScreenSample, power: number, bootLight: number, dt: number): void => {
     const k = smoothFactor(dt);
@@ -260,7 +270,11 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     edgeLeft.intensity = ei;
     edgeRight.intensity = ei;
 
-    const fl = flicker.step(dt);
+    const raw = flicker.step(dt);
+    const mTarget = marqueeLevel(raw, reduceFlashing);
+    const r = Number.isFinite(dt) && dt > 0 ? Math.min(1, dt * REDUCE_FLASHING.marqueeSmoothRate) : 0;
+    marqueeLvl = reduceFlashing ? marqueeLvl + (mTarget - marqueeLvl) * r : mTarget;
+    const fl = marqueeLvl;
     marquee.intensity = MARQUEE_LIGHT.intensity * fl * p;
     marqueeMat.emissiveIntensity = marqueeBase * fl * p;
   };
@@ -290,5 +304,8 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     },
     pulse,
     update,
+    setReduceFlashing(on: boolean): void {
+      reduceFlashing = on === true;
+    },
   };
 }

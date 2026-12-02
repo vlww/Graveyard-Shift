@@ -227,3 +227,26 @@ describe("atmosphereMath properties", () => {
     );
   });
 });
+
+describe("Reduce_Flashing atmosphere", () => {
+  it("EXIT buzz is one smooth dim and haunts swell smoothly (no on/off steps)", () => {
+    const s = createAtmosphereState(7, 4);
+    startExitBuzz(s);
+    startHaunt(s, 1, true);
+    const exits: number[] = [];
+    const statics: number[] = [];
+    for (let i = 0; i < 120; i++) {
+      const o = stepAtmosphere(s, DT, i * DT, true);
+      exits.push(o.exit);
+      if (o.hauntIndex >= 0) statics.push(o.hauntStatic);
+    }
+    // Largest frame-to-frame change stays small (the normal buzz jumps 0.96).
+    let maxStep = 0;
+    for (let i = 1; i < exits.length; i++) maxStep = Math.max(maxStep, Math.abs(exits[i]! - exits[i - 1]!));
+    expect(maxStep).toBeLessThan(0.2);
+    expect(Math.min(...exits)).toBeGreaterThan(EXIT_OFF_LEVEL);
+    let hStep = 0;
+    for (let i = 1; i < statics.length; i++) hStep = Math.max(hStep, Math.abs(statics[i]! - statics[i - 1]!));
+    expect(hStep).toBeLessThan(0.15);
+  });
+});

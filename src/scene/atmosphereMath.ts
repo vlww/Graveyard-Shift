@@ -10,6 +10,8 @@
  * (event seed, index).
  */
 import { mulberry32 } from "./roomTextures";
+import { REDUCE_FLASHING } from "../atmosphere/config";
+import { gentleExitLevel, gentleHaunt } from "../atmosphere/flashing";
 
 // -- Configuration (brief §9) ------------------------------------------------
 
@@ -248,7 +250,7 @@ export function releaseHolds(s: AtmosphereState): void {
  * Advance the schedulers by dt seconds and fill `s.out` for wall time `time`
  * (the moon drift uses absolute time). Bad dt is treated as 0.
  */
-export function stepAtmosphere(s: AtmosphereState, dt: number, time: number): AtmosphereOutputs {
+export function stepAtmosphere(s: AtmosphereState, dt: number, time: number, reduceFlashing = false): AtmosphereOutputs {
   const d = Number.isFinite(dt) && dt > 0 ? dt : 0;
   const out = s.out;
   out.moon = moonFactor(time);
@@ -275,6 +277,13 @@ export function stepAtmosphere(s: AtmosphereState, dt: number, time: number): At
       out.hauntFace = s.hauntWithFace ? 1 : 0;
       s.hauntSeed = (s.hauntSeed + (d > 0 ? 1 : 0)) >>> 0; // keep the noise moving
       out.noiseFrame = s.hauntSeed % NOISE_FRAMES;
+    } else if (reduceFlashing) {
+      // Reduce_Flashing: one smooth swell, no stepped on/off gating.
+      out.hauntStatic = gentleHaunt(s.hauntT, s.hauntDuration, REDUCE_FLASHING.hauntStaticLevel);
+      const a = FACE_WINDOW.start * s.hauntDuration;
+      const b = FACE_WINDOW.end * s.hauntDuration;
+      out.hauntFace = s.hauntWithFace ? gentleHaunt(s.hauntT - a, b - a, 1) : 0;
+      out.noiseFrame = Math.floor(hash01(s.hauntSeed, Math.floor(s.hauntT / NOISE_FRAME_STEP) + 4001) * NOISE_FRAMES);
     } else {
       out.hauntStatic = hauntStatic(s.hauntT, s.hauntDuration, s.hauntSeed);
       out.hauntFace = s.hauntWithFace ? hauntFace(s.hauntT, s.hauntDuration, s.hauntSeed) : 0;
@@ -297,6 +306,8 @@ export function stepAtmosphere(s: AtmosphereState, dt: number, time: number): At
     s.exitNext -= d;
     if (s.exitNext <= 0) startExitBuzz(s);
   }
-  out.exit = s.exitT < 0 ? 1 : s.exitHold ? EXIT_OFF_LEVEL : exitLevel(s.exitT, s.exitDuration, s.exitPulses, s.exitSeed);
+  if (s.exitT < 0) out.exit = 1;
+  else if (reduceFlashing) out.exit = gentleExitLevel(s.exitT, s.exitDuration, s.exitHold); // one smooth dim, no buzz
+  else out.exit = s.exitHold ? EXIT_OFF_LEVEL : exitLevel(s.exitT, s.exitDuration, s.exitPulses, s.exitSeed);
   return out;
 }

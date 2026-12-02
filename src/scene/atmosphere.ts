@@ -64,6 +64,11 @@ export interface Atmosphere {
   forceExitFlicker(hold?: boolean): void;
   /** Debug: end held events. */
   release(): void;
+  /**
+   * Reduce_Flashing (Requirement 28.6): when on, the EXIT buzz becomes one
+   * smooth dim and dead-screen haunts swell smoothly instead of stuttering.
+   */
+  setReduceFlashing(on: boolean): void;
   /** Latest outputs (read-only view, for checks). */
   readonly outputs: Readonly<AtmosphereOutputs>;
 }
@@ -138,6 +143,7 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
   const exit = room.exit;
 
   let enabled = false;
+  let reduceFlashing = false;
   let lastHaunted = -1;
 
   function darkenScreen(i: number): void {
@@ -158,7 +164,7 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
 
   function update(dt: number, time: number): void {
     if (!enabled) return;
-    const o = stepAtmosphere(state, dt, time);
+    const o = stepAtmosphere(state, dt, time, reduceFlashing);
     room.moon.intensity = room.moonBaseIntensity * o.moon;
     exit.faceMaterial.emissiveIntensity = exit.baseEmissiveIntensity * o.exit;
     exit.light.intensity = exit.baseLightIntensity * o.exit;
@@ -197,6 +203,9 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
     },
     forceExitFlicker(hold = false): void {
       startExitBuzz(state, hold);
+    },
+    setReduceFlashing(on: boolean): void {
+      reduceFlashing = on === true;
     },
     release(): void {
       releaseHolds(state);

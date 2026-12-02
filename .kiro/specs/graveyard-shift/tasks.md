@@ -387,7 +387,7 @@ with `*`. Reference screenshots: `docs/reference/01-attract-row.png`,
 New elements not present in those references (tendrils, the figure, the note, the
 night machine) must preserve the original look and never outshine it.
 
-- [ ] 25. Reduce-flashing setting and atmosphere config
+- [x] 25. Reduce-flashing setting and atmosphere config
   - [ ] 25.1 Create `src/atmosphere/config.ts` with all brief-2 tunables
     - Add the `CREEP`, figure-station, night-window-threshold, tendril-reach,
       joystick-twitch, and `FLASH_CAP` constants; export `reduceFlashCap(opacity, on)`

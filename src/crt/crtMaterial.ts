@@ -9,6 +9,7 @@ import {
   GLASS_CORNER_SOFT,
 } from "./barrel";
 import { KNEE, KNEE_CEILING } from "./toneMath";
+import { crtFlicker, glitchStatic, glitchTear } from "../atmosphere/flashing";
 
 // The CRT screen shader (brief §6, design "CRT shader stages").
 //
@@ -29,7 +30,9 @@ import { KNEE, KNEE_CEILING } from "./toneMath";
 //   uRes       game texture resolution in texels (vec2 320x240)
 //   uTime      seconds, wrapped (see TIME_WRAP) to keep hash precision
 //   uPower     brightness multiplier, 1 = nominal, < 1 during a brownout
-//   uGlitch    0..1 tearing / aberration / static amount
+//   uGlitch    0..1 tearing / aberration amount
+//   uStatic    0..1 glitch static amount (equals uGlitch unless Reduce_Flashing)
+//   uFlicker   frame-to-frame brightness flicker amplitude (0.04; 0.01 reduced)
 //   uBoot      SECONDS since power-on. >= 1.4 shows the full picture. The
 //              default (BOOT_DONE) is already complete.
 //   uGhostTex  ghost-face reflection texture (task 16); a 1x1 black texture by default
@@ -62,6 +65,12 @@ export interface CrtMaterial extends THREE.ShaderMaterial {
    * Non-finite values fall back to safe defaults so no NaN reaches the GPU.
    */
   setFrame(time: number, power: number, glitch: number, boot: number): void;
+  /**
+   * Reduce_Flashing (Requirement 28.8): when on, `glitch` drives no tearing or
+   * aberration, only gentle capped static, and the frame flicker is reduced.
+   * Off (default) keeps the original look.
+   */
+  setReduceFlashing(on: boolean): void;
   /** Ghost reflection texture (null = none) and strength (0.3 * danger). */
   setGhost(texture: THREE.Texture | null, strength: number): void;
   /** Marquee reflection strength and optional color (sRGB hex). */
@@ -93,6 +102,8 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uPower;
 uniform float uGlitch;
+uniform float uStatic;
+uniform float uFlicker;
 uniform float uBoot;
 uniform float uGhost;
 uniform vec3 uMarquee;
@@ -167,11 +178,11 @@ void main() {
     // 5. Vignette, 4% flicker, slow rolling band (5%), static.
     float vig = pow(clamp(16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y), 0.0, 1.0), 0.22);
     col *= vig;
-    col *= 0.96 + 0.04 * hash12(vec2(floor(uTime * 30.0), 3.7));
+    col *= (1.0 - uFlicker) + uFlicker * hash12(vec2(floor(uTime * 30.0), 3.7));
     float roll = max(sin((uv.y - uTime * 0.12) * 3.14159265), 0.0);
     col *= 1.0 + 0.05 * pow(roll, 8.0);
     float n = hash12(uv * uRes * 1.37 + vec2(fract(uTime * 7.13) * 431.0, fract(uTime * 3.71) * 173.0)) - 0.5;
-    col += vec3(n * (0.032 + 0.22 * uGlitch));
+    col += vec3(n * (0.032 + 0.22 * uStatic));
     col = max(col, vec3(0.0));
 
     // 6. Power-on: uBoot is seconds since power-on. A thin bright line at the
@@ -291,6 +302,8 @@ export function createCrtMaterial(gameTexture: THREE.Texture, opts: CrtMaterialO
       uTime: { value: 0 },
       uPower: { value: 1 },
       uGlitch: { value: 0 },
+      uStatic: { value: 0 },
+      uFlicker: { value: crtFlicker(false) },
       uBoot: { value: BOOT_DONE },
       uGhost: { value: 0 },
       uMarquee: { value: marquee },
@@ -301,12 +314,15 @@ export function createCrtMaterial(gameTexture: THREE.Texture, opts: CrtMaterialO
     depthWrite: true,
     depthTest: true,
   }) as CrtMaterial;
+  let reduceFlashing = false;
 
   const u = mat.uniforms as {
     uGhostTex: { value: THREE.Texture };
     uTime: { value: number };
     uPower: { value: number };
     uGlitch: { value: number };
+    uStatic: { value: number };
+    uFlicker: { value: number };
     uBoot: { value: number };
     uGhost: { value: number };
   };
@@ -315,10 +331,16 @@ export function createCrtMaterial(gameTexture: THREE.Texture, opts: CrtMaterialO
     const t = finiteOr(time, 0);
     u.uTime.value = ((t % TIME_WRAP) + TIME_WRAP) % TIME_WRAP;
     u.uPower.value = clamp(finiteOr(power, 1), 0, 2);
-    u.uGlitch.value = clamp(finiteOr(glitch, 0), 0, 1);
+    const g = clamp(finiteOr(glitch, 0), 0, 1);
+    u.uGlitch.value = glitchTear(g, reduceFlashing);
+    u.uStatic.value = glitchStatic(g, reduceFlashing);
     u.uBoot.value = Math.max(finiteOr(boot, BOOT_DONE), 0);
   };
 
+  mat.setReduceFlashing = (on) => {
+    reduceFlashing = on === true;
+    u.uFlicker.value = crtFlicker(reduceFlashing);
+  };
   mat.setGhost = (texture, strength) => {
     u.uGhostTex.value = texture ?? blackTex;
     u.uGhost.value = texture ? clamp(finiteOr(strength, 0), 0, 1) : 0;
