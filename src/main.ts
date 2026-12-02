@@ -45,6 +45,7 @@ import { simDt } from "./game/help";
 import { createCreepState, stepCreep, type CreepInputs } from "./atmosphere/creep";
 import { TENDRIL_SHADER } from "./atmosphere/config";
 import { createTendrils, type Tendrils } from "./scene/tendrils";
+import { createTendrils3d, type Tendrils3d } from "./scene/tendrils3d";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -101,6 +102,8 @@ let lights: ScreenLights | null = null;
 let atmosphere: Atmosphere | null = null;
 /** Wall/floor tendril shader layer (src/scene/tendrils.ts, Requirement 32). */
 let tendrils: Tendrils | null = null;
+/** 3D floor tendril tubes (src/scene/tendrils3d.ts, Requirement 33). */
+let tendrils3d: Tendrils3d | null = null;
 function applyReduceFlashing(on: boolean): void {
   reduceFlashing = on;
   r2d.setReduceFlashing(on);
@@ -229,6 +232,13 @@ if (sr) {
     const sp = lights.spot;
     tendrils.setScreenLight(sp.position, new THREE.Vector3().subVectors(sp.target.position, sp.position));
   }
+  // 3D floor tendrils (Requirement 33): 8 tubes around the dead-machine bases,
+  // one shared material, no shadows cast, no lights. Grown from Display_Creep.
+  tendrils3d = createTendrils3d({
+    dead: arcade.dead.map((d) => ({ x: d.spec.x, z: d.spec.z, yaw: d.spec.yaw })),
+    hero: { x: hero.group.position.x, z: hero.group.position.z, yaw: hero.group.rotation.y },
+  });
+  sr.scene.add(tendrils3d.group);
   atmosphere = createAtmosphere({
     room,
     arcade,
@@ -242,7 +252,7 @@ if (sr) {
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils, tendrils3d };
   }
 }
 
@@ -625,6 +635,9 @@ function frame(now: number): void {
     const forcedLast = debugForceLastLife();
     if (forcedLast !== undefined) lastLife = forcedLast;
     tendrils?.update(creepState.displayCreep, time, lights ? lights.displayIntensity : 0, lastLife);
+    // 3D tendrils (Requirement 33): draw ranges + sway; the last-life factor
+    // extends the two gap tubes around the hero's front legs.
+    tendrils3d?.update(creepState.displayCreep, time, lastLife);
     // Brownout (brief §8): the same state.power dims, this frame, the CRT
     // (uPower), the screen lights (I x power, above), the marquee face + light
     // (ScreenLights) and the buttons + coin slots (hero.setFrame, below). Each

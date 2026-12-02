@@ -7,7 +7,7 @@
 // `localStorage` / `matchMedia` through `globalThis`, behind `typeof` checks and
 // try/catch, so this module also loads (and is testable) under Node.
 //
-// Later brief-2 tasks consume the CREEP, FIGURE, NIGHT_WINDOW, TENDRIL_REACH and
+// Later brief-2 tasks consume the CREEP, TENDRIL_TUBES, FIGURE, NIGHT_WINDOW, TENDRIL_REACH and
 // JOYSTICK_TWITCH blocks; values follow `.kiro/specs/graveyard-shift/design.md`
 // ("Feature brief 2") and `docs/feature-brief-2.md`.
 
@@ -119,6 +119,149 @@ export const TENDRIL_SHADER = {
   lastLifeRate: 1.5,
   /** Below this reach (m) the shader skips the tendril layer entirely. */
   minReach: 1e-4,
+} as const;
+// -- 3D floor tendrils (§1.3, Requirement 33) ------------------------------------
+//
+// Path control points are `[ref, x, lift, z]`: `ref` -1 = world meters,
+// 0-3 = that dead machine's local frame (src/scene/arcade.ts DEAD_MACHINES,
+// +z = its front, x across its width), 4 = the hero's local frame. `lift` is
+// the height of the tube's underside above the floor (negative = buried, so a
+// tube rises out of the floor). Cabinet footprints at the floor are
+// x in [-0.34, 0.34], z in [-0.40, 0.21] in local coordinates; every path keeps
+// clear of them (checked by src/scene/tendrils3d.test.ts).
+export type TubePoint = readonly [ref: number, x: number, lift: number, z: number];
+export interface TubeSpec {
+  readonly points: ReadonlyArray<TubePoint>;
+  /** Display_Creep at which this tube starts to grow. */
+  readonly start: number;
+  /** Creep span over which it grows from nothing to its normal reach. */
+  readonly span: number;
+  /**
+   * Last-life tubes only: index of the control point where the normal reach
+   * ends; the rest of the path (the curl around a hero front leg) grows in
+   * only on the last life.
+   */
+  readonly lastLifeFrom?: number;
+  /** Sway / bulge phase. */
+  readonly phase: number;
+}
+export const TENDRIL_TUBES = {
+  /** Sides per ring, and rings per meter of path. */
+  radialSegments: 8,
+  segmentsPerMeter: 100,
+  /** The growing tip narrows to a point over this length, m. */
+  tipLength: 0.08,
+  /** Taper exponent: radius = end + (start - end) x (1 - u)^taperPow. */
+  taperPow: 0.7,
+  /** Knotty radius variation (share of the radius), peaking mid-length. */
+  bulge: 0.26,
+  /** Fine ribbing: share of the radius and spatial rate (rad/m, ~5 cm period). */
+  rib: 0.09,
+  ribWave: 125,
+  /**
+   * Sideways meander of the path (m), zero at both ends, and faded out where
+   * the tube passes within `meanderClear` + `meanderFade` of a cabinet so it
+   * never pushes a tube into one.
+   */
+  meander: 0.02,
+  meanderClear: 0.02,
+  meanderFade: 0.05,
+  /** Cabinet floor footprint in its local frame (side panels, kick plate), m. */
+  footprint: { halfWidth: 0.34, zMin: -0.4, zMax: 0.21 },
+  /** The tube's underside sinks this share of its radius into the floor (contact). */
+  sink: 0.12,
+  /** Sway angular rates, rad/s, and spatial rate along the tube, rad/m. */
+  swayRate: 0.55,
+  swayRate2: 0.37,
+  swayWave: 3.1,
+  /** Material: near-black, wet. */
+  color: 0x0a0507,
+  roughness: 0.3,
+  clearcoat: 0.35,
+  clearcoatRoughness: 0.22,
+  tubes: [
+    // T0: out from behind NEBULA, along its left side, around its front-left
+    // corner and back along its front toward the hero.
+    {
+      points: [
+        [0, -0.4, -0.035, -0.75], [0, -0.39, 0, -0.45], [0, -0.385, 0.004, -0.1], [0, -0.385, 0.01, 0.17],
+        [0, -0.375, 0.022, 0.262], [0, -0.29, 0.04, 0.275], [0, -0.17, 0.075, 0.305], [0, -0.05, 0.1, 0.37],
+        [0, 0.07, 0.05, 0.45], [0, 0.2, 0.01, 0.5], [0, 0.3, 0.02, 0.52],
+      ],
+      start: 0.04, span: 0.45, phase: 0.3,
+    },
+    // T1: through the NEBULA / ORBITAL gap, around ORBITAL's front-left corner
+    // and along its front toward the hero.
+    {
+      points: [
+        [-1, -1.41, -0.035, -0.85], [-1, -1.405, 0, -0.5], [-1, -1.4, 0, -0.15], [1, -0.43, 0.006, 0.17],
+        [1, -0.385, 0.03, 0.265], [1, -0.3, 0.05, 0.285], [1, -0.18, 0.03, 0.28], [1, -0.05, 0, 0.29],
+        [1, 0.1, 0, 0.32], [1, 0.22, 0.02, 0.4],
+      ],
+      start: 0.12, span: 0.45, phase: 1.7,
+    },
+    // T2: rises out of the floor in the ORBITAL / hero gap; on the last life it hooks the hero's
+    // front-left leg (low pass onto the front, climbing back over the corner).
+    {
+      points: [
+        [-1, -0.485, -0.035, -0.32], [-1, -0.48, 0, -0.08], [-1, -0.475, 0.008, 0.15],
+        [-1, -0.48, 0.015, 0.34],
+        [4, -0.4, 0.016, 0.285], [4, -0.33, 0.03, 0.245], [4, -0.25, 0.05, 0.24], [4, -0.21, 0.07, 0.245],
+        [4, -0.29, 0.095, 0.25], [4, -0.365, 0.115, 0.215], [4, -0.37, 0.13, 0.13], [4, -0.365, 0.135, 0.06],
+      ],
+      start: 0.05, span: 0.45, lastLifeFrom: 3, phase: 2.9,
+    },
+    // T3: also from the NEBULA / ORBITAL gap, a long S out across the floor
+    // toward the hero, the tip curling up like a fern.
+    {
+      points: [
+        [-1, -1.49, -0.035, -0.9], [-1, -1.485, 0, -0.55], [-1, -1.475, 0, -0.2], [-1, -1.5, 0.005, 0.3],
+        [-1, -1.4, 0.03, 0.62], [-1, -1.15, 0.015, 0.8], [-1, -0.88, 0, 0.83], [-1, -0.68, 0.015, 0.76],
+        [-1, -0.6, 0.05, 0.7], [-1, -0.6, 0.095, 0.655], [-1, -0.645, 0.11, 0.68],
+      ],
+      start: 0.28, span: 0.45, phase: 4.1,
+    },
+    // T4: out from behind DUNGEON, around its front-right corner, along its
+    // front toward the hero.
+    {
+      points: [
+        [3, 0.4, -0.035, -0.7], [3, 0.39, 0, -0.35], [3, 0.385, 0.005, 0.05], [3, 0.385, 0.01, 0.19],
+        [3, 0.372, 0.03, 0.262], [3, 0.27, 0.06, 0.28], [3, 0.12, 0.09, 0.335], [3, -0.02, 0.06, 0.41],
+        [3, -0.2, 0.01, 0.47], [3, -0.32, 0, 0.52],
+      ],
+      start: 0.08, span: 0.45, phase: 5.2,
+    },
+    // T5: through the KRAKEN / DUNGEON gap, around KRAKEN's front-right
+    // corner and along its front toward the hero.
+    {
+      points: [
+        [-1, 1.43, -0.035, -0.8], [-1, 1.44, 0, -0.45], [-1, 1.42, 0, -0.1], [2, 0.43, 0.008, 0.17],
+        [2, 0.385, 0.035, 0.262], [2, 0.28, 0.06, 0.285], [2, 0.15, 0.04, 0.275], [2, 0, 0.01, 0.285],
+        [2, -0.15, 0, 0.32], [2, -0.27, 0.03, 0.42],
+      ],
+      start: 0.17, span: 0.45, phase: 0.9,
+    },
+    // T6: rises out of the floor in the KRAKEN / hero gap; on the last life it hooks the hero's
+    // front-right leg.
+    {
+      points: [
+        [-1, 0.49, -0.035, -0.3], [-1, 0.485, 0, -0.06], [-1, 0.47, 0.01, 0.18],
+        [-1, 0.485, 0.014, 0.35],
+        [4, 0.41, 0.02, 0.29], [4, 0.335, 0.035, 0.248], [4, 0.26, 0.055, 0.24], [4, 0.215, 0.08, 0.245],
+        [4, 0.3, 0.1, 0.252], [4, 0.368, 0.12, 0.21], [4, 0.372, 0.128, 0.12], [4, 0.368, 0.132, 0.05],
+      ],
+      start: 0.1, span: 0.45, lastLifeFrom: 3, phase: 3.6,
+    },
+    // T7: from the KRAKEN / DUNGEON gap, a long S toward the hero, fern tip.
+    {
+      points: [
+        [-1, 1.5, -0.035, -0.9], [-1, 1.51, 0, -0.5], [-1, 1.49, 0, -0.15], [-1, 1.46, 0.01, 0.2],
+        [-1, 1.47, 0.02, 0.45], [-1, 1.3, 0.03, 0.72], [-1, 1.05, 0.01, 0.86], [-1, 0.8, 0, 0.84],
+        [-1, 0.66, 0.03, 0.76], [-1, 0.6, 0.07, 0.7], [-1, 0.63, 0.105, 0.66], [-1, 0.67, 0.115, 0.695],
+      ],
+      start: 0.36, span: 0.45, phase: 4.8,
+    },
+  ] as ReadonlyArray<TubeSpec>,
 } as const;
 // -- Figure (§2) ----------------------------------------------------------------
 
