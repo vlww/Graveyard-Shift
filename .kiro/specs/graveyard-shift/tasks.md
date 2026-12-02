@@ -450,7 +450,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 28.4 Checkpoint - verify creep timing
     - Confirm (headless, via the exposed value) that creep grows slowly, flinches on a kill, and holds its per-lives floor; confirm no visual change yet; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 29. Wall and floor tendril shader
+- [-] 29. Wall and floor tendril shader
   - [ ] 29.1 Inject the tendril layer with `onBeforeCompile`
     - In a new `src/scene/tendrils.ts`, extend the existing wall and floor `MeshStandardMaterial`s with fbm ridged-vein chunks seeded at the wall ends, behind each dead machine, and the back corners; mask by `reach = displayCreep × maxReach` (≈3.5 m wall, 2.2 m floor); darken albedo toward `#030205`, drop roughness toward 0.25, tint thick strands toward `#1a0306`; drift the domain ~0.02 u/s; pass a `uScreenLight` uniform to reduce the mask in the bright pool; guard every output against NaN; keep the materials receiving screen light, moonlight, and shadows
     - _Requirements: 32.1, 32.2, 32.3, 32.4, 32.5, 32.6, 32.7, 39.3_

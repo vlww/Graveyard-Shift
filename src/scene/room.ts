@@ -74,6 +74,8 @@ export interface Room {
   group: THREE.Group;
   floor: THREE.Mesh;
   wall: THREE.Mesh;
+  /** The baseboard along the wall foot (the wall tendrils continue over it). */
+  baseboard: THREE.Mesh;
   moon: THREE.SpotLight;
   /** The brief's moon intensity; the cloud drift scales from this. */
   moonBaseIntensity: number;
@@ -382,6 +384,7 @@ export function buildRoom(opts: RoomOptions = {}): Room {
     group,
     floor,
     wall,
+    baseboard,
     moon,
     moonBaseIntensity: MOON.intensity,
     hemi,

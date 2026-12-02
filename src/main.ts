@@ -43,6 +43,8 @@ import { HELP } from "./atmosphere/config";
 import { helpPressAmount } from "./scene/cabinetParts";
 import { simDt } from "./game/help";
 import { createCreepState, stepCreep, type CreepInputs } from "./atmosphere/creep";
+import { TENDRIL_SHADER } from "./atmosphere/config";
+import { createTendrils, type Tendrils } from "./scene/tendrils";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -97,6 +99,8 @@ let crt: CrtMaterial | null = null;
 let lights: ScreenLights | null = null;
 /** §9 atmosphere (src/scene/atmosphere.ts); reads room/arcade handles only. */
 let atmosphere: Atmosphere | null = null;
+/** Wall/floor tendril shader layer (src/scene/tendrils.ts, Requirement 32). */
+let tendrils: Tendrils | null = null;
 function applyReduceFlashing(on: boolean): void {
   reduceFlashing = on;
   r2d.setReduceFlashing(on);
@@ -213,6 +217,18 @@ if (sr) {
     maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy(),
   });
   sr.scene.add(arcade.group);
+  // Wall/floor tendrils (Requirement 32): injected into the room's existing
+  // lit materials; seeded behind the dead machines. The light-shy rule uses
+  // the hero's screen spot (static), so its pose is set once here.
+  tendrils = createTendrils(
+    room,
+    arcade.dead.map((d) => ({ x: d.spec.x, z: d.spec.z })),
+    { x: hero.group.position.x, z: hero.group.position.z },
+  );
+  {
+    const sp = lights.spot;
+    tendrils.setScreenLight(sp.position, new THREE.Vector3().subVectors(sp.target.position, sp.position));
+  }
   atmosphere = createAtmosphere({
     room,
     arcade,
@@ -226,7 +242,7 @@ if (sr) {
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils };
   }
 }
 
@@ -318,6 +334,8 @@ const STICK_RATE = 30;
 const HIT_SHAKE = 0.008;
 /** Smoothed ghost-in-the-glass strength (0.3 x danger in play, lingers at game over). */
 let ghost = 0;
+/** Smoothed last-life factor (0-1) that lifts the tendrils' light-shy rule. */
+let lastLife = 0;
 /**
  * DEBUG ONLY (dev builds): `window.__gs.forceGhost = n` forces the ghost
  * strength for screenshot checks; delete it (or set undefined) to release.
@@ -427,6 +445,15 @@ function isNightWindow(): boolean {
 function debugForceCreep(): number | undefined {
   if (!import.meta.env.DEV) return undefined;
   const v = (window as unknown as { __gs?: { forceCreep?: unknown } }).__gs?.forceCreep;
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined;
+}
+/**
+ * DEBUG ONLY (dev builds): `window.__gs.forceLastLife = v` holds the tendrils'
+ * last-life factor at v (0-1) for visual checks; delete it to release.
+ */
+function debugForceLastLife(): number | undefined {
+  if (!import.meta.env.DEV) return undefined;
+  const v = (window as unknown as { __gs?: { forceLastLife?: unknown } }).__gs?.forceLastLife;
   return typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined;
 }
 if (import.meta.env.DEV) {
@@ -577,7 +604,7 @@ function frame(now: number): void {
     }
     frameNo++;
     // Creep (Requirement 31): stepped after the screen sample, with simDt so it
-    // freezes while help is open. No visuals read it yet (tasks 29/30).
+    // freezes while help is open. The wall/floor tendrils read displayCreep.
     creepInputs.screenLuminance = lastSample.luminance;
     creepInputs.lives = state.lives;
     creepInputs.phase = phase;
@@ -590,6 +617,14 @@ function frame(now: number): void {
       creepState.creep = forcedCreep;
       creepState.displayCreep = forcedCreep;
     }
+    // Tendrils (Requirement 32): reach from Display_Creep, drift time, the
+    // screen-light strength (light-shy) and the last-life lift, eased so the
+    // bright pool is invaded smoothly rather than popping.
+    const lastLifeGoal = phase !== "attract" && phase !== "coinInserted" && state.lives <= 1 ? 1 : 0;
+    lastLife += (lastLifeGoal - lastLife) * Math.min(1, dt * TENDRIL_SHADER.lastLifeRate);
+    const forcedLast = debugForceLastLife();
+    if (forcedLast !== undefined) lastLife = forcedLast;
+    tendrils?.update(creepState.displayCreep, time, lights ? lights.displayIntensity : 0, lastLife);
     // Brownout (brief §8): the same state.power dims, this frame, the CRT
     // (uPower), the screen lights (I x power, above), the marquee face + light
     // (ScreenLights) and the buttons + coin slots (hero.setFrame, below). Each

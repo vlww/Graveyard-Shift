@@ -55,6 +55,71 @@ export const TENDRIL_REACH = {
   tubeSway: 0.01,
 } as const;
 
+// -- Wall and floor tendril shader (§1.2, Requirement 32) ------------------------
+//
+// Seed positions are world meters. The back wall is the plane z = WALL_Z
+// (-1.25 in src/scene/room.ts) and the floor is y = 0. Wall seeds are (x, y) on
+// the wall, floor seeds are (x, z) on the floor. Dead-machine seeds are derived
+// from the machine positions (src/scene/arcade.ts) by the offsets below.
+export const TENDRIL_SHADER = {
+  /** Far left / right wall ends near the floor: |x| and height y, m. */
+  wallEndX: 3.4,
+  wallEndY: 0.18,
+  wallEndWeight: 1.0,
+  /** The two back corners (wall/floor junction): |x|, m; seeded on both surfaces. */
+  cornerX: 2.65,
+  cornerWeight: 0.9,
+  /** Behind each dead machine on the wall: height y, m. */
+  deadWallY: 0.3,
+  deadWallWeight: 0.9,
+  /**
+   * Behind each dead machine on the floor: z offset from the machine origin, m
+   * (its back is at -0.4, its front legs at +0.2), so the strands seep out from
+   * under the back of the cabinet.
+   */
+  deadFloorDz: -0.3,
+  deadFloorWeight: 1.0,
+  /**
+   * Wall distances count height at this share, so wall strands climb a little
+   * higher than they spread sideways (they rise out of the floor shadow into
+   * the screen-lit wall between the machines). Floor distances are isotropic.
+   */
+  wallClimb: 0.6,
+  /**
+   * Last life only: an extra floor seed under the back of the hero machine
+   * (z offset from its origin) whose reach weight is `heroFloorWeight x
+   * lastLife`, so the darkness clearly invades the floor around the hero's
+   * base (brief §1.1: at 1 life "the tendrils reach the hero machine's base").
+   */
+  heroFloorDz: -0.3,
+  heroFloorWeight: 0.75,
+  /** Tendril albedo (sRGB hex), the deep-strand tint, and the wet roughness. */
+  albedo: 0x030205,
+  deepTint: 0x1a0306,
+  roughness: 0.25,
+  /** Share of the deep tint at the core of the thickest strands (very slight). */
+  deepTintAmount: 0.7,
+  /** Noise frequencies (cycles per m) for the trunk veins, fine veins and domain warp. */
+  trunkFreq: 1.15,
+  fineFreq: 2.9,
+  warpFreq: 0.55,
+  /** Domain-warp amplitude, m. */
+  warpAmp: 0.55,
+  /**
+   * Light-shy: the screen spot's cone (cos of the outer / inner half angles),
+   * the distance scale of its falloff (m), and the light level band over which
+   * the mask fades out (below `shyLow` untouched, above `shyHigh` fully clear).
+   */
+  shyCosOuter: 0.8,
+  shyCosInner: 0.97,
+  shyDistance: 2.0,
+  shyLow: 0.1,
+  shyHigh: 0.3,
+  /** Last-life lift of the light-shy rule eases in/out at this rate (1/s). */
+  lastLifeRate: 1.5,
+  /** Below this reach (m) the shader skips the tendril layer entirely. */
+  minReach: 1e-4,
+} as const;
 // -- Figure (§2) ----------------------------------------------------------------
 
 export const FIGURE = {
