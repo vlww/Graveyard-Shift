@@ -22,6 +22,10 @@ npm run preview   # serve dist/ locally
 | Fire        | Space, Z or X                    | Hold the middle third      |
 | Camera view | C (or the "C camera" button)     | The "C camera" button      |
 
+The cabinet's control panel mirrors these controls: a joystick (MOVE), a single
+green FIRE button and a 1P start button. The joystick tilts and the FIRE button
+presses in as you play.
+
 ## Deploy
 
 `npm run build` produces a fully static site in `dist/` with no server runtime.

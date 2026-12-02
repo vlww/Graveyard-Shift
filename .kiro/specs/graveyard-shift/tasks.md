@@ -250,78 +250,78 @@ These come from the brief's author and override the brief where they conflict
 screenshots). Tasks 1-19 are complete and must not be renumbered or unchecked.
 
 - [x] 20. Tone down the enemy kill flash and add the red room pulse
-  - [~] 20.1 Add the pure kill-flash helper in `src/game/killFlash.ts`
+  - [x] 20.1 Add the pure kill-flash helper in `src/game/killFlash.ts`
     - `pokeKillFlash`, `decayKillFlash` (floor at 0 over 0.15 s), `killFlashAlpha` (`clamp(level,0,1) * 0.08`, NaN -> 0); no DOM import
     - _Requirements: 24.1, 24.2_
-  - [ ]* 20.2 Write property test for the kill-flash overlay bound
+  - [x]* 20.2 Write property test for the kill-flash overlay bound
     - **Property 9: Kill-flash overlay bound**
     - **Validates: Requirements 24.1, 24.2**
-  - [~] 20.3 Cap the warm overlay in `src/game/render2d.ts`
+  - [x] 20.3 Cap the warm overlay in `src/game/render2d.ts`
     - Replace the up-to-0.6 alpha in `drawExplosionFlash` with the 8% cap and 0.15 s fade from `killFlash.ts`; keep the strong red `hitFlash` for player hits unchanged
     - _Requirements: 24.1, 24.2, 24.9_
-  - [~] 20.4 Add the Room_Pulse math in `src/scene/screenLightMath.ts`
+  - [x] 20.4 Add the Room_Pulse math in `src/scene/screenLightMath.ts`
     - `PULSE_DURATION = 0.25`, `pulseFactor` (`s² `, in `[0,1]`, 0 past 0.25 s), `tintToward` (toward `#ff3b2a`, identity at 0), `pulseIntensityScale` (`1 + 0.15·f`)
     - _Requirements: 24.4, 24.5, 24.6_
-  - [ ]* 20.5 Write property test for the pulse factor and intensity scale
+  - [x]* 20.5 Write property test for the pulse factor and intensity scale
     - **Property 10: Pulse factor decays within 0.25 s and stays in [0, 1]**
     - **Validates: Requirements 24.3, 24.4, 24.6**
-  - [~] 20.6 Add `pulse()` and the red tint to `src/scene/screenLight.ts`
+  - [x] 20.6 Add `pulse()` and the red tint to `src/scene/screenLight.ts`
     - Add `pulse()` (restarts `pulseRemaining`); after sampling/smoothing, tint rectArea/spot (and the edge lights from task 21) toward red and scale intensity by `pulseIntensityScale`, reusing a scratch color; leave the marquee light untouched; convert `#ff3b2a` to linear once at load
     - _Requirements: 24.5, 24.6, 24.7, 24.8_
-  - [~] 20.7 Wire kill/skullHit events to the pulse in `src/main.ts`
+  - [x] 20.7 Wire kill/skullHit events to the pulse in `src/main.ts`
     - On `kill` and `skullHit` events call `lights.pulse()`; keep `explosionFlash` -> `r2d.flash()`; do not pulse on `playerHit`
     - _Requirements: 24.3, 24.9_
-  - [~] 20.8 Checkpoint - compare the kill flash and room pulse against reference
+  - [x] 20.8 Checkpoint - compare the kill flash and room pulse against reference
     - Confirm an enemy kill gives only a faint screen warmth and a small red room pulse (not a strong screen flash), and that a player hit still flashes red, against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
 - [x] 21. Add screen glow in the play view (edge lights + halo + bloom blend)
-  - [~] 21.1 Add the Edge_Lights to `src/scene/screenLight.ts`
+  - [x] 21.1 Add the Edge_Lights to `src/scene/screenLight.ts`
     - Two shadowless `PointLight`s at screen-local `(±0.205, 0, 0)` pushed 5 cm along the screen normal, range 0.8 m, color = screen color, intensity `EDGE_GAIN × I`; add `edgeIntensity` (guard non-finite/negative -> 0) to `screenLightMath.ts`
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.11_
-  - [ ]* 21.2 Write property test for edge-light intensity
+  - [x]* 21.2 Write property test for edge-light intensity
     - **Property 11: Edge-light intensity is finite and non-negative**
     - **Validates: Requirements 25.2, 25.4**
-  - [~] 21.3 Add the halo falloff math in `src/crt/haloMath.ts`
+  - [x] 21.3 Add the halo falloff math in `src/crt/haloMath.ts`
     - `sdRoundRect`, `haloFalloff` (0 inside, `(1 - d/width)²` outside, finite, `[0,1]`), `haloSampleUv` (nearest opening point)
     - _Requirements: 25.6, 25.7_
-  - [ ]* 21.4 Write property test for the halo falloff
+  - [x]* 21.4 Write property test for the halo falloff
     - **Property 12: Halo falloff in [0, 1], finite, zero inside the opening**
     - **Validates: Requirements 25.7, 25.8**
-  - [~] 21.5 Implement the Screen_Halo in `src/crt/screenHalo.ts`
+  - [x] 21.5 Implement the Screen_Halo in `src/crt/screenHalo.ts`
     - Plane `(0.47+2W)×(0.355+2W)` in the bezel group just in front of the bezel; additive, `depthWrite false`; fragment uses `sdRoundRect`/`haloFalloff`, samples a 40×30 linearly filtered copy of the game canvas, multiplies by `power·bootLight`, clamps `pow` inputs and output (no NaN to bloom); `refresh()` via one bilinear `drawImage`, no `getImageData`
     - _Requirements: 25.5, 25.6, 25.8, 25.11_
-  - [~] 21.6 Add the bloom blend and Play_Progress
+  - [x] 21.6 Add the bloom blend and Play_Progress
     - `glowMath.ts` `bloomForProgress` (lerp attract 0.55/0.65 -> play 0.7/0.8, clamp, NaN -> 0); `renderer.ts` `setBloomBlend`; `cameraMath.ts` `stepPlayProgress`; expose `playProgress` on the camera rig and set it in `snap`
     - _Requirements: 25.9, 25.10_
-  - [ ]* 21.7 Write property test for the bloom blend and play progress
+  - [x]* 21.7 Write property test for the bloom blend and play progress
     - **Property 13: Bloom blend stays between attract and play values**
     - **Validates: Requirements 25.9, 25.10**
-  - [~] 21.8 Wire the halo, edge lights, and bloom blend into `src/main.ts`
+  - [x] 21.8 Wire the halo, edge lights, and bloom blend into `src/main.ts`
     - Build the halo for the hero, add it to the bezel group, `refresh()` on the sampler cadence, `setFrame(power, bootLight)` each frame; call `renderer.setBloomBlend(rig.playProgress)` each frame
     - _Requirements: 25.5, 25.9_
-  - [~] 21.9 Checkpoint - compare the play-view glow before/after against reference
+  - [x] 21.9 Checkpoint - compare the play-view glow before/after against reference
     - Capture before/after shots of the close-up play view; confirm the screen light spills onto the bezel, side-panel inner edges, and marquee underside and reads as a glowing tube (not washed out) against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
 - [x] 22. Simplify the hero control panel (fire-only layout)
-  - [~] 22.1 Add the panel-layout option and pulse order
+  - [x] 22.1 Add the panel-layout option and pulse order
     - `cabinetParts.ts`: `PanelLayout`, `PANEL_FIRE_ONLY` (fireX 0.10, capRadius 0.022), `pulseOrderFor` (`["green","start"]` / four-slot); `CabinetOptions.panelLayout` default hero `"fire-only"`, dead `"three-button"`
     - _Requirements: 26.1_
-  - [ ]* 22.2 Write unit test for `pulseOrderFor`
+  - [x]* 22.2 Write unit test for `pulseOrderFor`
     - Assert two-slot order for `"fire-only"` and four-slot for `"three-button"`
     - _Requirements: 26.4_
-  - [~] 22.3 Build the fire-only panel in `src/scene/cabinet.ts`
+  - [x] 22.3 Build the fire-only panel in `src/scene/cabinet.ts`
     - For `"fire-only"`: joystick on the left, one green FIRE button (cap radius 0.022) on the right, 1P start button, no purple/orange; `buttons.purple`/`orange` optional; press-4 mm + light applies to green; attract pulse uses `pulseOrderFor`; keep the three-button branch for dead cabinets
     - _Requirements: 26.1, 26.2, 26.4, 26.5, 26.6_
-  - [~] 22.4 Update the hero panel art
+  - [x] 22.4 Update the hero panel art
     - Draw MOVE under the joystick and FIRE under the FIRE button, with nothing printed or ringed where the purple/orange buttons were
     - _Requirements: 26.3_
-  - [~] 22.5 Pass the layout from `src/scene/arcade.ts`
+  - [x] 22.5 Pass the layout from `src/scene/arcade.ts`
     - Build the hero with `panelLayout: "fire-only"` and the four dead machines with `"three-button"`
     - _Requirements: 26.1, 26.6_
-  - [~] 22.6 Checkpoint - compare the panel against reference (intended difference)
+  - [x] 22.6 Checkpoint - compare the panel against reference (intended difference)
     - Confirm the hero shows joystick + one FIRE button + 1P with MOVE/FIRE labels, that dead machines still show three buttons, and note this is the intended, user-approved difference from `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
-- [~] 23. Final checkpoint - post-v1 changes green
+- [x] 23. Final checkpoint - post-v1 changes green
   - Ensure all unit and property tests pass and the production build succeeds (`npm test`, `npm run build`), ask the user if questions arise.
 
 ## Notes
