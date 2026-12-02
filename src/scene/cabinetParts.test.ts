@@ -149,14 +149,17 @@ describe("marquee glow (Requirement 27.14-27.15)", () => {
 
 describe("help button (Requirement 30.1)", () => {
   const dist = (ax: number, az: number, bx: number, bz: number): number => Math.hypot(ax - bx, az - bz);
-  it("sits at panel-local (0.30, -0.085), radius 0.014, clear of joystick, FIRE, and 1P", () => {
-    expect([HELP_BUTTON.x, HELP_BUTTON.z, HELP_BUTTON.radius]).toEqual([0.3, -0.085, 0.014]);
+  it("sits at panel-local (0.30, -0.078), radius 0.014, clear of joystick, FIRE, and 1P", () => {
+    expect([HELP_BUTTON.x, HELP_BUTTON.z, HELP_BUTTON.radius]).toEqual([0.3, -0.078, 0.014]);
     const r = HELP_BUTTON.ringRadius;
     const [sx, sz] = PANEL.startButton;
     expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, sx, sz)).toBeGreaterThan(r + 0.014);
     expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, PANEL_FIRE_ONLY.fireX, PANEL.rowZ)).toBeGreaterThan(r + PANEL_FIRE_ONLY.ringRadius);
     expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, PANEL.joystickX, PANEL.rowZ)).toBeGreaterThan(r + 0.032);
     expect(HELP_BUTTON.x + r).toBeLessThan(PANEL.width / 2);
+    // The bezel ring (base radius ringRadius + 0.0008) stays fully on the
+    // panel's front edge (panel-local z = -depth / 2).
+    expect(Math.abs(HELP_BUTTON.z) + r + 0.0008).toBeLessThan(PANEL.depth / 2);
   });
   it("stays right of the stripe art at its depth", () => {
     // Panel art stripes (cabinet.ts panelPainter): u from u0-0.004 at the front

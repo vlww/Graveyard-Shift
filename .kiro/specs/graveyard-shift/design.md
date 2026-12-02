@@ -1494,13 +1494,13 @@ graph TD
    `x = 0.07` (`PANEL_FIRE_ONLY.fireX`), 1P start at `(0.25, −0.055)`
    (`PANEL.startButton`), and the orange stripe art runs along the right
    (`u0 ≈ 0.695–0.80` in panel-art UV). **Resolved:** place the Help_Button at
-   panel-local **`(0.30, −0.085)`** — right of and slightly behind (toward the
+   panel-local **`(0.30, −0.078)`** — right of and slightly behind (toward the
    player, more negative z) the 1P start button, inboard of the stripes
    (stripe art starts near panel-local `x ≈ 0.235`, so the small 0.014 m button
-   with its ring at `x = 0.30, z = −0.085` sits below the stripe band, not on
+   with its ring at `x = 0.30, z = −0.078` sits below the stripe band, not on
    it). The "HELP" label prints just in front of it. These values are added to
-   `cabinetParts.ts` (`HELP_BUTTON = { x: 0.30, z: -0.085, radius: 0.014 }`) and
-   recorded here.
+   `cabinetParts.ts` (`HELP_BUTTON = { x: 0.30, z: -0.078, radius: 0.014 }`) and
+   recorded here. (Nudged from the first −0.085 so the 0.0172 m bezel ring stays fully on the panel, whose front edge is at z = −0.0965.)
 3. **Hint chips removed (§3).** The always-visible overlay chips in
    `src/overlay.ts` (move, fire, insert-coin, and the "C camera" **button**) are
    removed. The C key still toggles the camera through the keyboard input layer;
@@ -1551,13 +1551,29 @@ export interface CreepInputs {
   phase: Phase;               // includes "gameOver", "attract"
   isNightWindow: boolean;
   reduceFlashing: boolean;
-  kill: boolean;              // an enemy-kill happened this step
+  kills: number;              // enemy kills this step (each subtracts killRecoil)
 }
-export interface CreepState { creep: number; displayCreep: number; gameOverT: number }
+export interface CreepState {
+  creep: number; displayCreep: number;
+  mode: "normal" | "rise" | "ease";   // game-over sequencing, see below
+  modeT: number; modeFrom: number;     // seconds into rise/ease, creep at its start
+}
 
-export function livesMinimum(lives: number): number; // 0 / 0.30 / 0.65, clamped for >3 or <1
-export function stepCreep(state: CreepState, dt: number, inputs: CreepInputs): CreepState;
+export function livesMinimum(lives: number): number; // 0 / 0.30 / 0.65; <1 (game over) -> 0.65, >3 -> 0
+export function stepCreep(state: CreepState, dt: number, inputs: CreepInputs, out?: CreepState): CreepState;
 ```
+
+**Game-over sequencing (as implemented).** `mode` makes the order explicit:
+`"normal"` applies growth, light recoil and kills; entering `"gameOver"`
+switches to `"rise"` (from the entry value to 1.0 over 2 s, ease-out, then held
+at 1.0); going from `"rise"` to `"attract"` switches to `"ease"` (1.0 → 0.15
+over 6 s, smoothstep), after which the mode returns to `"normal"` and creep
+grows from 0.15. Leaving attract during the ease (a coin) also returns to
+`"normal"`. Light and kills are ignored during rise and ease. The per-lives
+floor applies after every branch in every phase (attract has 3 lives → floor
+0; game over has 0 lives → 0.65, below the rise). `dt ≤ 0` (help open, via
+`simDt`) advances nothing. `reduceFlashing` does not change the creep value
+(same rules for every player). `out` lets the caller reuse one object per frame.
 
 ```pascal
 ALGORITHM stepCreep(state, dt, inputs) -> CreepState
@@ -1572,7 +1588,7 @@ BEGIN
     growth ← CREEP.baseGrowth * (inputs.isNightWindow ? CREEP.nightMultiplier : 1)
     recoil ← max(0, inputs.screenLuminance - CREEP.recoilLumKnee) * CREEP.recoilGain
     c ← c + (growth - recoil) * dt
-    IF inputs.kill THEN c ← c - CREEP.killRecoil    // immediate flinch
+    c ← c - CREEP.killRecoil * inputs.kills    // immediate flinch, per kill
   END IF
   c ← max(c, livesMinimum(inputs.lives))            // never below the per-lives floor
   c ← clamp(c, 0, 1)
@@ -1671,7 +1687,7 @@ hint.
 ### §4 Help button and help page (`cabinet.ts` + pure Help_Controller in `update.ts`)
 
 **Hardware.** A glossy amber `#ffb020` button, radius 0.014 m, black bezel ring,
-black "?" decal (drawn in code), at panel-local `(0.30, −0.085)` (see conflict
+black "?" decal (drawn in code), at panel-local `(0.30, −0.078)` (see conflict
 2), with a printed "HELP" label. It raycasts on pointer-move/click; hover raises
 glow and shows a pointer cursor; press drops it 3 mm with a click sound. Works in
 every phase except the Title_Screen.
@@ -2054,8 +2070,8 @@ infinite values.
 ### Property 21: A kill event never increases creep
 
 For all `CreepState`, `dt`, and `CreepInputs`, the next creep for the inputs with
-`kill = true` is less than or equal to the next creep for the same inputs with
-`kill = false`.
+`kills ≥ 1` is less than or equal to the next creep for the same inputs with
+`kills = 0`.
 
 **Validates: Requirements 31.3, 31.10**
 

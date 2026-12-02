@@ -41,6 +41,8 @@ import { createTitleScreen, type TitleScreen } from "./title";
 import { displayPower } from "./atmosphere/flashing";
 import { HELP } from "./atmosphere/config";
 import { helpPressAmount } from "./scene/cabinetParts";
+import { simDt } from "./game/help";
+import { createCreepState, stepCreep, type CreepInputs } from "./atmosphere/creep";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -396,6 +398,45 @@ if (import.meta.env.DEV) {
   };
   gs.helpHover = (): boolean => input.help.hover;
 }
+// -- Creeping darkness (feature brief 2 §1.1, Requirement 31) -------------------
+//
+// The creep value lives here (not on GameState). Each frame it is stepped from
+// the sampled screen luminance, the sim's lives/phase, the night window, the
+// Reduce_Flashing setting and this frame's kill count, with `simDt` so it
+// freezes while help is open. Tasks 29/30 read `creepState.displayCreep` for
+// the tendrils. One state object and one input object are reused (no
+// per-frame garbage).
+const creepState = createCreepState();
+const creepInputs: CreepInputs = {
+  screenLuminance: 0,
+  lives: state.lives,
+  phase: state.phase,
+  isNightWindow: false,
+  reduceFlashing,
+  kills: 0,
+};
+/** Night window (§5). Placeholder until task 32 adds the real clock test. */
+function isNightWindow(): boolean {
+  return false;
+}
+/**
+ * DEBUG ONLY (dev builds): `window.__gs.forceCreep = v` holds creep AND
+ * displayCreep at v (clamped to [0, 1]) for visual checks; delete it (or set
+ * undefined) to release, after which the normal rules continue from v.
+ */
+function debugForceCreep(): number | undefined {
+  if (!import.meta.env.DEV) return undefined;
+  const v = (window as unknown as { __gs?: { forceCreep?: unknown } }).__gs?.forceCreep;
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined;
+}
+if (import.meta.env.DEV) {
+  const gs = ((window as unknown as { __gs?: Record<string, unknown> }).__gs ??= {});
+  Object.defineProperty(gs, "creep", { get: () => creepState.creep, configurable: true });
+  Object.defineProperty(gs, "displayCreep", { get: () => creepState.displayCreep, configurable: true });
+  /** Snapshot of the full creep state (mode/timers included) for headless checks. */
+  gs.getCreep = () => ({ ...creepState });
+}
+
 /** Main-side effects of a player hit (the sim already set brownoutT/power). */
 function onPlayerHit(): void {
   r2d.hitFlash(); // before r2d.draw, so the sampler sees the red this frame
@@ -469,10 +510,12 @@ function frame(now: number): void {
   // skull hits restart the red Room_Pulse. Each event also goes
   // to the audio engine (silent kinds are ignored there).
   coinFlash = Math.max(0, coinFlash - dt / COIN_FLASH_SECONDS);
+  let kills = 0;
   for (let i = 0; i < events.length; i++) {
     const ev = events[i]!;
     audio.play(ev);
     const kind = ev.kind;
+    if (kind === "kill") kills++; // creep flinch (Requirement 31.3)
     if (kind === "explosionFlash") r2d.flash();
     else if (kind === "kill" || kind === "skullHit") lights?.pulse(); // Room_Pulse (Req 24.3); not on playerHit
     else if (kind === "coin") onCoinInserted();
@@ -533,6 +576,20 @@ function frame(now: number): void {
       lights.update(lastSample, shownPower, bootLight, dt, time);
     }
     frameNo++;
+    // Creep (Requirement 31): stepped after the screen sample, with simDt so it
+    // freezes while help is open. No visuals read it yet (tasks 29/30).
+    creepInputs.screenLuminance = lastSample.luminance;
+    creepInputs.lives = state.lives;
+    creepInputs.phase = phase;
+    creepInputs.isNightWindow = isNightWindow();
+    creepInputs.reduceFlashing = reduceFlashing;
+    creepInputs.kills = kills;
+    stepCreep(creepState, simDt(state, dt), creepInputs, creepState);
+    const forcedCreep = debugForceCreep();
+    if (forcedCreep !== undefined) {
+      creepState.creep = forcedCreep;
+      creepState.displayCreep = forcedCreep;
+    }
     // Brownout (brief §8): the same state.power dims, this frame, the CRT
     // (uPower), the screen lights (I x power, above), the marquee face + light
     // (ScreenLights) and the buttons + coin slots (hero.setFrame, below). Each

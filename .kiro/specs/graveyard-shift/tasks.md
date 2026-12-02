@@ -436,7 +436,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 27.5 Checkpoint - verify help
     - Confirm the "?" button sits clear of the joystick, FIRE, 1P, and stripes; that pressing it or H pauses the game and shows the HOW TO PLAY page with scanlines and room glow; and that closing resumes exactly where paused, against `docs/reference/02-play-night1-ghosts.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 28. Creeping darkness — creep value
+- [x] 28. Creeping darkness — creep value
   - [ ] 28.1 Implement `src/atmosphere/creep.ts`
     - `livesMinimum(lives)` and `stepCreep(state, dt, inputs)` per the design pseudocode: base growth (×1.6 in the night window), light and kill recoil, per-lives floor, game-over rise to 1 then attract ease to 0.15, and `displayCreep` smoothing (τ 0.6 s); clamp `dt` and all outputs; read tunables from `config.ts`; no DOM or Three.js import
     - _Requirements: 31.1, 31.2, 31.3, 31.4, 31.5, 31.6, 31.7, 31.8_

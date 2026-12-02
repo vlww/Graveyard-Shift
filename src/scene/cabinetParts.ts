@@ -111,7 +111,7 @@ export function pulseOrderFor(layout: PanelLayout): readonly PanelButtonName[] {
  * conflict 2): right of and slightly behind the 1P start button, inboard of the
  * stripe art. Panel-local x / z (m), cap radius, and black bezel-ring radius.
  */
-export const HELP_BUTTON = { x: 0.3, z: -0.085, radius: 0.014, ringRadius: 0.0172 } as const;
+export const HELP_BUTTON = { x: 0.3, z: -0.078, radius: 0.014, ringRadius: 0.0172 } as const;
 
 /**
  * Help-button press travel in [0, 1] at `t` seconds after a press: down over
