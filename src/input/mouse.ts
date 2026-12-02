@@ -2,7 +2,7 @@
 // click/tap into an insert-coin edge ("click/tap in attract", brief §10).
 //
 // Clicks on overlay UI are ignored: any element that has (or sits inside) an
-// element with a `data-ui` attribute, e.g. the "C camera" chip, does not insert
+// element with a `data-ui` attribute, e.g. the Title_Screen, does not insert
 // a coin. On pointerleave the last position is kept; the camera rig's own lerp
 // smooths any jump when the pointer re-enters.
 //

@@ -1,0 +1,253 @@
+/* Title_Screen (feature brief 2 §3, src/title.ts). Tunable numbers arrive as
+   CSS custom properties set from TITLE in src/atmosphere/config.ts. */
+
+.gs-ts {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 2.5vh 4vw;
+  cursor: pointer;
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  color: #ece8f5;
+  text-align: center;
+  background: rgba(0, 0, 0, var(--gs-dark));
+  -webkit-backdrop-filter: blur(var(--gs-blur));
+  backdrop-filter: blur(var(--gs-blur));
+  -webkit-tap-highlight-color: transparent;
+}
+.gs-ts.gs-leaving {
+  cursor: default;
+}
+
+/* -- Title words ------------------------------------------------------------- */
+
+.gs-ts-title {
+  margin: 0;
+  /* GRAVEYARD fills ~80% of the viewport width; the vh bound keeps short
+     windows from overflowing vertically. */
+  font: 400 clamp(40px, min(var(--gs-title-vw), 29vh), 320px) / 0.86 "Creepster", cursive;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  padding: 0.04em 0.12em 0.1em;
+  filter: url(#gs-ts-wobble);
+}
+.gs-ts-word {
+  display: grid;
+  justify-items: center;
+}
+.gs-ts-word > span {
+  grid-area: 1 / 1;
+}
+.gs-ts-l {
+  position: relative;
+  display: inline-block;
+}
+/* Fill layer: crisp gradient letters. */
+.gs-ts-fill .gs-ts-l {
+  background: linear-gradient(180deg, var(--gs-g0) 8%, var(--gs-g1) 52%, var(--gs-g2) 94%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+/* Glow layer: the same letters, transparent, carrying only the text-shadows.
+   Sits behind the fill so the halo never smears over the letter faces. */
+.gs-ts-glow {
+  color: transparent;
+  text-shadow:
+    0 0 0.012em rgba(255, 196, 110, 0.85),
+    0 0 0.06em rgba(255, 122, 26, 0.55),
+    0 0 0.2em rgba(194, 36, 12, var(--gs-wide-alpha));
+  animation: gs-ts-breathe var(--gs-breath-s) ease-in-out infinite;
+}
+@keyframes gs-ts-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: var(--gs-breath-min);
+  }
+}
+
+/* Drips: thin orange runs that lengthen from a letter bottom and fade. */
+.gs-ts-drip {
+  position: absolute;
+  top: 0.8em;
+  width: 0.022em;
+  min-width: 2px;
+  height: 0.3em;
+  border-radius: 0 0 1em 1em;
+  background: linear-gradient(180deg, rgba(232, 80, 15, 0.9), rgba(194, 36, 12, 0.75) 70%, rgba(194, 36, 12, 0));
+  transform-origin: top center;
+  transform: scaleY(0);
+  opacity: 0;
+  animation: gs-ts-drip var(--d, 9s) ease-in infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes gs-ts-drip {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  70% {
+    transform: scaleY(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scaleY(1.08);
+    opacity: 0;
+  }
+}
+
+/* -- Column text ------------------------------------------------------------- */
+
+.gs-ts-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.4vh, 14px);
+  max-width: min(720px, 100%);
+}
+.gs-ts-tagline {
+  margin: 0.2em 0 0;
+  font-size: clamp(14px, 1.6vw, 19px);
+  color: #c9b8e8;
+}
+.gs-ts-card {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(16, 12, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 14px;
+  color: #ddd6ea;
+}
+.gs-ts-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gs-ts-keys li {
+  white-space: nowrap;
+}
+.gs-ts kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 2px 6px;
+  margin: 0 1px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom-width: 3px;
+  background: rgba(40, 32, 54, 0.9);
+  font: 700 12px/1.4 "Space Grotesk", system-ui, sans-serif;
+  color: #ffb36b;
+  text-align: center;
+}
+.gs-ts-warn {
+  margin: 10px 0 0;
+  color: #f0c9a8;
+}
+.gs-ts-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: #b8aecb;
+  cursor: default;
+}
+.gs-ts-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: #ece8f5;
+  font-weight: 500;
+}
+.gs-ts-toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #ff7a1a;
+  cursor: pointer;
+}
+.gs-ts-toggle input:focus-visible {
+  outline: 2px solid #ffe08a;
+  outline-offset: 3px;
+}
+
+/* -- Start prompt ------------------------------------------------------------ */
+
+.gs-ts-start {
+  margin-top: 4px;
+  padding: 10px 22px;
+  border: 1px solid rgba(255, 160, 80, 0.45);
+  border-radius: 999px;
+  background: rgba(30, 14, 8, 0.55);
+  font: 700 clamp(16px, 1.9vw, 21px) / 1.2 "Space Grotesk", system-ui, sans-serif;
+  color: #ffd9a8;
+  cursor: pointer;
+  animation: gs-ts-pulse 2.4s ease-in-out infinite;
+}
+.gs-ts-start:hover {
+  border-color: rgba(255, 190, 120, 0.8);
+}
+.gs-ts-start:focus-visible {
+  outline: 3px solid #ffe08a;
+  outline-offset: 4px;
+}
+@keyframes gs-ts-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+.gs-ts-sub {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: #a99fbd;
+}
+
+.gs-ts-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-ts-glow,
+  .gs-ts-start {
+    animation: none;
+  }
+  .gs-ts-drip {
+    display: none;
+  }
+  .gs-ts-title {
+    filter: none;
+  }
+}

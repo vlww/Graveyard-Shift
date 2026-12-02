@@ -107,6 +107,62 @@ export const JOYSTICK_TWITCH = {
   repeatChance: 0.15,
 } as const;
 
+// -- Title screen (§3, Requirement 29) ----------------------------------------------
+
+export const TITLE = {
+  /** Backdrop blur behind the title, px. */
+  blurPx: 8,
+  /** The live scene shows at this brightness behind the title (overlay alpha = 1 - this). */
+  sceneBrightness: 0.35,
+  /** Title gradient, top -> middle -> bottom. */
+  gradient: ["#ffe08a", "#ff7a1a", "#c2240c"] as readonly [string, string, string],
+  /**
+   * Title font size in vw. GRAVEYARD in Creepster measures ~4.16 em wide, so
+   * 19.2vw fills ~80% of the viewport width (a vh bound in title.css keeps
+   * short windows from overflowing).
+   */
+  titleVw: 19.2,
+  /** Breathing glow: full cycle seconds and the lowest strength. */
+  breathSeconds: 4,
+  breathMin: 0.7,
+  /** Opacity of the widest text-shadow layer (at most 0.45). */
+  wideGlowAlpha: 0.4,
+  /** Seconds between neon flicker bursts. */
+  flickerWaitMin: 5,
+  flickerWaitMax: 12,
+  /** Rapid dips per burst. */
+  dipsMin: 2,
+  dipsMax: 4,
+  /** One dip: how long the tube is dim, and the gap before the next dip, s. */
+  dipMin: 0.04,
+  dipMax: 0.09,
+  dipGapMin: 0.05,
+  dipGapMax: 0.12,
+  /** Brightness at the bottom of a dip (never fully off). */
+  dipLevelMin: 0.22,
+  dipLevelMax: 0.5,
+  /** Chance a burst leaves one letter dim a beat longer, and for how long / how dim. */
+  lingerChance: 0.45,
+  lingerMin: 0.22,
+  lingerMax: 0.5,
+  lingerLevel: 0.35,
+  /** Start transition: dying-neon flicker-out, black hold, fade back to the scene, s. */
+  neonOutSeconds: 1.2,
+  blackSeconds: 0.4,
+  revealSeconds: 0.6,
+  /** The rest of the title column fades out over this long at the start, s. */
+  contentFadeSeconds: 0.35,
+  /** The overlay darkens to full black over the last part of the neon-out, s. */
+  toBlackSeconds: 0.3,
+  /**
+   * Camera start for the glide to the attract view: offset from the attract
+   * rest position (m; slightly further back and higher).
+   */
+  cameraStartOffset: { x: 0.1, y: 0.4, z: 1.2 } as { readonly x: number; readonly y: number; readonly z: number },
+  /** Marquee stutters to life over this long after the reveal, s. */
+  marqueeBootSeconds: 1.1,
+} as const;
+
 // -- Reduce flashing (§3 setting, Requirement 28) ------------------------------------
 
 /** Highest opacity any flash overlay may reach while Reduce_Flashing is on. */

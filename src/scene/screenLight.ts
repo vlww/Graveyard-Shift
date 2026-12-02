@@ -51,6 +51,7 @@ import * as THREE from "three";
 import type { ScreenSample } from "../crt/screenColor";
 import { REDUCE_FLASHING } from "../atmosphere/config";
 import { marqueeLevel } from "../atmosphere/flashing";
+import { marqueeBootLevel } from "../atmosphere/titleNeon";
 import type { Cabinet } from "./cabinet";
 import { MARQUEE, SCREEN } from "./cabinetParts";
 import {
@@ -118,6 +119,8 @@ export interface ScreenLights {
    * stutter becomes a shallow, low-passed dim instead of hard drops.
    */
   setReduceFlashing(on: boolean): void;
+  /** Title_Screen reveal: the marquee stutters to life (marqueeBootLevel). */
+  startMarqueeBoot(): void;
 }
 
 export const RECT_AREA_GAIN = 14;
@@ -230,6 +233,8 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
   /** Reduce_Flashing flag and the displayed marquee level (low-passed when on). */
   let reduceFlashing = false;
   let marqueeLvl = 1;
+  /** Seconds since the Title_Screen reveal restarted the marquee (Infinity = steady). */
+  let marqueeBootT = Number.POSITIVE_INFINITY;
 
   const update = (sample: ScreenSample, power: number, bootLight: number, dt: number): void => {
     const k = smoothFactor(dt);
@@ -274,7 +279,8 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     const mTarget = marqueeLevel(raw, reduceFlashing);
     const r = Number.isFinite(dt) && dt > 0 ? Math.min(1, dt * REDUCE_FLASHING.marqueeSmoothRate) : 0;
     marqueeLvl = reduceFlashing ? marqueeLvl + (mTarget - marqueeLvl) * r : mTarget;
-    const fl = marqueeLvl;
+    if (marqueeBootT !== Number.POSITIVE_INFINITY && Number.isFinite(dt) && dt > 0) marqueeBootT += dt;
+    const fl = marqueeLvl * marqueeBootLevel(marqueeBootT, reduceFlashing);
     marquee.intensity = MARQUEE_LIGHT.intensity * fl * p;
     marqueeMat.emissiveIntensity = marqueeBase * fl * p;
   };
@@ -306,6 +312,9 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     update,
     setReduceFlashing(on: boolean): void {
       reduceFlashing = on === true;
+    },
+    startMarqueeBoot(): void {
+      marqueeBootT = 0;
     },
   };
 }

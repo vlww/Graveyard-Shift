@@ -17,6 +17,11 @@
 //   --url <path>       Page path to open (default "/").
 //   --preview          Serve the production build in dist/ (vite preview)
 //                      instead of the dev server. Run `npm run build` first.
+//   --skipTitle        Append `skipTitle=1` to the page URL so the game opens
+//                      straight into attract mode (no Title_Screen). Without
+//                      it the page opens on the title, and the FIRST Enter
+//                      only begins the shift (no coin); a coin then needs a
+//                      second Enter after the ~1.6 s transition.
 //
 // Actions (run in the order given, after the page has loaded + fonts settled):
 //   --wait <ms>        Sleep.
@@ -28,11 +33,16 @@
 // If no --shot action is given, one screenshot is taken at the end to
 // "<prefix>.png".
 //
-// Examples:
-//   npm run shot -- --wait 2500 --out shots/attract
-//   npm run shot -- --keys Enter --wait 3500 --out shots/play
-//   npm run shot -- --out shots/seq- --wait 2500 --shot attract \
+// Examples (existing attract/play flows: pass --skipTitle, since Enter on the
+// title begins the shift instead of inserting a coin):
+//   npm run shot -- --skipTitle --wait 2500 --out shots/attract
+//   npm run shot -- --skipTitle --keys Enter --wait 3500 --out shots/play
+//   npm run shot -- --skipTitle --out shots/seq- --wait 2500 --shot attract \
 //        --keys Enter --wait 3000 --shot banner --wait 2500 --shot play
+// Title screen and entry:
+//   npm run shot -- --out shots/title- --wait 2500 --shot title \
+//        --keys Enter --wait 500 --shot neonout --wait 900 --shot black \
+//        --wait 11000 --shot attract --keys Enter --wait 3500 --shot play
 //
 // Browser console errors/warnings and page errors are printed to stdout.
 
@@ -51,6 +61,7 @@ let height = 800;
 let hardTimeout = 60000;
 let urlPath = "/";
 let usePreview = false;
+let skipTitle = false;
 const actions = [];
 
 for (let i = 0; i < argv.length; i++) {
@@ -72,6 +83,9 @@ for (let i = 0; i < argv.length; i++) {
       break;
     case "--preview":
       usePreview = true;
+      break;
+    case "--skipTitle":
+      skipTitle = true;
       break;
     case "--url":
       urlPath = next();
@@ -181,7 +195,11 @@ try {
     console.log(`[request failed] ${req.url()} ${req.failure()?.errorText ?? ""}`),
   );
 
-  await page.goto(base + urlPath, { waitUntil: "load", timeout: 30000 });
+  let pagePath = urlPath;
+  if (skipTitle && !/[?&]skipTitle=/.test(pagePath)) {
+    pagePath += (pagePath.includes("?") ? "&" : "?") + "skipTitle=1";
+  }
+  await page.goto(base + pagePath, { waitUntil: "load", timeout: 30000 });
   // Wait for web fonts to settle (bounded), then report which families loaded.
   const fontInfo = await page.evaluate(async () => {
     await Promise.race([

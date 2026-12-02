@@ -2159,6 +2159,17 @@ seconds.
 
 **Validates: Requirements 37.1, 37.2**
 
+### Property 35: Title neon-flicker schedule stays within its configured bounds
+
+For all random sources (including draws that are NaN or out of `[0, 1)`) and
+letter counts, `planFlicker` (`src/atmosphere/titleNeon.ts`) yields a wait
+within `[5, 12]` s, an integer dip count within `[2, 4]`, ordered
+non-overlapping dips whose durations, gaps, and levels are within their
+`TITLE` bounds, and a linger letter that is `-1` or a valid letter index; the
+sampled title and letter levels stay in `[0, 1]`.
+
+**Validates: Requirements 29.4**
+
 Additional **unit tests**: screen-color averaging
 (`srgbToLinear` + largest-channel normalization yields the expected hue for
 known inputs), the text-fitting helper (returns the maximal fitting size,

@@ -53,6 +53,12 @@ export interface CameraRig {
   update(mouse: MouseInput, dt: number, time: number): void;
   /** Places the camera exactly at the current view's goal (no glide). */
   snap(time?: number): void;
+  /**
+   * Places the camera at the current view's goal offset by (dx, dy, dz) m
+   * (same look target), so the next updates glide it onto the view
+   * (Title_Screen reveal: start further back and higher).
+   */
+  startFrom(dx: number, dy: number, dz: number, time?: number): void;
 }
 
 export function createCameraRig(camera?: PerspectiveCamera, initialView: CameraView = "attract"): CameraRig {
@@ -124,5 +130,12 @@ export function createCameraRig(camera?: PerspectiveCamera, initialView: CameraV
       apply();
     },
     snap,
+    startFrom(dx, dy, dz, time = 0) {
+      snap(time);
+      pos.x += Number.isFinite(dx) ? dx : 0;
+      pos.y += Number.isFinite(dy) ? dy : 0;
+      pos.z += Number.isFinite(dz) ? dz : 0;
+      if (!fixed) apply();
+    },
   };
 }

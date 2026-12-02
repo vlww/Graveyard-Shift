@@ -36,7 +36,8 @@ import { bootLightLevel } from "./crt/barrel";
 import { createAudioEngine } from "./audio/sfx";
 import { createAmbient } from "./audio/ambient";
 import { createAtmosphere, type Atmosphere } from "./scene/atmosphere";
-import { getReduceFlashing, onReduceFlashingChange, setReduceFlashing } from "./atmosphere/config";
+import { TITLE, getReduceFlashing, onReduceFlashingChange, setReduceFlashing } from "./atmosphere/config";
+import { createTitleScreen, type TitleScreen } from "./title";
 import { displayPower } from "./atmosphere/flashing";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
@@ -261,8 +262,8 @@ let lastSample: ScreenSample = createScreenSample();
  * (index.html) so touches do not scroll or zoom.
  */
 const input = createInputSource(window);
-/** Overlay chips; "C camera" toggles the rig view. */
-const overlay = sr ? createOverlay(document.body, () => rig.toggleView()) : null;
+/** The faint "H · help" marker (the former hint chips are gone, Requirement 29.12). */
+const overlay = sr ? createOverlay(document.body) : null;
 /** Phase seen last frame, to detect gameOver -> attract (camera returns). */
 let prevPhase: Phase = state.phase;
 /** Smoothed joystick tilt in [-1, 1]. */
@@ -289,16 +290,42 @@ function debugForceGhost(): number | undefined {
  * Every GameEvent from `step` goes to audio.play (the coin sound included).
  */
 const audio = createAudioEngine();
-/** Ambient drone + wind + creaks (brief §9), started with the engine. */
+/** Ambient drone + wind + creaks (brief §9), started with the engine (drone fades in over 2 s). */
 const ambient = createAmbient(audio);
+let audioStarted = false;
 function startAudioOnce(): void {
+  if (audioStarted) return;
+  audioStarted = true;
   window.removeEventListener("keydown", startAudioOnce);
   window.removeEventListener("pointerdown", startAudioOnce);
   audio.start();
   ambient.start();
 }
-window.addEventListener("keydown", startAudioOnce, { passive: true });
-window.addEventListener("pointerdown", startAudioOnce, { passive: true });
+
+// -- Title_Screen (feature brief 2 §3, Requirement 29) -------------------------
+//
+// Shown over the live scene on load. Audio stays silent until its click/Enter
+// (that gesture starts it). `?skipTitle=1` (testing / demo recording, not shown
+// to players) skips it; then the first key or pointer press starts audio as
+// before. The full demo-param parser arrives with task 35.
+const skipTitle = new URLSearchParams(window.location.search).get("skipTitle") === "1";
+/** Set by the title's reveal hook; the next frame restarts the CRT power-on clock. */
+let revealPending = false;
+const title: TitleScreen | null =
+  sr && !skipTitle
+    ? createTitleScreen(document.body, {
+        onBegin: startAudioOnce,
+        onReveal: () => {
+          revealPending = true;
+        },
+        onDone: () => overlay?.setVisible(true),
+      })
+    : null;
+if (!title) {
+  overlay?.setVisible(true);
+  window.addEventListener("keydown", startAudioOnce, { passive: true });
+  window.addEventListener("pointerdown", startAudioOnce, { passive: true });
+}
 
 /**
  * DEBUG ONLY (dev builds): `window.__gs.forceHit()` queues a fake player hit.
@@ -350,10 +377,22 @@ function frame(now: number): void {
   // floor guards the first frame: a rAF timestamp can be slightly earlier than
   // the performance.now() that seeded `last`, and a dt <= 0 would make step()
   // drop that frame's input edges.
-  const dt = Math.min(Math.max(1e-4, (now - last) / 1000), 0.05);
+  const rawDt = (now - last) / 1000;
+  const dt = Math.min(Math.max(1e-4, rawDt), 0.05);
   last = now;
 
   const cmd = input.poll();
+  if (title && !title.done) {
+    // The DOM title follows wall-clock time (capped at 0.25 s per frame), so
+    // its ~1.2 s neon-out + 0.4 s black hold keep their length on slow frames.
+    title.update(Math.min(Math.max(0, rawDt), 0.25));
+    // Until the reveal, the begin click/Enter (and any other press) is not a
+    // coin and does not switch the camera.
+    if (title.blocksInput) {
+      cmd.insertCoin = false;
+      cmd.toggleCamera = false;
+    }
+  }
   if (cmd.toggleCamera) rig.toggleView();
 
   let debugHit = false;
@@ -389,7 +428,6 @@ function frame(now: number): void {
     prevPhase = phase;
   }
   const attractUi = phase === "attract" || phase === "coinInserted";
-  overlay?.setMode(attractUi ? "attract" : "play");
 
   r2d.draw(state);
   gameTex.needsUpdate = true;
@@ -400,6 +438,17 @@ function frame(now: number): void {
       bootStart = now;
       // Start exactly on the attract goal for this clock (no initial glide).
       if (!rig.fixed) rig.snap(time);
+    }
+    if (revealPending) {
+      // Title reveal (Requirement 29.8): the hero CRT runs its power-on again
+      // (the room light comes up with it), the marquee stutters to life, and
+      // the camera glides in from slightly further back and higher.
+      revealPending = false;
+      bootStart = now;
+      bootLight = 0;
+      lights?.startMarqueeBoot();
+      const o = TITLE.cameraStartOffset;
+      if (!rig.fixed) rig.startFrom(o.x, o.y, o.z, time);
     }
     const bootSeconds = (now - bootStart) / 1000;
     // Displayed power: the sim's power, or (Reduce_Flashing) its smooth dip.

@@ -20,7 +20,11 @@ npm run preview   # serve dist/ locally
 | Insert coin | Enter, Space or 1 (or click)     | Tap anywhere               |
 | Move        | Left / Right arrows, or A / D    | Hold the left / right third |
 | Fire        | Space, Z or X                    | Hold the middle third      |
-| Camera view | C (or the "C camera" button)     | The "C camera" button      |
+| Camera view | C                                | —                          |
+
+The game opens on a title screen; click, tap or press Enter to begin your shift
+(this also starts the sound). The first Enter only begins; insert a coin after.
+The title has a **Reduce flashing** toggle (saved in your browser).
 
 The cabinet's control panel mirrors these controls: a joystick (MOVE), a single
 green FIRE button and a 1P start button. The joystick tilts and the FIRE button

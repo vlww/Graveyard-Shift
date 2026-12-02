@@ -406,7 +406,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 25.4 Checkpoint - verify reduce-flashing behavior
     - With the setting on and off, confirm flashes are capped and the brownout is a smooth dip; confirm the look is unchanged from `docs/reference/02-play-night1-ghosts.png` with flashing off; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 26. Title screen ("Begin your shift")
+- [x] 26. Title screen ("Begin your shift")
   - [ ] 26.1 Build the Title_Screen overlay in `src/title.ts`
     - HTML/CSS overlay over the blurred (~8 px), darkened (~35%) live scene with the drifting wide view; stacked GRAVEYARD / SHIFT spans in Creepster with a `clamp()` size and the `#ffe08a → #ff7a1a → #c2240c` gradient; breathing layered `text-shadow` glow (4 s, 70–100%, widest layer opacity ≤ 0.45); SVG turbulence wobble and 3–5 drips; tagline, controls card, glass-warning line, photosensitivity notice with a Reduce_Flashing toggle, and a pulsing start prompt; a real focusable `<button>`
     - _Requirements: 29.1, 29.2, 29.3, 29.5, 29.10_
