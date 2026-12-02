@@ -330,40 +330,40 @@ finished and committed before any later work from that brief (§1-§8, not yet
 specified). Tasks 1-23 stay as they are.
 
 - [x] 24. Playtest fixes (feature brief 2 §0)
-  - [~] 24.1 Replace the image halo with a featureless glow
+  - [x] 24.1 Replace the image halo with a featureless glow
     - `src/crt/haloMath.ts`: add `GLOW_NEAR_WIDTH 0.08`, `GLOW_FAR_WIDTH 0.25`, `GLOW_FAR_WEIGHT 0.15`, `GLOW_ATTRACT_GAIN 0.35`, `GLOW_GAIN`, `GLOW_MAX 4`, `glowFalloff`, `glowViewGain`, `glowLevel` (NaN/Infinity -> 0, clamped); remove `haloFalloff` and `haloSampleUv`
     - `src/crt/screenHalo.ts`: delete the texture uniform, the 40x30 canvas, and `refresh()`; fragment computes `sdRoundRect` + the two-part falloff, returns 0 for `d <= 0` (and NaN), multiplies `uColor * uLevel`, clamps to `[0, GLOW_MAX]`; plane `0.97 x 0.855` at `z = +1.5 mm`, additive, `depthWrite false`, `depthTest` on; `setFrame(color, intensity, playProgress)` copies into existing uniforms (no allocation)
     - `src/scene/screenLight.ts`: expose read-only `glowColor` (smoothed color before the pulse tint) and `glowIntensity` (smoothed `I`); keep the Edge_Lights unchanged
     - `src/main.ts`: build the halo without the game canvas, drop the `refresh()` call, call `halo.setFrame(lights.glowColor, lights.glowIntensity, rig.playProgress)` each frame
     - Add a unit test that the halo material has no texture uniform and the fragment source has no `texture2D`/`texture(` call
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.6, 27.7, 27.8, 27.9_
-  - [~] 24.2 Write property test for the two-part glow falloff
+  - [x] 24.2 Write property test for the two-part glow falloff
     - **Property 14: Two-part glow falloff in [0, 1], finite, zero inside, non-increasing**
     - Replace the Property 12 `haloFalloff` tests in `src/crt/haloMath.test.ts`; generators include points inside/outside the opening, NaN and ±Infinity coordinates, intensities, and Play_Progress values; at least 100 runs
     - **Validates: Requirements 27.2, 27.3, 27.4, 27.5, 27.6, 27.7**
-  - [~] 24.3 Change the kill pulse to mostly warm white with a hint of red
+  - [x] 24.3 Change the kill pulse to mostly warm white with a hint of red
     - `src/scene/screenLightMath.ts`: add `PULSE_WHITE_HEX 0xfff1e6`, `PULSE_WHITE_MIX 0.20`, set `PULSE_COLOR_MIX` to 0.08, add `tintTowardTwo` (convex blend, NaN f -> identity, may alias `out`); keep `PULSE_INTENSITY_GAIN 0.15` and `PULSE_DURATION 0.25`
     - `src/scene/screenLight.ts`: convert `#fff1e6` to linear once at load; replace the `tintToward` call with `tintTowardTwo` into the reused scratch color; leave the marquee light, decay, and `playerHit` path unchanged
     - Add a fast-check test in `src/scene/screenLightMath.test.ts`: **Property 16: Two-target pulse tint is a convex blend** (validates Requirement 27.10), at least 100 runs; keep the existing Property 10 test green
     - _Requirements: 27.10, 27.11, 27.12, 27.13_
-  - [~] 24.4 Restrain the marquee, the attract title, and the other emissives
+  - [x] 24.4 Restrain the marquee, the attract title, and the other emissives
     - `src/scene/cabinetParts.ts`: `MARQUEE.emissiveIntensity` 1.9 -> 1.15; add `MARQUEE_GLOW = { blur: 14, alpha: 0.55 }`
     - `src/scene/cabinet.ts`: draw the marquee title with one glow pass (`shadowBlur = MARQUEE_GLOW.blur`, glow color at `MARQUEE_GLOW.alpha`) then one crisp pass with `shadowBlur = 0`
     - `src/game/render2d.ts`: export `TITLE_TOP = "#ffd27a"` and `TITLE_BOTTOM = "#e8500f"`
     - With the new bloom threshold from 24.6, check the EXIT sign (`room.ts` `baseEmissiveIntensity`), coin slots (`COIN_SLOT_EMISSIVE`), lit buttons (`FIRE_LIT_EMISSIVE`, `PULSE_EMISSIVE`), and the game-screen moon (`render2d.ts`) in both views; lower any that blooms into a blob by the smallest step that restores a visible outline, and record the values in the design under "Tuned at checkpoint 24.7"
     - Add unit tests for the constants (`MARQUEE.emissiveIntensity`, `MARQUEE_GLOW`, `TITLE_TOP`, `TITLE_BOTTOM`)
     - _Requirements: 27.14, 27.15, 27.16, 27.21, 27.22_
-  - [~] 24.5 Add the soft-knee highlight compression to the CRT shader
+  - [x] 24.5 Add the soft-knee highlight compression to the CRT shader
     - New pure `src/crt/toneMath.ts`: `KNEE 0.8`, `KNEE_CEILING 1.25`, `softKnee`, `softKneeScale` (non-finite/negative input -> 0)
     - `src/crt/crtMaterial.ts`: just before the existing `clamp(col, 0.0, 8.0)`, clamp `col` to `>= 0`, take the brightest channel `m`, and above the knee scale all channels by `softKnee(m) / m`, using the same constants (interpolated from `toneMath.ts`)
     - Add a fast-check test in `src/crt/toneMath.test.ts`: **Property 15: Soft knee is identity below the knee, monotone, bounded, finite** (validates Requirements 27.17, 27.18), at least 100 runs, generators including negative, NaN, and ±Infinity values
     - _Requirements: 27.17, 27.18_
-  - [~] 24.6 Raise the bloom threshold and cap the play-view bloom
+  - [x] 24.6 Raise the bloom threshold and cap the play-view bloom
     - `src/scene/glowMath.ts`: add `BLOOM_THRESHOLD = 0.9`; set `BLOOM_PLAY` to `{ strength: 0.6, radius: 0.7 }`; keep `BLOOM_ATTRACT` 0.55 / 0.65 and `bloomForProgress` unchanged
     - `src/scene/renderer.ts`: read the threshold from `BLOOM_THRESHOLD` for the UnrealBloomPass and keep it fixed in `setBloomBlend`
     - Update the Property 13 test in `src/scene/glowMath.test.ts` to the new bounds (strength `<= 0.6`, radius `<= 0.7`) and add a unit test that `BLOOM_THRESHOLD === 0.9`
     - _Requirements: 27.19, 27.20_
-  - [~] 24.7 Checkpoint - compare the playtest fixes against reference
+  - [x] 24.7 Checkpoint - compare the playtest fixes against reference
     - Capture before/after shots (`shots/24-before-*`, `shots/24-after-*`) of the attract view and the close-up play view, including enemies entering at the top and sides
     - Confirm that no sprite, text, or shape appears outside the screen; that the bezel and the dark space around the screen glow softly in the screen color, mainly in the play view; and that the picture is not hazier than before, against `docs/reference/02-play-night1-ghosts.png` and `docs/reference/03-play-night1-bats.png`
     - Confirm that an enemy kill reads as a brief bright, slightly warm flash of the room light (not a red alarm) and that a player hit still gives the strong red flash, glitch, and brownout
@@ -388,7 +388,7 @@ New elements not present in those references (tendrils, the figure, the note, th
 night machine) must preserve the original look and never outshine it.
 
 - [x] 25. Reduce-flashing setting and atmosphere config
-  - [ ] 25.1 Create `src/atmosphere/config.ts` with all brief-2 tunables
+  - [x] 25.1 Create `src/atmosphere/config.ts` with all brief-2 tunables
     - Add the `CREEP`, figure-station, night-window-threshold, tendril-reach,
       joystick-twitch, and `FLASH_CAP` constants; export `reduceFlashCap(opacity, on)`
       and the Reduce_Flashing accessors `getReduceFlashing()` / `setReduceFlashing()`
@@ -396,153 +396,153 @@ night machine) must preserve the original look and never outshine it.
       on when `prefers-reduced-motion` matches; no DOM or Three.js import in the pure
       portions (the `localStorage`/`matchMedia` access is isolated and guarded)
     - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5, 28.10_
-  - [ ] 25.2 Write property test for the flash cap
+  - [x] 25.2 Write property test for the flash cap
     - **Property 33: Reduce-flashing caps every flash overlay at 4%**
     - In `src/atmosphere/config.test.ts`; generators include non-finite opacities and both flag values; at least 100 runs
     - **Validates: Requirements 28.6**
-  - [ ] 25.3 Wire Reduce_Flashing into the renderer, CRT, scene atmosphere, and brownout
+  - [x] 25.3 Wire Reduce_Flashing into the renderer, CRT, scene atmosphere, and brownout
     - Read the one shared setting in `renderer.ts`, `crtMaterial.ts`, `scene/atmosphere.ts`, and `main.ts`; cap flash overlays via `reduceFlashCap`, replace brownout strobing with a single 0.5 s dip when on, and limit glitch tearing to gentle static when on
     - _Requirements: 28.6, 28.7, 28.8, 28.10_
-  - [ ] 25.4 Checkpoint - verify reduce-flashing behavior
+  - [x] 25.4 Checkpoint - verify reduce-flashing behavior
     - With the setting on and off, confirm flashes are capped and the brownout is a smooth dip; confirm the look is unchanged from `docs/reference/02-play-night1-ghosts.png` with flashing off; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 26. Title screen ("Begin your shift")
-  - [ ] 26.1 Build the Title_Screen overlay in `src/title.ts`
+  - [x] 26.1 Build the Title_Screen overlay in `src/title.ts`
     - HTML/CSS overlay over the blurred (~8 px), darkened (~35%) live scene with the drifting wide view; stacked GRAVEYARD / SHIFT spans in Creepster with a `clamp()` size and the `#ffe08a → #ff7a1a → #c2240c` gradient; breathing layered `text-shadow` glow (4 s, 70–100%, widest layer opacity ≤ 0.45); SVG turbulence wobble and 3–5 drips; tagline, controls card, glass-warning line, photosensitivity notice with a Reduce_Flashing toggle, and a pulsing start prompt; a real focusable `<button>`
     - _Requirements: 29.1, 29.2, 29.3, 29.5, 29.10_
-  - [ ] 26.2 Implement the start transition and reduced-motion handling
+  - [x] 26.2 Implement the start transition and reduced-motion handling
     - Keep audio silent until the click/Enter; then start audio with a 2 s drone fade-in, flicker the title out over ~1.2 s, hold 0.4 s black, and glide the camera from a higher/further start to the attract view while the CRT powers on, ending the sim in attract; remove neon dips under Reduce_Flashing (keep breathing); under `prefers-reduced-motion` disable breathing/drips and default Reduce_Flashing on
     - _Requirements: 29.4, 29.6, 29.7, 29.8, 29.9, 29.11_
-  - [ ] 26.3 Remove the always-visible hint chips
+  - [x] 26.3 Remove the always-visible hint chips
     - Reduce `src/overlay.ts` to a single faint "H · help" bottom-right marker, drop the move/fire/insert-coin/"C camera" chips, and stop calling `overlay.setMode` from `main.ts`; keep the C-key camera toggle in the keyboard input layer
     - _Requirements: 29.12_
-  - [ ] 26.4 Checkpoint - verify the title screen and entry
+  - [x] 26.4 Checkpoint - verify the title screen and entry
     - Confirm the title is crisp and readable (compare glow against `docs/reference/04-attract-title.png`), the blur/darken reads, the click starts sound and glides to the attract framing of `docs/reference/01-attract-row.png`, and only the faint "H · help" marker remains; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 27. Help button and help page
-  - [ ] 27.1 Add the Help_Button to the hero panel
+  - [x] 27.1 Add the Help_Button to the hero panel
     - In `cabinetParts.ts` add `HELP_BUTTON = { x: 0.30, z: -0.085, radius: 0.014 }` (right of and slightly behind the 1P start button, inboard of the stripe art — see design conflict 2); in `cabinet.ts` build the glossy amber `#ffb020` button with a black bezel ring and a code-drawn "?" decal, with a printed "HELP" label on the panel art; expose a ref for press/hover/pulse
     - _Requirements: 30.1_
-  - [ ] 27.2 Add the Help_Controller pause to the pure sim
+  - [x] 27.2 Add the Help_Controller pause to the pure sim
     - Add `help: boolean` to `GameState` and `toggleHelp: boolean` to `InputCommand`; in `update.ts` toggle on the edge and, while `help` is true, return the state unchanged (advance no time, timers, spawns, or collisions)
     - _Requirements: 30.7, 30.8, 30.9_
-  - [ ] 27.3 Write property tests for the help pause
+  - [x] 27.3 Write property tests for the help pause
     - **Property 25: Help pause freezes the simulation** and **Property 26: Toggling help twice is identity**
     - In `src/game/update.test.ts`; update the existing generators so `help` states are reachable and Properties 1–8 still hold; at least 100 runs each
     - **Validates: Requirements 30.8, 30.9**
-  - [ ] 27.4 Draw the HOW TO PLAY page and wire input
+  - [x] 27.4 Draw the HOW TO PLAY page and wire input
     - In `render2d.ts` draw the help page (Creepster title, the control/point-table/warning lines of Requirement 30.5) on the 320×240 canvas so it passes through the CRT; in input + `main.ts` raycast the Help_Button on pointer move/click, map the H and Escape keys, press the button 3 mm with a click sound, keep it lit and slowly pulsing while open, and block help on the Title_Screen
     - _Requirements: 30.2, 30.3, 30.4, 30.5, 30.6_
-  - [ ] 27.5 Checkpoint - verify help
+  - [x] 27.5 Checkpoint - verify help
     - Confirm the "?" button sits clear of the joystick, FIRE, 1P, and stripes; that pressing it or H pauses the game and shows the HOW TO PLAY page with scanlines and room glow; and that closing resumes exactly where paused, against `docs/reference/02-play-night1-ghosts.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 28. Creeping darkness — creep value
-  - [ ] 28.1 Implement `src/atmosphere/creep.ts`
+  - [x] 28.1 Implement `src/atmosphere/creep.ts`
     - `livesMinimum(lives)` and `stepCreep(state, dt, inputs)` per the design pseudocode: base growth (×1.6 in the night window), light and kill recoil, per-lives floor, game-over rise to 1 then attract ease to 0.15, and `displayCreep` smoothing (τ 0.6 s); clamp `dt` and all outputs; read tunables from `config.ts`; no DOM or Three.js import
     - _Requirements: 31.1, 31.2, 31.3, 31.4, 31.5, 31.6, 31.7, 31.8_
-  - [ ] 28.2 Write property tests for creep
+  - [x] 28.2 Write property tests for creep
     - **Property 17: Creep stays in [0, 1]**, **Property 18: Creep never drops below the per-lives minimum**, **Property 19: Brighter light never raises the next creep**, **Property 20: Creep update is stable for any dt in (0, 0.05]**, **Property 21: A kill event never increases creep**
     - In `src/atmosphere/creep.test.ts`; generators cover creep states, dt in (0, 0.05], luminance, lives, phase, night flag, kill flag; at least 100 runs each
     - **Validates: Requirements 31.1, 31.3, 31.4, 31.8, 31.9, 31.10**
-  - [ ] 28.3 Feed creep from the main loop
+  - [x] 28.3 Feed creep from the main loop
     - In `main.ts` build `CreepInputs` each frame from the screen sampler's luminance, `state.lives`, `state.phase`, `isNightWindow`, Reduce_Flashing, and the kill events, call `stepCreep`, and expose `creep` / `displayCreep` to the scene atmosphere; reuse one input object (no per-frame garbage)
     - _Requirements: 31.1, 39.2_
-  - [ ] 28.4 Checkpoint - verify creep timing
+  - [x] 28.4 Checkpoint - verify creep timing
     - Confirm (headless, via the exposed value) that creep grows slowly, flinches on a kill, and holds its per-lives floor; confirm no visual change yet; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 29. Wall and floor tendril shader
-  - [ ] 29.1 Inject the tendril layer with `onBeforeCompile`
+  - [x] 29.1 Inject the tendril layer with `onBeforeCompile`
     - In a new `src/scene/tendrils.ts`, extend the existing wall and floor `MeshStandardMaterial`s with fbm ridged-vein chunks seeded at the wall ends, behind each dead machine, and the back corners; mask by `reach = displayCreep × maxReach` (≈3.5 m wall, 2.2 m floor); darken albedo toward `#030205`, drop roughness toward 0.25, tint thick strands toward `#1a0306`; drift the domain ~0.02 u/s; pass a `uScreenLight` uniform to reduce the mask in the bright pool; guard every output against NaN; keep the materials receiving screen light, moonlight, and shadows
     - _Requirements: 32.1, 32.2, 32.3, 32.4, 32.5, 32.6, 32.7, 39.3_
-  - [ ] 29.2 Drive the tendril uniforms from the loop
+  - [x] 29.2 Drive the tendril uniforms from the loop
     - Update `displayCreep`, the drift time, and `uScreenLight` (position + intensity) each frame from the scene atmosphere; reuse vectors/colors (no per-frame garbage)
     - _Requirements: 32.5, 32.6, 39.2_
-  - [ ] 29.3 Checkpoint - verify wall/floor tendrils
+  - [x] 29.3 Checkpoint - verify wall/floor tendrils
     - Confirm clean walls at 0 creep, faint strands in the far corners after ~60 s in attract, a visible flinch on an explosion, and the bright pool staying clear until 1 life; confirm no NaN black holes and no noise tiling, and that the room is no darker than `docs/reference/01-attract-row.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 30. 3D tendrils near the floor
-  - [ ] 30.1 Build the 8 tube tendrils in `src/scene/tendrils3d.ts`
+- [x] 30. 3D tendrils near the floor
+  - [x] 30.1 Build the 8 tube tendrils in `src/scene/tendrils3d.ts`
     - `TubeGeometry` along hand-shaped `CatmullRomCurve3` paths, radius tapering 0.018 → 0.002 m, rising ≤ 0.15 m off the floor and curling around the dead-machine bases; near-black `MeshPhysicalMaterial`, roughness 0.3, faint clearcoat; `receiveShadow` on, `castShadow` off; grow with `displayCreep` via `setDrawRange`; a ≤ 0.01 m vertex-shader sway; on 1 life, two tubes curl around the hero's front legs
     - _Requirements: 33.1, 33.2, 33.3, 33.4, 33.5, 39.1_
-  - [ ] 30.2 Drive the 3D tendril draw range from the loop
+  - [x] 30.2 Drive the 3D tendril draw range from the loop
     - Update each tube's draw range and sway from `displayCreep` and time each frame; no per-frame allocation
     - _Requirements: 33.2, 39.2_
-  - [ ] 30.3 Checkpoint - verify the 3D tendrils
+  - [x] 30.3 Checkpoint - verify the 3D tendrils
     - Confirm the tubes grow off the floor with creep, curl toward the hero, and on the last life invade the machine base; confirm they cast no shadows and add no new light, against `docs/reference/02-play-night1-ghosts.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 31. The figure between the machines
-  - [ ] 31.1 Implement `src/atmosphere/figure.ts`
+  - [x] 31.1 Implement `src/atmosphere/figure.ts`
     - `figureVisibility(power, moonFrac, isNight)` and `stepFigure(...)` per the design: station in {0,1,2} advancing only when a visible appearance ends, reset on game-over end or after 180 s idle; day threshold 0.6, night 0.7; station world positions in `config.ts`; no DOM or Three.js import
     - _Requirements: 34.2, 34.3, 34.4, 34.5, 34.6, 34.9_
-  - [ ] 31.2 Write property tests for the figure
+  - [x] 31.2 Write property tests for the figure
     - **Property 22: Figure station is always 0, 1, or 2**, **Property 23: Figure station advances only after a visible appearance ends**, **Property 24: Figure is invisible in steady light**
     - In `src/atmosphere/figure.test.ts`; at least 100 runs each
     - **Validates: Requirements 34.3, 34.4, 34.5, 34.9**
-  - [ ] 31.3 Render the figure billboard in `src/scene/figureSprite.ts`
+  - [x] 31.3 Render the figure billboard in `src/scene/figureSprite.ts`
     - Code-drawn black alpha silhouette (~1.95 m, long arms, small tilted head) on a yaw-only billboard plane drawn after the floor; two ≤ 3 px red eye-glints at station 2 for the last visible frames; drive visibility and station from `figure.ts`; no new light, no shadow caster
     - _Requirements: 34.1, 34.7, 39.1_
-  - [ ] 31.4 Checkpoint - verify the figure
+  - [x] 31.4 Checkpoint - verify the figure
     - Confirm the figure only shows when the lights fail, steps closer each appearance, resets after game over, and shows eye-glints at station 2; confirm it is absent in steady light and never overlaps a machine, against `docs/reference/01-attract-row.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 32. Night-shift mode
-  - [ ] 32.1 Implement `src/atmosphere/nightWindow.ts`
+  - [x] 32.1 Implement `src/atmosphere/nightWindow.ts`
     - `isNightWindow(date, hourOverride?)` true exactly for local hour in [0, 5); honor a valid integer `hourOverride`; no DOM or Three.js import
     - _Requirements: 35.1, 35.2_
-  - [ ] 32.2 Write property + edge tests for the night window
+  - [x] 32.2 Write property + edge tests for the night window
     - **Property 27: Night window is exactly [00:00, 05:00)**
     - In `src/atmosphere/nightWindow.test.ts`; property over all hours plus explicit edges 23:59 false, 00:00 true, 04:59 true, 05:00 false; at least 100 runs
     - **Validates: Requirements 35.1, 38.1**
-  - [ ] 32.3 Wake the Night_Machine in `src/scene/nightMachine.ts`
+  - [x] 32.3 Wake the Night_Machine in `src/scene/nightMachine.ts`
     - Drive the dead KRAKEN glass with rolling 160×120 static at ~20 fps through its existing CRT material (vertical roll, black dropouts, a ghost face every 15–30 s), a ~20% unstable marquee flicker, and **the one new** cool blue-white RectAreaLight at its screen (no shadows) spilling onto the hero's right panel and floor; surge the static on a player hit; only active in the night window
     - _Requirements: 35.3, 35.4, 35.5, 39.1_
-  - [ ] 32.4 Add the night banner, creep/figure boosts, and attract line
+  - [x] 32.4 Add the night banner, creep/figure boosts, and attract line
     - In `render2d.ts` draw "YOUR SHIFT" / "HAS BEGUN" (Creepster, `#ff3b2a`, auto-fit 280 px, 3 s fade-in + glitch + low tone) before NIGHT 1 only on a night-window game's first wave, and a blinking "THEY ARE AWAKE" under "INSERT COIN" in attract; feed `isNightWindow` into creep (×1.6) and the figure (threshold 0.7)
     - _Requirements: 35.6, 35.7, 35.8_
-  - [ ] 32.5 Checkpoint - verify night-shift mode
+  - [x] 32.5 Checkpoint - verify night-shift mode
     - With `?hour=3`, confirm the KRAKEN machine shows rolling static lit by one new light, the YOUR SHIFT banner and THEY ARE AWAKE line appear, and creep/figure are worse; confirm exactly one new light was added and the hero screen stays readable, against `docs/reference/03-play-night1-bats.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 33. High-score note and initials entry
-  - [ ] 33.1 Implement `src/game/hiscoreTable.ts`
+  - [x] 33.1 Implement `src/game/hiscoreTable.ts`
     - `qualifies`, `insertScore` (push, sort descending, slice to 3, normalize initials to 3 allowed chars), `migrateFromLegacy` (seed the top entry from the old single value), and the pure `reduceInitials` reducer; persist the table under `graveyard-shift.hiscores` through try/catch; no DOM import beyond the guarded storage
     - _Requirements: 36.1, 36.2, 36.3, 36.4_
-  - [ ] 33.2 Write property tests for the high-score table
+  - [x] 33.2 Write property tests for the high-score table
     - **Property 28: table stays sorted descending**, **Property 29: table holds at most 3 entries**, **Property 30: a qualifying score is placed at its correct position**, **Property 31: a non-qualifying score leaves the table unchanged**, **Property 32: initials are always exactly 3 characters from the allowed set**
     - In `src/game/hiscoreTable.test.ts`; at least 100 runs each
     - **Validates: Requirements 36.1, 36.2, 36.3, 36.9**
-  - [ ] 33.3 Add the initials phase to the pure sim
+  - [x] 33.3 Add the initials phase to the pure sim
     - Add the `initials` phase and `initials: InitialsState | null` to `GameState`, enter it on a qualifying game-over score, bind up/down/W/S/A/D to cycle, left/right to move, fire to confirm, and 25 s idle to auto-confirm — active only in that phase; write the confirmed entry via `insertScore`
     - _Requirements: 36.8, 36.9, 36.10_
-  - [ ] 33.4 Build the HiScore_Note in `src/scene/hiscoreNote.ts`
+  - [x] 33.4 Build the HiScore_Note in `src/scene/hiscoreNote.ts`
     - Code-built crumpled paper plane (16×12, curl, lifted corner, 6–10° tilt) taped to the bezel's upper-right corner with two yellowed tape planes, not covering the screen, visible in both views; `#e9e2cf` paper, ruled lines, code-drawn stains, roughness 0.9; handwriting-font entries (Permanent Marker) with per-character jitter, one scribbled-out entry with a faint "HELP"; redraw with a left-to-right stroke reveal (~1 s) and a scratchy pen sound on confirm; HUD "HI" reads `hiTable[0].score`
     - _Requirements: 36.5, 36.6, 36.7, 36.10, 36.11_
-  - [ ] 33.5 Checkpoint - verify the note and initials entry
+  - [x] 33.5 Checkpoint - verify the note and initials entry
     - Confirm the note is readable and taped without covering the screen in both views, that a qualifying score enters initials and the handwritten reveal animates in, and that the HUD HI matches the top entry, against `docs/reference/01-attract-row.png` and `docs/reference/02-play-night1-ghosts.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 34. Small touches — joystick twitch and positional audio
-  - [ ] 34.1 Implement the joystick-twitch scheduler
+  - [x] 34.1 Implement the joystick-twitch scheduler
     - Pure draws (from `config.ts` bounds) consumed by `scene/atmosphere.ts`: twitch one random dead joystick every 30–60 s by 0.12–0.28 rad for 0.15–0.35 s with a small spring-back overshoot; ~15% repeat immediately; twice as frequent in the night window; play a faint plastic click at that machine's position
     - _Requirements: 37.1, 37.2, 37.3_
-  - [ ] 34.2 Write property test for the twitch scheduler bounds
+  - [x] 34.2 Write property test for the twitch scheduler bounds
     - **Property 34: Joystick-twitch schedule stays within its configured bounds**
     - In the scheduler's `.test.ts`; generators over seeds and the night flag; at least 100 runs
     - **Validates: Requirements 37.1, 37.2**
-  - [ ] 34.3 Implement positional audio in `src/audio/positional.ts`
+  - [x] 34.3 Implement positional audio in `src/audio/positional.ts`
     - Route game sounds through an HRTF `PannerNode` at the hero speaker `(0, 1.6, 0.05)` with the `AudioListener` on the camera; add a `ConvolverNode` reverb from a generated 2.8 s decaying low-passed impulse, wet ≈ 0.35 (wide) blending to ≈ 0.15 (play) with camera position; play creaks, clicks, and night static from their own positions, keep the drone non-positional, and play the figure breath close and slightly left
     - _Requirements: 37.4, 37.5, 37.6, 37.7, 34.8_
-  - [ ] 34.4 Checkpoint - verify the small touches
+  - [x] 34.4 Checkpoint - verify the small touches
     - Confirm joystick twitches fire within bounds with a positioned click, and that sound is centered/close in play and quieter/off-axis in the wide view with audible reverb blend; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 35. Demo parameters and README
-  - [ ] 35.1 Implement `src/demoParams.ts`
+  - [x] 35.1 Implement `src/demoParams.ts`
     - `parseDemoParams(search)`: `hour` integer [0,23], `creep` finite clamped to [0,1], `figure` 0|1|2, `skipTitle` from "1"; ignore absent/invalid values; wire `?hour` into the night window, `?creep` into the creep seed, `?figure` into the figure station, and `?skipTitle` into the title screen
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 38.5_
-  - [ ] 35.2 Write unit tests for demo-param parsing
+  - [x] 35.2 Write unit tests for demo-param parsing
     - Assert defaults for absent/invalid input, the creep clamp to [0,1], the station set {0,1,2}, and a valid-hour parse; at least 100 runs for the numeric clamp property
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 38.5_
-  - [ ] 35.3 Document the demo params in the README
+  - [x] 35.3 Document the demo params in the README
     - Add a "Recording / demo tips" section listing `?hour`, `?creep`, `?figure`, and `?skipTitle`
     - _Requirements: 38.6_
-  - [ ] 35.4 Checkpoint - verify demo params
+  - [x] 35.4 Checkpoint - verify demo params
     - Confirm each parameter forces its state and invalid values are ignored; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
 - [x] 36. Final checkpoint - feature brief 2 §1–§8 green and within budget

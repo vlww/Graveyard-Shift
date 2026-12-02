@@ -1173,6 +1173,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796184791273
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248763281
       }
     ],
     "24.2 Write property test for the two-part glow falloff": [
@@ -1180,6 +1185,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796184791316
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248763587
       }
     ],
     "24.3 Change the kill pulse to mostly warm white with a hint of red": [
@@ -1187,6 +1197,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796184791349
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248764599
       }
     ],
     "24.4 Restrain the marquee, the attract title, and the other emissives": [
@@ -1194,6 +1209,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796184791384
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248765604
       }
     ],
     "24.5 Add the soft-knee highlight compression to the CRT shader": [
@@ -1201,6 +1221,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796184791421
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248766600
       }
     ],
     "24.6 Raise the bloom threshold and cap the play-view bloom": [
@@ -1208,6 +1233,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796184791457
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248767630
       }
     ],
     "24.7 Checkpoint - compare the playtest fixes against reference": [
@@ -1215,6 +1245,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796184791492
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248768599
       }
     ],
     "24. Playtest fixes (feature brief 2 §0)": [
@@ -1299,6 +1334,11 @@
         "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796227657668
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248791138
       }
     ],
     "31. The figure between the machines": [
@@ -1371,6 +1411,321 @@
         "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796248738476
+      }
+    ],
+    "25.1 Create `src/atmosphere/config.ts` with all brief-2 tunables": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248769599
+      }
+    ],
+    "25.2 Write property test for the flash cap": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248770599
+      }
+    ],
+    "25.3 Wire Reduce_Flashing into the renderer, CRT, scene atmosphere, and brownout": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248771625
+      }
+    ],
+    "25.4 Checkpoint - verify reduce-flashing behavior": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248773099
+      }
+    ],
+    "26.1 Build the Title_Screen overlay in `src/title.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248773604
+      }
+    ],
+    "26.2 Implement the start transition and reduced-motion handling": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248774603
+      }
+    ],
+    "26.3 Remove the always-visible hint chips": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248775617
+      }
+    ],
+    "26.4 Checkpoint - verify the title screen and entry": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248776604
+      }
+    ],
+    "27.1 Add the Help_Button to the hero panel": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248777105
+      }
+    ],
+    "27.2 Add the Help_Controller pause to the pure sim": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248778686
+      }
+    ],
+    "27.3 Write property tests for the help pause": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248779100
+      }
+    ],
+    "27.4 Draw the HOW TO PLAY page and wire input": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248780122
+      }
+    ],
+    "27.5 Checkpoint - verify help": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248781105
+      }
+    ],
+    "28.1 Implement `src/atmosphere/creep.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248782099
+      }
+    ],
+    "28.2 Write property tests for creep": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248783108
+      }
+    ],
+    "28.3 Feed creep from the main loop": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248784102
+      }
+    ],
+    "28.4 Checkpoint - verify creep timing": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248785099
+      }
+    ],
+    "29.1 Inject the tendril layer with `onBeforeCompile`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248786099
+      }
+    ],
+    "29.2 Drive the tendril uniforms from the loop": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248787102
+      }
+    ],
+    "29.3 Checkpoint - verify wall/floor tendrils": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248787700
+      }
+    ],
+    "30.1 Build the 8 tube tendrils in `src/scene/tendrils3d.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248789132
+      }
+    ],
+    "30.2 Drive the 3D tendril draw range from the loop": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248789598
+      }
+    ],
+    "30.3 Checkpoint - verify the 3D tendrils": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248791103
+      }
+    ],
+    "31.1 Implement `src/atmosphere/figure.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248791689
+      }
+    ],
+    "31.2 Write property tests for the figure": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248792614
+      }
+    ],
+    "31.3 Render the figure billboard in `src/scene/figureSprite.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248793597
+      }
+    ],
+    "31.4 Checkpoint - verify the figure": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248794598
+      }
+    ],
+    "32.1 Implement `src/atmosphere/nightWindow.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248795602
+      }
+    ],
+    "32.2 Write property + edge tests for the night window": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248796694
+      }
+    ],
+    "32.3 Wake the Night_Machine in `src/scene/nightMachine.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248797598
+      }
+    ],
+    "32.4 Add the night banner, creep/figure boosts, and attract line": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248798655
+      }
+    ],
+    "32.5 Checkpoint - verify night-shift mode": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248799644
+      }
+    ],
+    "33.1 Implement `src/game/hiscoreTable.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248800597
+      }
+    ],
+    "33.2 Write property tests for the high-score table": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248801102
+      }
+    ],
+    "33.3 Add the initials phase to the pure sim": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248802653
+      }
+    ],
+    "33.4 Build the HiScore_Note in `src/scene/hiscoreNote.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248803160
+      }
+    ],
+    "33.5 Checkpoint - verify the note and initials entry": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248804597
+      }
+    ],
+    "34.1 Implement the joystick-twitch scheduler": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248805314
+      }
+    ],
+    "34.2 Write property test for the twitch scheduler bounds": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248806596
+      }
+    ],
+    "34.3 Implement positional audio in `src/audio/positional.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248807156
+      }
+    ],
+    "34.4 Checkpoint - verify the small touches": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248808178
+      }
+    ],
+    "35.1 Implement `src/demoParams.ts`": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248809199
+      }
+    ],
+    "35.2 Write unit tests for demo-param parsing": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248810122
+      }
+    ],
+    "35.3 Document the demo params in the README": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248811113
+      }
+    ],
+    "35.4 Checkpoint - verify demo params": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796248812101
       }
     ]
   }
