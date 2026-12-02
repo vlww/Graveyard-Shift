@@ -27,12 +27,14 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
+import { bloomForProgress } from "./glowMath";
 
 // -- Configuration (brief §2) -----------------------------------------------
 
 export const MAX_PIXEL_RATIO = 1.75;
 export const TONE_MAPPING_EXPOSURE = 1.15;
 export const MSAA_SAMPLES = 4;
+/** Attract-view bloom (Requirement 4.3); `setBloomBlend` blends to the play values (glowMath.ts). */
 export const BLOOM = { strength: 0.55, radius: 0.65, threshold: 0.82 } as const;
 export const FILM = { grain: 0.035, vignetteEdge: 0.45 } as const;
 export const BACKGROUND_COLOR = 0x020104;
@@ -245,6 +247,12 @@ export interface SceneRenderer {
   readonly filmPass: ShaderPass;
   /** Seconds; drives the film grain animation. */
   setTime(t: number): void;
+  /**
+   * Blend bloom strength/radius between the attract (0.55 / 0.65) and play
+   * (0.7 / 0.8) values by Play_Progress `p` in [0, 1] (Requirement 25.9).
+   * Threshold stays 0.82. Allocation-free.
+   */
+  setBloomBlend(p: number): void;
   /** Render one frame through the full post-processing stack. */
   render(): void;
   /** Re-read the container size (also called automatically on window resize). */
@@ -335,6 +343,7 @@ export function createRenderer(
   window.addEventListener("resize", resize);
 
   const timeUniform = filmPass.uniforms["time"]!;
+  const bloomScratch = { strength: BLOOM.strength as number, radius: BLOOM.radius as number };
 
   return {
     renderer,
@@ -346,6 +355,11 @@ export function createRenderer(
     setTime(t: number): void {
       // Keep the value small so float precision in the shader stays good.
       timeUniform.value = Number.isFinite(t) ? t % 1000 : 0;
+    },
+    setBloomBlend(p: number): void {
+      bloomForProgress(p, bloomScratch);
+      bloomPass.strength = bloomScratch.strength;
+      bloomPass.radius = bloomScratch.radius;
     },
     render(): void {
       composer.render();

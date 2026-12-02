@@ -274,7 +274,7 @@ screenshots). Tasks 1-19 are complete and must not be renumbered or unchecked.
   - [~] 20.8 Checkpoint - compare the kill flash and room pulse against reference
     - Confirm an enemy kill gives only a faint screen warmth and a small red room pulse (not a strong screen flash), and that a player hit still flashes red, against `02-play-night1-ghosts.png` and `03-play-night1-bats.png`. Ask the user if it does not match.
 
-- [ ] 21. Add screen glow in the play view (edge lights + halo + bloom blend)
+- [x] 21. Add screen glow in the play view (edge lights + halo + bloom blend)
   - [~] 21.1 Add the Edge_Lights to `src/scene/screenLight.ts`
     - Two shadowless `PointLight`s at screen-local `(±0.205, 0, 0)` pushed 5 cm along the screen normal, range 0.8 m, color = screen color, intensity `EDGE_GAIN × I`; add `edgeIntensity` (guard non-finite/negative -> 0) to `screenLightMath.ts`
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.11_

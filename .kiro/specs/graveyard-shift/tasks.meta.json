@@ -39,6 +39,18 @@
     "20.5 Write property test for the pulse factor and intensity scale": {
       "status": "passed",
       "lastRunTimestamp": 1796182434601
+    },
+    "21.2 Write property test for edge-light intensity": {
+      "status": "passed",
+      "lastRunTimestamp": 1796183291915
+    },
+    "21.7 Write property test for the bloom blend and play progress": {
+      "status": "passed",
+      "lastRunTimestamp": 1796183293172
+    },
+    "21.4 Write property test for the halo falloff": {
+      "status": "passed",
+      "lastRunTimestamp": 1796183297779
     }
   },
   "executionHistory": {
@@ -965,6 +977,18 @@
         "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796182896520
+      }
+    ],
+    "21. Add screen glow in the play view (edge lights + halo + bloom blend)": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796183003090
+      },
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796183654028
       }
     ]
   }

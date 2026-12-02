@@ -14,6 +14,7 @@ import {
   goalPosition,
   goalTarget,
   shakeOffset,
+  stepPlayProgress,
 } from "./cameraMath";
 
 export type { CameraView } from "./cameraMath";
@@ -33,6 +34,12 @@ export interface CameraRig {
   readonly camera: PerspectiveCamera;
   /** Current view. */
   readonly view: CameraView;
+  /**
+   * Play_Progress in [0, 1]: 0 at the attract view, 1 at the play view,
+   * moving with the camera glide (same lerp rate). Drives the bloom blend.
+   * It follows the view even while the rig is fixed (dev `?cam`).
+   */
+  readonly playProgress: number;
   /** Switches the goal view; the camera glides there over the next frames. */
   setView(view: CameraView): void;
   /** Toggles attract <-> play. Returns the new view. */
@@ -56,6 +63,7 @@ export function createCameraRig(camera?: PerspectiveCamera, initialView: CameraV
   let view: CameraView = initialView;
   let fixed = false;
   let shake = 0;
+  let playProgress = initialView === "play" ? 1 : 0;
 
   // Smoothed (un-shaken) position and look target, plus scratch vectors.
   const pos = new Vector3();
@@ -73,6 +81,7 @@ export function createCameraRig(camera?: PerspectiveCamera, initialView: CameraV
     goalPosition(view, time, 0, 0, pos);
     goalTarget(view, target);
     shakeVec.set(0, 0, 0);
+    playProgress = view === "play" ? 1 : 0;
     apply();
   }
 
@@ -85,6 +94,9 @@ export function createCameraRig(camera?: PerspectiveCamera, initialView: CameraV
     },
     get fixed() {
       return fixed;
+    },
+    get playProgress() {
+      return playProgress;
     },
     setView(v) {
       view = v;
@@ -100,6 +112,7 @@ export function createCameraRig(camera?: PerspectiveCamera, initialView: CameraV
       shake = addShakeAmount(shake, amount);
     },
     update(mouse, dt, time) {
+      playProgress = stepPlayProgress(playProgress, view, dt);
       if (fixed) return;
       goalPosition(view, time, mouse.x, mouse.y, goalPos);
       goalTarget(view, goalTgt);

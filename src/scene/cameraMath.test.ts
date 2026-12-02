@@ -9,6 +9,7 @@ import {
   goalPosition,
   goalTarget,
   shakeOffset,
+  stepPlayProgress,
   type Vec3,
 } from "./cameraMath";
 
@@ -123,5 +124,19 @@ describe("screen shake", () => {
       }),
     );
     expect(shakeOffset(0, 5, v())).toEqual({ x: 0, y: 0, z: 0 });
+  });
+});
+
+describe("stepPlayProgress (Play_Progress)", () => {
+  it("rises toward 1 in play and falls toward 0 in attract, like the glide", () => {
+    let p = 0;
+    for (let i = 0; i < 60; i++) p = stepPlayProgress(p, "play", 1 / 60);
+    expect(p).toBeCloseTo(1 - Math.exp(-VIEWS.play.lerpRate), 6);
+    for (let i = 0; i < 600; i++) p = stepPlayProgress(p, "play", 1 / 60);
+    expect(p).toBeCloseTo(1, 6);
+    const q = stepPlayProgress(1, "attract", 0.5);
+    expect(q).toBeCloseTo(Math.exp(-VIEWS.attract.lerpRate * 0.5), 6);
+    expect(stepPlayProgress(Number.NaN, "play", 0.01)).toBe(1);
+    expect(stepPlayProgress(0.3, "play", 0)).toBe(0.3);
   });
 });

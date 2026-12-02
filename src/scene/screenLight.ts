@@ -10,6 +10,10 @@
  *   in front of the machine; only the panel's front edge is in the cone, so
  *   the panel itself mostly gets the RectAreaLight (see design.md "Tuning
  *   deviations (r187)" for why the cone was not widened over the panel).
+ * - `edgeLeft` / `edgeRight` (Requirement 25): shadowless PointLights 3 cm
+ *   inside the left/right screen edges, 5 cm out along the normal, range
+ *   0.8 m, intensity `EDGE_GAIN * I`. They light the bezel, the side-panel
+ *   inner edges and the marquee underside in the close-up play view.
  * - `marquee`: a warm RectAreaLight under the marquee aimed down at
  *   (0, 1.0, 1.2), flickering like a failing fluorescent tube.
  *
@@ -36,7 +40,7 @@
  * over 0.25 s. It is applied in `update()` after sampling and smoothing, into
  * `displayColor` / `displayIntensity`; the smoothed state is never written by
  * the tint, so pulses cannot accumulate. Any screen-driven light (rectArea,
- * spot, and the edge lights added later) reads its color from `displayColor`
+ * spot, and the edge lights) reads its color from `displayColor`
  * and its intensity as `gain * displayIntensity`. The marquee is untouched.
  *
  * `update()` is allocation-free.
@@ -51,6 +55,7 @@ import {
   PULSE_COLOR_MIX,
   PULSE_DURATION,
   createMarqueeFlicker,
+  edgeIntensity,
   pulseFactor,
   pulseIntensityScale,
   screenIntensity,
@@ -64,6 +69,14 @@ export interface ScreenLights {
   rectArea: THREE.RectAreaLight;
   spot: THREE.SpotLight;
   marquee: THREE.RectAreaLight;
+  /**
+   * Edge_Lights (Requirement 25): shadowless PointLights just inside the left
+   * and right screen edges, 5 cm out along the screen normal. They catch the
+   * bezel, the side-panel inner edges and the marquee underside in the play
+   * view. Color `displayColor`, intensity `EDGE_GAIN * displayIntensity`.
+   */
+  edgeLeft: THREE.PointLight;
+  edgeRight: THREE.PointLight;
   /** The marquee flicker state (factor in [0.15, 1]). */
   flicker: MarqueeFlicker;
   /**
@@ -97,6 +110,8 @@ export const SPOT_OFFSET = 0.03;
 export const SPOT = { angle: 0.6, penumbra: 0.7, decay: 2, distance: 7 } as const;
 export const SPOT_AIM_OUT = 2.0;
 export const SPOT_AIM_DOWN = 1.6;
+/** Edge_Light placement: screen-local x (3 cm inside the 0.235 half-width) and offset along the normal. */
+export const EDGE_LIGHT = { x: 0.205, offset: 0.05, distance: 0.8, decay: 2 } as const;
 export const MARQUEE_LIGHT = {
   color: 0xff9a50,
   intensity: 3,
@@ -146,6 +161,22 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
   spot.shadow.normalBias = 0.01;
   scene.add(spot, spot.target);
   spot.target.updateMatrixWorld();
+
+  // -- Edge_Lights: created once here so the lit-material shader variant never
+  // changes at runtime (Requirement 25.1, 25.3). Positions are static.
+  cabinet.screenMesh.updateWorldMatrix(true, false);
+  const makeEdge = (side: -1 | 1, name: string): THREE.PointLight => {
+    const l = new THREE.PointLight(0xffffff, 0, EDGE_LIGHT.distance, EDGE_LIGHT.decay);
+    l.name = name;
+    l.castShadow = false;
+    l.position.set(side * EDGE_LIGHT.x, 0, 0);
+    cabinet.screenMesh.localToWorld(l.position);
+    l.position.addScaledVector(normal, EDGE_LIGHT.offset);
+    scene.add(l);
+    return l;
+  };
+  const edgeLeft = makeEdge(-1, "ScreenEdgeLightL");
+  const edgeRight = makeEdge(1, "ScreenEdgeLightR");
 
   // -- Marquee RectAreaLight: just under and in front of the marquee face.
   const marquee = new THREE.RectAreaLight(
@@ -208,6 +239,11 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     spot.color.copy(displayColor);
     rectArea.intensity = RECT_AREA_GAIN * displayIntensity;
     spot.intensity = SPOT_GAIN * displayIntensity;
+    const ei = edgeIntensity(displayIntensity);
+    edgeLeft.color.copy(displayColor);
+    edgeRight.color.copy(displayColor);
+    edgeLeft.intensity = ei;
+    edgeRight.intensity = ei;
 
     const fl = flicker.step(dt);
     marquee.intensity = MARQUEE_LIGHT.intensity * fl * p;
@@ -223,6 +259,8 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     rectArea,
     spot,
     marquee,
+    edgeLeft,
+    edgeRight,
     flicker,
     displayColor,
     get displayIntensity() {

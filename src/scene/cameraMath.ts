@@ -143,3 +143,18 @@ export function shakeOffset(amplitude: number, time: number, out: Vec3): Vec3 {
   out.z = 0;
   return out;
 }
+
+/**
+ * Play_Progress (Requirement 25.10): 0 at the attract view, 1 at the play
+ * view. Moves toward the current view's target (1 for "play", 0 for
+ * "attract") with the same frame-rate-independent lerp and rate as the camera
+ * glide, so the bloom blend follows the camera. Result in [0, 1]; a
+ * non-finite `p` snaps to the target.
+ */
+export function stepPlayProgress(p: number, view: CameraView, dt: number): number {
+  const target = view === "play" ? 1 : 0;
+  if (!Number.isFinite(p)) return target;
+  const c = p < 0 ? 0 : p > 1 ? 1 : p;
+  const next = c + (target - c) * expLerpFactor(VIEWS[view].lerpRate, dt);
+  return next < 0 ? 0 : next > 1 ? 1 : next;
+}

@@ -10,6 +10,8 @@ import {
   pulseFactor,
   pulseIntensityScale,
   tintToward,
+  EDGE_GAIN,
+  edgeIntensity,
   screenIntensity,
   smoothFactor,
   smoothToward,
@@ -195,6 +197,28 @@ describe("Room_Pulse math", () => {
         },
       ),
       { numRuns: 300 },
+    );
+  });
+});
+
+describe("edgeIntensity (Edge_Lights)", () => {
+  it("is EDGE_GAIN x I for ordinary values and 0 for bad ones", () => {
+    expect(edgeIntensity(2)).toBeCloseTo(EDGE_GAIN * 2);
+    expect(edgeIntensity(0)).toBe(0);
+    expect(edgeIntensity(-1)).toBe(0);
+    expect(edgeIntensity(Number.NaN)).toBe(0);
+    expect(edgeIntensity(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+
+  // Property 11: Edge-light intensity is finite and non-negative
+  // **Validates: Requirements 25.2, 25.4**
+  it("Property 11: is finite and >= 0 for every input", () => {
+    fc.assert(
+      fc.property(anyNumber, (i) => {
+        const v = edgeIntensity(i);
+        expect(Number.isFinite(v)).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(0);
+      }),
     );
   });
 });

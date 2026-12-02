@@ -1007,7 +1007,7 @@ That puts them 1 cm in front of the bezel plane, 10 cm from the side-panel
 inner faces (`x = ±0.31`) and below the marquee housing, which is where the
 spill is wanted. Colour and intensity come from the same smoothed values as the
 other screen lights: `EDGE_GAIN × I` (default `EDGE_GAIN = 0.5`, a named
-constant tuned at checkpoint 21.6 and recorded in Tuning deviations), NaN/negative
+constant; final value 0.4, see "Tuned at checkpoint 21.9" below), NaN/negative
 guarded to 0.
 
 **Screen_Halo** (`src/crt/screenHalo.ts`):
@@ -1074,6 +1074,30 @@ camera toggle and the game-over return to attract use the same path.
 is unchanged; the bloom increase is +0.15 strength with threshold 0.82 kept, so
 only the already-bright CRT and marquee bloom more. Gains are tuned against
 `02`/`03` at checkpoint 21.6 with before/after shots.
+**Tuned at checkpoint 21.9** (before/after shots `shots/21-before-*` /
+`shots/21-after-*`, close-up `?cam=0.10,1.53,1.12,0.02,1.27,0.12` and the
+settled glide):
+- `EDGE_GAIN = 0.4` (not the 0.5 default). Edge_Lights at screen-local
+  `x = ±0.205`, `+0.05 m` along the normal (world `(±0.205, 1.362, 0.155)`),
+  `distance 0.8`, `decay 2`, no shadows. Typical play intensity ≈ 0.27–0.33.
+  At 0.5 the orange side-panel moldings were near clipping (mean ≈ 192 sRGB
+  in the molding patch); at 0.35 the spill was weaker on the marquee-housing
+  underside. 0.4 gives molding ≈ 155–165 (before: 50–70), the printed bezel
+  frame clearly lit, and the marquee-housing underside and the molding up to
+  the marquee lit (checked with a look-up camera, lights on vs hidden).
+  Small orange specular glints appear on the glossy molding bevel level with
+  the lights; they are orange, not white, and read as screen reflections.
+- Screen_Halo: `HALO_WIDTH = 0.04 m`, `HALO_GAIN = 0.6` (unchanged),
+  `(1 - d/W)²` falloff, plane 0.55 × 0.435 at `z = +1.5 mm` in the bezel
+  group, 40×30 texture (`imageSmoothingQuality "high"`), output clamped to
+  `[0, 4]`. The dark rim between opening and printed frame went from ≈ 7 to
+  ≈ 62 (mean sRGB) and takes the picture's purple.
+- Bloom: attract 0.55 / 0.65, play 0.7 / 0.8, threshold 0.82. The screen
+  interior brightened only ≈ 85 → 96 mean (still legible, no white
+  blow-out). Play_Progress follows the view even with the dev `?cam` fixed
+  camera, so close-up debug shots use play bloom.
+- Attract view: unchanged within noise except the hero screen area
+  (≈ 125 → 136 mean), since Play_Progress = 0 keeps attract bloom.
 
 ### Change C — simplified hero control panel (Requirement 26)
 

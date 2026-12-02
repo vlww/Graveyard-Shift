@@ -208,3 +208,23 @@ export function tintToward(base: RgbLinear, red: RgbLinear, f: number, out: RgbL
 export function pulseIntensityScale(f: number): number {
   return 1 + PULSE_INTENSITY_GAIN * clamp01(f);
 }
+
+// -- Edge_Lights (Requirement 25) -------------------------------------------
+
+/**
+ * Edge-light gain: each of the two screen Edge_Lights (PointLights just inside
+ * the left/right screen edges) shines at `EDGE_GAIN * I`, where `I` is the
+ * screen light strength after smoothing, power and the Room_Pulse
+ * (`ScreenLights.displayIntensity`). Tuned at checkpoint 21.9.
+ */
+export const EDGE_GAIN = 0.4;
+
+/**
+ * Edge-light intensity `EDGE_GAIN * I`. A non-finite or negative `I`, or a
+ * product that overflows, gives 0 (Requirement 25.4). Always finite and >= 0.
+ */
+export function edgeIntensity(i: number): number {
+  if (!(i > 0)) return 0;
+  const v = EDGE_GAIN * i;
+  return Number.isFinite(v) ? v : 0;
+}

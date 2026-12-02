@@ -46,4 +46,17 @@ describe("createCameraRig", () => {
     rig.update({ x: 0, y: 0 }, 1e-9, 2);
     expect(rig.camera.position.distanceTo(before)).toBeLessThan(1e-6);
   });
+  it("exposes playProgress that follows the view glide and snaps exactly", () => {
+    const rig = createCameraRig(new PerspectiveCamera());
+    expect(rig.playProgress).toBe(0);
+    rig.setView("play");
+    rig.update({ x: 0, y: 0 }, 0.1, 0);
+    expect(rig.playProgress).toBeGreaterThan(0);
+    expect(rig.playProgress).toBeLessThan(1);
+    rig.snap(0);
+    expect(rig.playProgress).toBe(1);
+    rig.setView("attract");
+    rig.snap(0);
+    expect(rig.playProgress).toBe(0);
+  });
 });
