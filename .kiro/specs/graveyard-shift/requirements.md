@@ -399,6 +399,12 @@ feedback, so that the game state is always legible.
 **User Story:** As a player, I want my best score remembered, so that it persists
 across sessions.
 
+> **Superseded by Requirement 36 (feature brief 2 §6).** The single stored
+> high-score number becomes the top entry of the three-entry HiScore_Table
+> (`src/game/hiscoreTable.ts`), still persisted through try/catch with the
+> default `12340`; the old stored value is migrated into the table on first
+> load. Criteria 1–3 below describe the pre-brief-2 behavior.
+
 #### Acceptance Criteria
 
 1. THE Game_Core SHALL track the high score as the maximum of the current score
@@ -465,8 +471,17 @@ views, so that inserting a coin glides me into play.
    0.65 seconds later while the Camera_Rig glides into the play view.
 5. THE Input_Source SHALL map arrows or A/D to move, Space/Z/X to fire, and C to
    toggle the camera view.
+   > **Extended by Requirement 30 (feature brief 2 §4):** H toggles help, and
+   > during the Initials_Entry phase (Requirement 36.9) up/down, W/S, and A/D
+   > cycle letters while left/right move between slots. The C-key camera toggle
+   > here is unchanged.
 6. THE Input_Source SHALL prevent the arrow keys and the space key from
    scrolling the page.
+
+> **Note (feature brief 2 §3):** the always-visible overlay hint chips once
+> rendered by `src/overlay.ts` (move, fire, insert-coin, and the "C camera"
+> button) are removed by Requirement 29.12; only a faint "H · help" marker
+> remains. The C key continues to toggle the camera per criterion 5.
 
 ### Requirement 19: Core synthesized audio
 
@@ -573,6 +588,10 @@ than surface as bugs.
    maps at the listed sizes.
    > **Modified by Requirement 25.1 (user-approved, post-v1):** the light list
    > now also includes the two shadowless screen Edge_Lights.
+   > **Extended by Requirement 35.4 and Requirement 39.1 (feature brief 2):**
+   > the light list also includes exactly one new light, the Night_Machine
+   > RectAreaLight (no shadows). No other new lights or shadow casters are
+   > added across the brief-2 features.
 3. THE Scene SHALL exclude floating dust particles and the volumetric
    light-beam effect from the implementation.
 4. THE Screen_Sampler SHALL reuse a single 8×6 buffer and THE Game_Core SHALL
@@ -786,3 +805,478 @@ smearing game imagery or blooming letters into blobs.
     on the attract screen with readable edges and a glow no brighter than in
     `docs/reference/01-attract-row.png` and
     `docs/reference/04-attract-title.png`.
+
+---
+
+## Feature brief 2: The Arcade Is Watching (Requirements 28–39)
+
+Requirements 28–39 come from `docs/feature-brief-2.md` §1–§8 and its binding
+ground rules. The theme: the darkness in the arcade is alive, afraid of light,
+and slowly coming for the player. The playtest fixes (§0) are already captured
+in Requirement 27. Four ground rules bind every requirement below:
+
+- **Subtle beats loud.** No new effect may make the game harder to read or play.
+- **Pure logic, property-tested.** Everything that decides *when or how much*
+  (creep amount, figure stations, night window, high-score table logic, help
+  pause, joystick-twitch timing) lives in pure, DOM-free TypeScript modules with
+  fast-check property tests. Only rendering and audio touch Three.js or the DOM.
+- **One new light total.** At most one new light may be added across §1–§8 — the
+  night machine's RectAreaLight (no shadows). No new shadow casters.
+- **Reduce flashing.** Every flash, flicker, strobe, and tearing effect respects
+  the Reduce_Flashing setting (Requirement 28).
+
+The brief's reference screenshots are `docs/reference/01-attract-row.png`,
+`02-play-night1-ghosts.png`, `03-play-night1-bats.png`, and
+`04-attract-title.png`.
+
+**Added glossary terms**
+
+- **Atmosphere_Config**: The single tunable-constants module
+  `src/atmosphere/config.ts` holding every tunable value for Requirements
+  28–39 (growth rates, reach distances, figure stations, time windows, twitch
+  bounds), so no magic number is scattered through the code.
+- **Reduce_Flashing**: A single boolean setting, persisted in `localStorage`
+  through try/catch and defaulting on when `prefers-reduced-motion` is set, that
+  the renderer, CRT, atmosphere, and title screen all read to cap or remove
+  flashing.
+- **Atmosphere_Logic**: The pure, DOM-free TypeScript modules under
+  `src/atmosphere/` (`creep.ts`, `figure.ts`, `nightWindow.ts`, `config.ts`)
+  that decide when and how much for the brief-2 effects. They import no DOM and
+  no Three.js.
+- **Atmosphere_Scene**: The existing `src/scene/atmosphere.ts` controller plus
+  the new rendering-side modules that read Atmosphere_Logic outputs and drive
+  Three.js (tendril shaders, the 3D tendrils, the figure plane, the night
+  machine).
+- **Title_Screen**: The HTML/CSS overlay shown first, over the live blurred 3D
+  scene, that introduces the game, teaches the controls once, and whose first
+  click or Enter is the user gesture that starts audio.
+- **Help_Controller**: The pure sim flag and logic that pauses the simulation
+  and shows the HOW TO PLAY page on the CRT (§4), toggled by the on-cabinet "?"
+  button or the H key.
+- **Help_Button**: The amber on-cabinet arcade button on the hero control panel
+  that toggles Help_Controller.
+- **Creep**: A value in `[0, 1]` tracked by `src/atmosphere/creep.ts` that
+  measures how far the ink-like darkness has advanced; it grows slowly, recoils
+  from screen light and kills, and has a per-lives minimum.
+- **Display_Creep**: A smoothed follower of Creep (time constant 0.6 s) that the
+  tendril renderers read, so recoil looks like a flinch, not a teleport.
+- **Figure**: The tall, thin, black humanoid silhouette that appears among the
+  dead machines only when the lights fail, stepping one station closer after
+  each appearance.
+- **Figure_Station**: The Figure's position index, one of 0, 1, 2, from deep in
+  the machines (0) to beside the hero machine's left panel (2).
+- **Night_Window**: The local-time window `[00:00, 05:00)` during which the
+  arcade is worse; `isNightWindow(date)` decides it, overridable by `?hour=N`.
+- **Night_Machine**: The dead KRAKEN cabinet immediately right of the hero that
+  wakes up broken during the Night_Window, showing rolling static and lit by the
+  one new RectAreaLight.
+- **HiScore_Table**: The up-to-three-entry high-score table in
+  `src/game/hiscoreTable.ts`, rendered as the handwritten note taped to the
+  cabinet, replacing the single stored number of Requirement 15.
+- **HiScore_Note**: The 3D crumpled-paper note taped to the bezel's upper-right
+  corner that displays the HiScore_Table.
+- **Initials_Entry**: The classic three-slot arcade initials-entry phase shown
+  when a game-over score qualifies for the HiScore_Table.
+- **Joystick_Twitch**: The scheduled, brief tilt-and-return of one random dead
+  machine's joystick (§7.1).
+- **Positional_Audio**: The spatialized audio path (`PannerNode` HRTF at the
+  hero speaker, `ConvolverNode` reverb, listener on the camera) for §7.2.
+- **Demo_Params**: The optional, validated URL parameters `?hour`, `?creep`,
+  `?figure`, and `?skipTitle` for recording the demo (§8).
+
+### Requirement 28: Reduce-flashing setting and atmosphere config (brief §3 reduce-flashing, ground rules)
+
+**User Story:** As a photosensitive player, I want one setting that tames every
+flash and one place that holds the tunable constants, so that I can play safely
+and the atmosphere stays easy to tune.
+
+#### Acceptance Criteria
+
+1. THE Build_System SHALL hold every tunable constant for Requirements 28–39 in
+   the single module `src/atmosphere/config.ts` (Atmosphere_Config), and no
+   Requirement 28–39 behavior SHALL hard-code a tunable value elsewhere.
+2. THE Atmosphere_Logic modules (`src/atmosphere/creep.ts`, `figure.ts`,
+   `nightWindow.ts`, `config.ts`) SHALL contain no import of the DOM and no
+   import of Three.js.
+3. THE Build_System SHALL store the Reduce_Flashing setting as one boolean in
+   `localStorage` through a try/catch.
+4. IF reading or writing the Reduce_Flashing setting throws, THEN THE
+   Build_System SHALL fall back to the default value without throwing.
+5. WHERE `prefers-reduced-motion` is set, THE Build_System SHALL default
+   Reduce_Flashing to on.
+6. WHERE Reduce_Flashing is on, THE Scene, THE Crt_Shader, THE Atmosphere_Scene,
+   and THE Title_Screen SHALL cap every flash overlay at 4% opacity.
+7. WHERE Reduce_Flashing is on, WHEN the player is hit, THE Scene SHALL replace
+   the brownout strobing with a single smooth dip and recovery over 0.5 seconds.
+8. WHERE Reduce_Flashing is on, THE Crt_Shader SHALL limit glitch tearing to
+   gentle static.
+9. WHERE Reduce_Flashing is on, THE Title_Screen SHALL remove the neon-flicker
+   dips while keeping the slow breathing glow.
+10. THE Scene, THE Crt_Shader, THE Atmosphere_Scene, and THE Title_Screen SHALL
+    read the Reduce_Flashing setting from one shared source.
+
+### Requirement 29: Title screen — "Begin your shift" (brief §3)
+
+**User Story:** As a first-time player, I want an atmospheric title screen that
+introduces the game and teaches the controls once, so that my first click starts
+the sound and glides me into the dark arcade.
+
+> **Supersedes the always-visible overlay hint chips of Requirement 18 and
+> `src/overlay.ts`.** The move/fire/insert-coin/"C camera" chips are removed;
+> only a faint "H · help" marker remains (criterion 12). The C key still toggles
+> the camera (Requirement 18.5 unchanged).
+
+#### Acceptance Criteria
+
+1. WHEN the application loads, THE Title_Screen SHALL display an HTML/CSS overlay
+   over the live 3D scene, with the scene behind it blurred by about 8 px and
+   darkened to about 35% while the wide camera view drifts.
+2. THE Title_Screen SHALL display "GRAVEYARD" and "SHIFT" on two lines in
+   Creepster, sized with `clamp()` so the pair fills about 80% of the viewport
+   width on desktop without overflowing on a narrow phone, filled with a vertical
+   gradient from `#ffe08a` through `#ff7a1a` to `#c2240c`.
+3. THE Title_Screen SHALL render the title glow as layered orange and red
+   `text-shadow`s that breathe on a 4-second ease-in-out cycle between 70% and
+   100% strength, keeping the letters crisp and the widest shadow layer at an
+   opacity of at most 0.45.
+4. WHERE Reduce_Flashing is off, every 5 to 12 seconds THE Title_Screen SHALL
+   flicker the title like failing neon with 2 to 4 rapid dips, sometimes holding
+   one letter dim a beat longer.
+5. THE Title_Screen SHALL display a tagline in Space Grotesk reading "The last
+   machine still running. Don't let the lights go out.", a controls card with key
+   caps for move, fire, camera, and help, the glass-warning line, a
+   photosensitivity notice with a Reduce_Flashing toggle, and a pulsing "Click
+   anywhere to begin your shift" with an "or press Enter" line.
+6. WHILE the Title_Screen is shown and before the first click, THE Audio_Engine
+   SHALL remain silent.
+7. WHEN the player clicks or presses Enter on the Title_Screen, THE Audio_Engine
+   SHALL start and fade the drone in over about 2 seconds.
+8. WHEN the player clicks or presses Enter on the Title_Screen, THE Title_Screen
+   SHALL flicker out like a dying neon tube over about 1.2 seconds, clear the
+   blur, hold black for about 0.4 seconds, and then glide the Camera_Rig from a
+   slightly further-back-and-higher start to the attract view while the hero CRT
+   runs its power-on animation.
+9. WHEN the Title_Screen finishes, THE Game_Core SHALL be in attract mode so that
+   the player inserts a coin as usual.
+10. THE Title_Screen SHALL use a real `<button>` for the start action with a
+    visible focus state and readable contrast.
+11. WHERE `prefers-reduced-motion` is set, THE Title_Screen SHALL turn off the
+    breathing and drip animations and default Reduce_Flashing to on.
+12. WHEN the Title_Screen finishes, THE Scene SHALL show only a faint "H · help"
+    marker in the bottom-right corner and SHALL NOT show the former move, fire,
+    insert-coin, or "C camera" hint chips.
+
+### Requirement 30: The "?" help button and help page (brief §4)
+
+**User Story:** As a player, I want help to live on the machine as a real amber
+button, so that pressing it pauses the game and shows how to play on the CRT
+without leaving the world.
+
+#### Acceptance Criteria
+
+1. THE Scene SHALL add a glossy amber `#ffb020` Help_Button of about 0.014 m
+   radius with a black "?" decal and a black bezel ring to the hero control
+   panel, at a panel position that does not overlap the joystick, the FIRE
+   button, the 1P start button, or the right-side stripe art, with a printed
+   "HELP" label beside it.
+2. WHEN the pointer moves over the Help_Button, THE Scene SHALL show a pointer
+   cursor and raise the button glow.
+3. WHEN the player clicks the Help_Button or presses the H key in any phase
+   except the Title_Screen, THE Scene SHALL press the button down about 3 mm,
+   release it, and play a click sound.
+4. WHEN the Help_Button or the H key toggles help on, THE Help_Controller SHALL
+   pause the simulation and THE Renderer_2D SHALL draw a "HOW TO PLAY" page on
+   the 320×240 game canvas through the full Crt_Shader, so it keeps scanlines,
+   glow, and room lighting.
+5. THE Renderer_2D SHALL draw on the help page a Creepster "HOW TO PLAY" title,
+   the lines "← → MOVE · SPACE FIRE · C CAMERA", the point table with sprites and
+   "DIVING FOES SCORE DOUBLE", "WATCH THE GLASS — A FACE MEANS DANGER", "LOSE
+   LIGHT, LOSE GROUND", and "PRESS ? OR H TO RETURN" in Press Start 2P.
+6. WHILE help is open, THE Scene SHALL keep the Help_Button lit and pulsing
+   slowly.
+7. WHEN the player presses ?, H, or Escape while help is open, THE
+   Help_Controller SHALL close help and resume the simulation at the exact state
+   it held when paused.
+8. WHILE help is open, THE Help_Controller SHALL freeze the score, lives, entity
+   positions, danger, power, and every creep and figure timer.
+9. WHEN help is toggled on and then off with no intervening input, THE
+   Help_Controller SHALL return the simulation to a state identical to the state
+   before help was opened.
+
+### Requirement 31: Creeping darkness — creep value (brief §1.1)
+
+**User Story:** As a player, I want the darkness to advance as I lose lives and
+flinch from the screen's light, so that losing visibly costs me ground.
+
+#### Acceptance Criteria
+
+1. THE Creep value SHALL be a number within `[0, 1]`, updated each frame by
+   `stepCreep(state, dt, inputs)` from inputs `screenLuminance`, `lives`,
+   `phase`, `isNightWindow`, and `reduceFlashing`.
+2. THE `src/atmosphere/creep.ts` module SHALL grow Creep by a base rate of
+   +0.006 per second, multiplied by 1.6 while within the Night_Window.
+3. THE `src/atmosphere/creep.ts` module SHALL recoil Creep by
+   `max(0, screenLuminance − 0.12) × 0.9` per second and SHALL subtract an
+   immediate 0.04 on each enemy kill event.
+4. THE `src/atmosphere/creep.ts` module SHALL enforce a per-lives minimum Creep
+   of 0 at 3 lives, 0.30 at 2 lives, and 0.65 at 1 life, and SHALL never let
+   Creep drop below the minimum for the current lives.
+5. WHEN the game reaches game over, THE `src/atmosphere/creep.ts` module SHALL
+   raise Creep to 1.0 over about 2 seconds, hold it during the game-over screen,
+   and then ease it back to 0.15 over about 6 seconds in attract mode.
+6. WHILE in attract mode, THE `src/atmosphere/creep.ts` module SHALL grow Creep
+   normally from 0.
+7. THE `src/atmosphere/creep.ts` module SHALL maintain Display_Creep as a
+   follower of Creep with a time constant of 0.6 seconds.
+8. WHEN `stepCreep` is applied with any `dt` within `(0, 0.05]`, THE
+   `src/atmosphere/creep.ts` module SHALL return a finite Creep within `[0, 1]`.
+9. WHEN two `stepCreep` calls share the same state and differ only in
+   `screenLuminance`, THE `src/atmosphere/creep.ts` module SHALL return a next
+   Creep for the brighter input that is less than or equal to the next Creep for
+   the darker input.
+10. WHEN a `stepCreep` call includes an enemy-kill event, THE
+    `src/atmosphere/creep.ts` module SHALL return a next Creep no greater than
+    the next Creep for the same call without the kill event.
+
+### Requirement 32: Wall and floor tendrils (brief §1.2)
+
+**User Story:** As a player, I want black, wet-looking tendrils to spread across
+the wall and floor and recoil from the screen light, so that the creeping
+darkness is visible in the room.
+
+#### Acceptance Criteria
+
+1. THE Atmosphere_Scene SHALL inject the tendril layer into the existing wall and
+   floor materials with `onBeforeCompile`, so the materials keep receiving the
+   screen light, the moonlight, and the shadows unchanged.
+2. THE Atmosphere_Scene SHALL seed tendrils from the far left and right wall ends
+   near the floor, from behind each dead machine on the wall and floor, and from
+   the two back corners, and SHALL shape them as ridged-noise veins warped by
+   3–4 octaves of fbm so they branch rather than blob.
+3. THE Atmosphere_Scene SHALL set the tendril reach to `Display_Creep × maxReach`
+   with about 3.5 m along the wall and 2.2 m across the floor, tapering and
+   breaking up at the tips.
+4. THE Atmosphere_Scene SHALL darken the albedo toward `#030205` and lower
+   roughness toward 0.25 inside the tendril mask so the strands look wet, with a
+   slight `#1a0306` tint deep inside the thickest strands.
+5. THE Atmosphere_Scene SHALL drift the tendril noise domain by about 0.02 units
+   per second, crawl the tips forward while Creep rises, and retract them quickly
+   when Creep recoils.
+6. THE Atmosphere_Scene SHALL reduce the tendril mask where the incoming screen
+   light is strongest, using a uniform for the screen light's position and
+   intensity, so the tendrils never cover the brightest pool of light in front of
+   the hero machine until the player has exactly 1 life.
+7. THE Atmosphere_Scene SHALL guard every tendril shader output against `NaN` so
+   that no black holes reach the bloom pass.
+
+### Requirement 33: 3D tendrils near the floor (brief §1.3)
+
+**User Story:** As a player, I want physical tendrils curling off the floor
+around the machines, so that the darkness feels three-dimensional and close.
+
+#### Acceptance Criteria
+
+1. THE Atmosphere_Scene SHALL build 8 tendrils from `TubeGeometry` along
+   hand-shaped `CatmullRomCurve3` paths that rise up to 0.15 m off the floor,
+   curl around the bases of the dead machines, and creep toward the hero machine,
+   each with a radius tapering from about 0.018 m at the base to about 0.002 m at
+   the tip.
+2. THE Atmosphere_Scene SHALL grow each 3D tendril with Display_Creep using
+   `geometry.setDrawRange`.
+3. THE Atmosphere_Scene SHALL give the 3D tendrils a near-black material with
+   roughness 0.3 and a faint clearcoat, SHALL let them receive light, and SHALL
+   NOT let them cast shadows.
+4. THE Atmosphere_Scene SHALL sway the 3D tendrils with a vertex-shader bend of at
+   most 0.01 m.
+5. WHILE the player has exactly 1 life, THE Atmosphere_Scene SHALL reach and curl
+   two of the 3D tendrils around the hero machine's front legs.
+
+### Requirement 34: The figure between the machines (brief §2)
+
+**User Story:** As a player, I want a tall thin figure that only shows when the
+lights fail and creeps closer each time, so that the arcade feels watched.
+
+#### Acceptance Criteria
+
+1. THE Atmosphere_Scene SHALL draw the Figure as a code-generated black
+   alpha-absorbing silhouette about 1.95 m tall on a vertical plane that faces
+   the camera's yaw only and is drawn after the floor, using no image files.
+2. THE `src/atmosphere/figure.ts` module SHALL place the Figure at one of three
+   hand-placed stations (0 deep between the left dead machines, 1 in the darkness
+   left of the hero machine at the play-view frame edge, 2 beside the hero
+   machine's left side panel), each in shadow and not overlapping a machine.
+3. THE `src/atmosphere/figure.ts` module SHALL compute Figure visibility as
+   `max(clamp((0.6 − power) / 0.45, 0, 1), cloudDim)`, where `cloudDim` is the
+   moonlight cloud-dim amount when the moon is below 65%, and SHALL keep
+   visibility at 0 in steady light.
+4. WHEN a Figure appearance ends, THE `src/atmosphere/figure.ts` module SHALL
+   advance the Figure_Station by one toward the hero machine.
+5. THE Figure_Station SHALL always be 0, 1, or 2.
+6. WHEN a game over finishes, or after 3 minutes without an appearance, THE
+   `src/atmosphere/figure.ts` module SHALL reset the Figure_Station to 0.
+7. WHILE the Figure is at station 2, THE Atmosphere_Scene SHALL show two dim red
+   eye glints of at most 3 px on screen for its last few visible frames.
+8. WHERE the camera is in the play view AND the Figure is at station 2 during a
+   brownout, THE Audio_Engine SHALL play a single quiet low close breath panned
+   slightly left.
+9. WHILE `power ≥ 0.6` AND the moon is at or above 65%, THE
+   `src/atmosphere/figure.ts` module SHALL keep Figure visibility at 0.
+
+### Requirement 35: Night-shift mode (brief §5)
+
+**User Story:** As a late-night player, I want the arcade to be worse between
+midnight and 5 a.m. on my own clock, so that playing on the graveyard shift feels
+more dangerous.
+
+#### Acceptance Criteria
+
+1. THE `src/atmosphere/nightWindow.ts` module SHALL return true from
+   `isNightWindow(date)` exactly when the local hour is within `[0, 5)`, so that
+   23:59 is false, 00:00 is true, 04:59 is true, and 05:00 is false.
+2. WHERE the `?hour=N` Demo_Param is a valid hour, THE
+   `src/atmosphere/nightWindow.ts` module SHALL use `N` as the hour for the
+   Night_Window decision.
+3. WHILE within the Night_Window, THE Atmosphere_Scene SHALL power on the
+   Night_Machine (the dead KRAKEN cabinet right of the hero) in a broken state
+   showing rolling static through the Crt_Shader from a 160×120 noise canvas
+   updated at about 20 fps, with a slow vertical roll, frequent dropouts to black,
+   a half-second ghost-face appearance every 15–30 seconds, and a marquee glowing
+   at about 20% with an unstable flicker.
+4. WHILE within the Night_Window, THE Atmosphere_Scene SHALL light the
+   Night_Machine with one new cool blue-white RectAreaLight at its screen, with
+   shadow casting disabled and intensity driven by the static's brightness and
+   flicker, lighting its own panel and spilling faintly onto the hero machine's
+   right side panel and the floor, and this SHALL be the only new light added
+   across Requirements 28–39.
+5. WHEN the player is hit while within the Night_Window, THE Atmosphere_Scene
+   SHALL surge the Night_Machine static brighter briefly.
+6. WHEN a game starts within the Night_Window, THE Renderer_2D SHALL show "YOUR
+   SHIFT" / "HAS BEGUN" stacked in Creepster in `#ff3b2a` auto-fit to 280 px wide
+   for 3 seconds with a slow fade-in, a slight glitch, and a low tone, before the
+   normal "NIGHT 1" banner, and SHALL show only "NIGHT n" on later waves.
+7. WHILE within the Night_Window, THE `src/atmosphere/creep.ts` module SHALL grow
+   Creep 1.6× faster and THE `src/atmosphere/figure.ts` module SHALL treat the
+   Figure as visible whenever `power < 0.7`.
+8. WHILE within the Night_Window AND in attract mode, THE Renderer_2D SHALL add a
+   "THEY ARE AWAKE" line under "INSERT COIN" that blinks out of sync with it.
+
+### Requirement 36: High-score note and initials entry (brief §6)
+
+**User Story:** As a player, I want the high scores to live on a handwritten note
+taped to the machine and to enter my initials arcade-style, so that the
+high-score table is part of the haunted world.
+
+> **Supersedes Requirement 15 (single stored high-score number).** The high
+> score is now the top entry of the three-entry HiScore_Table; the HUD "HI"
+> value reads from that top entry. The old single stored value is migrated into
+> the table on first load.
+
+#### Acceptance Criteria
+
+1. THE `src/game/hiscoreTable.ts` module SHALL keep the HiScore_Table sorted in
+   descending score order with at most 3 entries, each entry holding exactly 3
+   initial characters drawn from A–Z, space, and "?".
+2. WHEN a score qualifies for the HiScore_Table, THE `src/game/hiscoreTable.ts`
+   module SHALL insert it at its correct sorted position and drop any entry beyond
+   the third.
+3. WHEN a score does not qualify for the HiScore_Table, THE
+   `src/game/hiscoreTable.ts` module SHALL leave the HiScore_Table unchanged.
+4. THE Build_System SHALL persist the HiScore_Table to `localStorage` through a
+   try/catch, and SHALL migrate any previously stored single high-score number
+   into the HiScore_Table on first load.
+5. THE Scene SHALL build the HiScore_Note as an about 11×8 cm subdivided plane
+   with a gentle curl and one lifted corner, tilted 6–10°, taped to the bezel's
+   upper-right corner with two semi-transparent yellowed tape planes, without
+   covering the screen, visible in both the attract and play views.
+6. THE Scene SHALL give the HiScore_Note an off-white `#e9e2cf` paper material
+   with faint blue ruled lines, coffee-ring and grime stains drawn in code, and
+   roughness 0.9, so it receives the screen light and moonlight.
+7. THE Scene SHALL letter the HiScore_Note in an OFL handwriting Google Font in
+   dark-blue ballpoint ink with slight per-character jitter, with the heading "HI
+   SCORES — DON'T TOUCH", three seeded spooky default entries, one entry scribbled
+   out, and "HELP" scrawled faintly beside it.
+8. WHEN a game-over score qualifies for the top 3, THE Renderer_2D SHALL show
+   "NEW HIGH SCORE" and "ENTER YOUR INITIALS" with three letter slots in classic
+   arcade style and THE Game_Core SHALL enter the Initials_Entry phase.
+9. WHILE in the Initials_Entry phase, THE Input_Source SHALL cycle the selected
+   slot's letter through A–Z, space, and "?" with up/down (also W/S and A/D), move
+   between slots with left and right, confirm with fire, and auto-confirm after 25
+   seconds idle.
+10. WHEN the player confirms initials, THE Scene SHALL redraw the HiScore_Note
+    with the new entry revealed stroke-by-stroke left to right over about 1 second
+    with a quiet scratchy pen sound, and THE Build_System SHALL save the updated
+    HiScore_Table to `localStorage` through a try/catch.
+11. THE Renderer_2D SHALL read the HUD "HI" value from the top HiScore_Table
+    entry.
+
+### Requirement 37: Small touches — joystick twitch and positional audio (brief §7)
+
+**User Story:** As a player, I want dead joysticks to twitch and the sound to sit
+in the room, so that the arcade feels physically alive around me.
+
+#### Acceptance Criteria
+
+1. THE `src/atmosphere` scheduler SHALL twitch one random dead machine's joystick
+   every 30 to 60 seconds by 0.12 to 0.28 rad in a random direction for 0.15 to
+   0.35 seconds, then spring it back with a small overshoot, keeping every
+   scheduled interval, angle, and duration within those bounds.
+2. THE `src/atmosphere` scheduler SHALL make a Joystick_Twitch repeat immediately
+   about 15% of the time, and SHALL twitch twice as often while within the
+   Night_Window.
+3. WHEN a Joystick_Twitch occurs, THE Audio_Engine SHALL play a faint plastic
+   click at that machine's position.
+4. THE Audio_Engine SHALL route the game sounds through a `PannerNode` using HRTF
+   at the hero machine's speaker near `(0, 1.6, 0.05)`, with the `AudioListener`
+   following the camera, so sound is centered and close in the play view and
+   quieter and off to the side in the wide view.
+5. THE Audio_Engine SHALL add a `ConvolverNode` reverb from a generated 2.8-second
+   decaying low-passed impulse response, with a wet mix of about 0.35 in the wide
+   view and about 0.15 in the play view that blends as the camera moves.
+6. THE Audio_Engine SHALL play the creaks, the joystick clicks, and the
+   Night_Machine static hiss from their own 3D positions, and SHALL keep the drone
+   non-positional.
+7. WHEN the Figure breath plays, THE Audio_Engine SHALL position it close and
+   slightly left of the listener.
+
+### Requirement 38: Demo and recording parameters (brief §8)
+
+**User Story:** As the demo recorder, I want optional URL parameters to force
+specific states, so that recording the demo video is repeatable.
+
+#### Acceptance Criteria
+
+1. WHERE `?hour=N` is a valid hour, THE Build_System SHALL force the Night_Window
+   decision to use hour `N`.
+2. WHERE `?creep=V` is a valid number in `[0, 1]`, THE Build_System SHALL start
+   Creep at `V`.
+3. WHERE `?figure=S` is a valid station 0, 1, or 2, THE Build_System SHALL start
+   the Figure at station `S`.
+4. WHERE `?skipTitle=1` is present, THE Build_System SHALL skip the Title_Screen.
+5. IF a Demo_Param is absent or invalid, THEN THE Build_System SHALL ignore it and
+   use the normal default.
+6. THE Build_System SHALL document the Demo_Params in the README under a
+   "Recording / demo tips" section.
+
+### Requirement 39: Brief-2 performance and effect budget (ground rules, design-brief §13)
+
+**User Story:** As a maintainer, I want the brief-2 effects to stay within a
+strict budget, so that the game keeps running smoothly on a mid-range laptop and
+the original look is preserved.
+
+#### Acceptance Criteria
+
+1. THE Atmosphere_Scene SHALL add at most one new light across Requirements
+   28–39, the Night_Machine RectAreaLight of Requirement 35.4, and SHALL add no
+   new shadow casters.
+2. THE Atmosphere_Scene and THE Atmosphere_Logic SHALL allocate no per-frame
+   garbage in their update paths, reusing buffers, vectors, and colors across
+   frames.
+3. THE Atmosphere_Scene SHALL keep every new shader output guarded against `NaN`
+   and SHALL show no visible noise tiling, so that no black holes reach the bloom
+   pass and the frame time stays about what it is before Requirements 28–39.
+4. WHEN any new effect of Requirements 28–39 is active, THE Scene SHALL keep every
+   letter of "GRAVEYARD SHIFT" and the on-screen game readable, no brighter or
+   hazier than in `docs/reference/01-attract-row.png`,
+   `docs/reference/02-play-night1-ghosts.png`,
+   `docs/reference/03-play-night1-bats.png`, and
+   `docs/reference/04-attract-title.png`.

@@ -1405,6 +1405,437 @@ sides, `24-after-play-close-nohalo` with the halo hidden, and
 | `softKnee`, `softKneeScale` | `src/crt/toneMath.ts` | `toneMath.test.ts` |
 | `BLOOM_PLAY`, `BLOOM_THRESHOLD` (constants) | `src/scene/glowMath.ts` | `glowMath.test.ts` |
 
+## Feature brief 2: The Arcade Is Watching (§1–§8)
+
+`docs/feature-brief-2.md` §1–§8 adds a second horror layer: the darkness is
+alive, afraid of light, and coming for the player. §0 is already built (tasks
+1–24, Requirement 27). This section specifies §1–§8 (Requirements 28–39). The
+ground rules are binding: subtle beats loud, all "when / how much" logic is pure
+and property-tested, at most one new light total (the Night_Machine
+RectAreaLight), no new shadow casters, frame time about unchanged, everything
+respects Reduce_Flashing, and all tunable constants live in
+`src/atmosphere/config.ts`. The design-brief §13 pitfalls (no NaN into bloom,
+floor mid-dark, `lookAt` along the real screen normal, graceful fallback) apply
+to every new shader and light here.
+
+### New layer: `src/atmosphere/` (pure logic) and how it coexists with `src/scene/atmosphere.ts`
+
+The brief explicitly names `src/atmosphere/creep.ts`, `figure.ts`,
+`nightWindow.ts`, and `config.ts`, so this design adds a new top-level
+`src/atmosphere/` layer. This layer is **not** in the steering project structure,
+and the addition is justified exactly as `src/game/` is: it is **pure,
+DOM-free, Three.js-free TypeScript** that decides when and how much, and it is
+property-tested. It obeys the same layering rule as `src/game/` — rendering reads
+from it; it never imports rendering.
+
+The two "atmosphere" names coexist by responsibility, not by accident:
+
+| Path | Role | Imports |
+|---|---|---|
+| `src/atmosphere/` (new) | **Pure logic + config**: creep value, figure stations, night-window test, all tunable constants | no DOM, no Three.js |
+| `src/scene/atmosphere.ts` (existing, §9 controller) | **Rendering-side effects**: dead-screen static, moon cloud drift, EXIT buzz, and now the brief-2 renderers that read the pure outputs | Three.js |
+
+`src/scene/atmosphere.ts` stays the single scene-side controller and grows to
+drive the new renderers (tendril shaders, 3D tendrils, the figure plane, the
+Night_Machine, the joystick twitches). It reads `creep`, `displayCreep`,
+`figureStation`, `figureVisibility`, and `isNightWindow` from `src/atmosphere/`
+each frame. The pure high-score table lives under `src/game/` (as the brief
+names `src/game/hiscoreTable.ts`), beside the existing `hiscore.ts`.
+
+```mermaid
+graph TD
+    subgraph ATM["src/atmosphere/ — PURE (no DOM, no Three.js)"]
+        CFG["config.ts<br/>all tunables"]
+        CREEP["creep.ts<br/>stepCreep, livesMinimum"]
+        FIG["figure.ts<br/>station + visibility"]
+        NW["nightWindow.ts<br/>isNightWindow(date)"]
+    end
+    subgraph GAME2["src/game/ — PURE"]
+        HT["hiscoreTable.ts<br/>insert/sort, initials reducer"]
+        HELP["update.ts help phase<br/>Help_Controller + initials phase"]
+    end
+    subgraph SCENE2["src/scene/ — Three.js"]
+        ATMOS2["atmosphere.ts<br/>brief-2 renderers"]
+        TEND["tendrils wall/floor (onBeforeCompile)"]
+        TUBES["tendrils3d.ts (TubeGeometry)"]
+        FIGR["figureSprite.ts (billboard plane)"]
+        NIGHT["nightMachine.ts (static + 1 RectAreaLight)"]
+        NOTE["hiscoreNote.ts (taped paper)"]
+    end
+    subgraph DOM2["DOM / audio"]
+        TITLE["src/title.ts<br/>Title_Screen overlay"]
+        AUD2["src/audio/positional.ts<br/>Panner + Convolver"]
+    end
+    CFG --> CREEP
+    CFG --> FIG
+    CREEP -->|creep, displayCreep| ATMOS2
+    FIG -->|station, visibility| ATMOS2
+    NW -->|isNight| ATMOS2
+    NW --> CREEP
+    NW --> FIG
+    ATMOS2 --> TEND
+    ATMOS2 --> TUBES
+    ATMOS2 --> FIGR
+    ATMOS2 --> NIGHT
+    HT --> NOTE
+    HELP -->|paused page| R2D2["render2d help page"]
+```
+
+### Conflicts with earlier decisions and how they are resolved
+
+1. **Initials keys vs gameplay keys (§6 vs §12).** §6 cycles letters with
+   up/down and A/D/W/S, but A/D also move the player. **Resolved:** the letter-
+   cycling binding is active **only during the Initials_Entry phase**; in every
+   play phase A/D keep moving the player. The input layer branches on
+   `phase === "initials"`. No conflict at runtime.
+2. **Help button position on the fire-only panel (§4 vs task 22).** §4 asks for
+   the "?" button "to the right of the 1P start button and slightly behind it",
+   but the hero panel (Requirement 26) is fire-only: FIRE at panel-local
+   `x = 0.07` (`PANEL_FIRE_ONLY.fireX`), 1P start at `(0.25, −0.055)`
+   (`PANEL.startButton`), and the orange stripe art runs along the right
+   (`u0 ≈ 0.695–0.80` in panel-art UV). **Resolved:** place the Help_Button at
+   panel-local **`(0.30, −0.085)`** — right of and slightly behind (toward the
+   player, more negative z) the 1P start button, inboard of the stripes
+   (stripe art starts near panel-local `x ≈ 0.235`, so the small 0.014 m button
+   with its ring at `x = 0.30, z = −0.085` sits below the stripe band, not on
+   it). The "HELP" label prints just in front of it. These values are added to
+   `cabinetParts.ts` (`HELP_BUTTON = { x: 0.30, z: -0.085, radius: 0.014 }`) and
+   recorded here.
+3. **Hint chips removed (§3).** The always-visible overlay chips in
+   `src/overlay.ts` (move, fire, insert-coin, and the "C camera" **button**) are
+   removed. The C key still toggles the camera through the keyboard input layer;
+   only the on-screen chip button goes away. A faint "H · help" marker remains
+   bottom-right. `src/overlay.ts` is reduced to that single marker (or folded
+   into the title/HUD), and `main.ts` stops calling `overlay.setMode`.
+4. **Two "atmosphere" modules.** Resolved as the table above: pure logic +
+   config in the new `src/atmosphere/`; rendering-side effects stay in
+   `src/scene/atmosphere.ts`.
+5. **`hiscore.ts` (single number) vs `hiscoreTable.ts` (§6).** The old
+   `hiscore.ts` stores one integer under `graveyard-shift.hiscore`. The new
+   `hiscoreTable.ts` stores up to three `{ initials, score }` entries under
+   `graveyard-shift.hiscores`. **Migration:** on first load, if the new key is
+   absent but the old key holds a valid number, seed the table's top entry from
+   it (initials `"VLR"`) and keep the seeded spooky defaults for the rest, then
+   write the new key. `hiscore.ts` stays for the migration read; the HUD "HI"
+   now reads `table[0].score`.
+6. **New sim phases.** The pure sim gains a **`help`** paused flag and an
+   **`initials`** phase. The existing phase set
+   (`attract | coinInserted | night | playing | gameOver`) is extended to add
+   `initials`, and `help` is a boolean overlay on top of the current phase (so
+   help can pause any phase and resume it). The existing property tests
+   (Properties 1–8) must still hold: generators are updated so that `help` and
+   `initials` states are reachable, and the invariants (score monotonic, lives
+   floor, bounds, bolt cap, danger range, dt stability) are asserted to hold in
+   the new states too (while paused, `step` is a near-identity that advances no
+   timers — see Help_Controller).
+
+### §1.1 Creep value (`src/atmosphere/creep.ts`, pure)
+
+```typescript
+// src/atmosphere/config.ts — ALL tunables for Requirements 28–39 (excerpt)
+export const CREEP = {
+  baseGrowth: 0.006,          // per second
+  nightMultiplier: 1.6,
+  recoilLumKnee: 0.12,
+  recoilGain: 0.9,            // per second per (lum - knee)
+  killRecoil: 0.04,           // immediate, per kill event
+  livesMin: { 3: 0, 2: 0.30, 1: 0.65 } as Record<number, number>,
+  gameOverRise: 1.0, gameOverRiseSeconds: 2,
+  attractEase: 0.15, attractEaseSeconds: 6,
+  displayTau: 0.6,            // s, Display_Creep time constant
+} as const;
+
+export interface CreepInputs {
+  screenLuminance: number;    // 0–1, from the screen sampler
+  lives: number;
+  phase: Phase;               // includes "gameOver", "attract"
+  isNightWindow: boolean;
+  reduceFlashing: boolean;
+  kill: boolean;              // an enemy-kill happened this step
+}
+export interface CreepState { creep: number; displayCreep: number; gameOverT: number }
+
+export function livesMinimum(lives: number): number; // 0 / 0.30 / 0.65, clamped for >3 or <1
+export function stepCreep(state: CreepState, dt: number, inputs: CreepInputs): CreepState;
+```
+
+```pascal
+ALGORITHM stepCreep(state, dt, inputs) -> CreepState
+BEGIN
+  dt   ← clamp(dt, 0, 0.05)                        // tolerate any caller
+  c    ← finiteOr(state.creep, 0)
+  IF inputs.phase = "gameOver" THEN
+    c ← approach(c, CREEP.gameOverRise, dt / CREEP.gameOverRiseSeconds)   // rises to 1 over ~2 s
+  ELSE IF inputs.phase = "attract" AND state.gameOverT recently ended THEN
+    c ← approach(c, CREEP.attractEase, dt / CREEP.attractEaseSeconds)     // eases to 0.15 over ~6 s
+  ELSE
+    growth ← CREEP.baseGrowth * (inputs.isNightWindow ? CREEP.nightMultiplier : 1)
+    recoil ← max(0, inputs.screenLuminance - CREEP.recoilLumKnee) * CREEP.recoilGain
+    c ← c + (growth - recoil) * dt
+    IF inputs.kill THEN c ← c - CREEP.killRecoil    // immediate flinch
+  END IF
+  c ← max(c, livesMinimum(inputs.lives))            // never below the per-lives floor
+  c ← clamp(c, 0, 1)
+  disp ← approach(finiteOr(state.displayCreep, 0), c, dt / CREEP.displayTau)
+  RETURN { creep: c, displayCreep: clamp(disp, 0, 1), gameOverT: ... }
+END
+```
+
+**Why the five properties hold.** `clamp(…, 0, 1)` gives the range (P17). The
+`max(c, livesMinimum)` runs after every branch, so the floor always holds (P18).
+Recoil is subtracted, and recoil is non-decreasing in `screenLuminance`, so a
+brighter input yields a lower-or-equal next creep (P19). `dt` is clamped and all
+terms are finite, so any `dt ∈ (0, 0.05]` yields a finite result (P20). The kill
+term only ever subtracts, so a kill never raises the next creep (P21).
+
+### §1.2 Wall and floor tendrils (`src/scene/` via `onBeforeCompile`)
+
+The wall and floor keep their existing `MeshStandardMaterial` (so they still
+receive the screen light, moonlight, and shadows). A tendril layer is injected
+with `onBeforeCompile`: chunks added to the fragment shader compute a
+rounded-vein mask from 3–4 octaves of fbm (ridged: `pow(1 − abs(fbm), k)`)
+seeded at the wall ends, behind each dead machine, and the back corners, and
+masked by distance so `reach = displayCreep × maxReach` (≈ 3.5 m along the wall,
+2.2 m across the floor). Inside the mask the albedo darkens toward `#030205`,
+roughness drops toward 0.25 (wet glint), and the thickest strands tint toward
+`#1a0306`. A `uScreenLight` uniform (position + intensity) **reduces** the mask
+where the screen light is strongest, so the bright pool in front of the hero
+machine stays clear until 1 life. The noise domain drifts at ≈ 0.02 u/s; tips
+crawl forward as creep rises and retract fast on recoil (driven by
+`displayCreep`). Every mask and color expression is wrapped so no `NaN` reaches
+the output (design-brief §13 pitfall 1): `fbm` inputs are finite, and the final
+`gl_FragColor`/`diffuseColor` contributions are clamped. No new material, no new
+light, no new shadow caster — the injection reuses the existing lit materials.
+
+### §1.3 3D tendrils (`src/scene/tendrils3d.ts`)
+
+8 `TubeGeometry` tubes along hand-authored `CatmullRomCurve3` paths, radius
+tapering 0.018 → 0.002 m, rising ≤ 0.15 m off the floor and curling around the
+dead-machine bases toward the hero. Each grows with `displayCreep` via
+`geometry.setDrawRange(0, count)`. Material: near-black `MeshPhysicalMaterial`,
+roughness 0.3, faint clearcoat; `receiveShadow` on, `castShadow` **off** (budget
+rule). A vertex-shader bend of ≤ 0.01 m sways them. On the last life
+(`lives === 1`), two tubes extend their draw range to reach and curl around the
+hero's front legs. One draw call per tube; geometry is built once.
+
+### §2 The figure (`src/atmosphere/figure.ts` pure + `src/scene/figureSprite.ts`)
+
+```typescript
+// src/atmosphere/figure.ts (pure)
+export interface FigureState {
+  station: 0 | 1 | 2;
+  visibleT: number;       // seconds the current appearance has been visible
+  idleT: number;          // seconds since the last appearance ended
+  wasVisible: boolean;    // was visibility > 0 last step
+}
+export function figureVisibility(power: number, moonFrac: number, isNight: boolean): number;
+//   base = clamp((THRESH(isNight) - power) / 0.45, 0, 1); THRESH = isNight ? 0.7 : 0.6
+//   cloud = moonFrac < 0.65 ? (0.65 - moonFrac) / 0.65 : 0
+//   return max(base, cloud); 0 when power >= THRESH and moonFrac >= 0.65
+export function stepFigure(state, dt, power, moonFrac, isNight, gameOverEnded): FigureState;
+//   advance station by +1 only when an appearance that was visible ends (wasVisible && vis==0)
+//   reset station to 0 on gameOverEnded or idleT >= 180 s
+```
+
+The scene draws the Figure as a code-drawn black silhouette (gradients, ~1.95 m
+tall, long arms, small tilted head) on a vertical plane that tracks the camera
+**yaw only** (so it stays upright), drawn after the floor, pure-black alpha
+(absorbs light). Station world positions (0 deep-left, 1 play-view frame edge,
+2 beside the hero's left panel) live in `config.ts`. At station 2, two ≤ 3 px
+additive red eye-glint sprites show for the last few visible frames. The breath
+sound (§7.2) is requested only when play view + station 2 + brownout.
+
+**Why the three properties hold.** `station` is typed `0 | 1 | 2` and only ever
+`+1` guarded by `< 2`, reset to 0 otherwise (P22). The `+1` happens only on the
+`wasVisible && visibility === 0` edge, i.e. only after a visible appearance ends
+(P23). `figureVisibility` returns 0 exactly when `power ≥ THRESH` and
+`moonFrac ≥ 0.65` (P24); in day mode `THRESH = 0.6`.
+
+### §3 Title screen (`src/title.ts`, DOM overlay)
+
+An HTML/CSS overlay appended over the canvas: blurred (`backdrop-filter: blur(8px)`)
+darkened (≈ 35%) live scene behind, drifting wide camera. Center column per
+Requirement 29.5. The title words are spans (for per-letter flicker) in Creepster
+with a `clamp()` size and the `#ffe08a → #ff7a1a → #c2240c` gradient; glow is
+layered `text-shadow`s breathing on a 4 s cycle (70–100%), widest layer opacity
+≤ 0.45; an SVG turbulence/displacement filter wobbles the title and drives 3–5
+thin drips. A real `<button>` is the start control (focus-visible, contrast).
+Reduce_Flashing removes the neon dips (keeps breathing); `prefers-reduced-motion`
+turns off breathing/drips and defaults Reduce_Flashing on. On click/Enter: start
+audio (drone fades in 2 s), flicker the title out over ~1.2 s, 0.4 s black, then
+glide the camera from a higher/further start to attract while the CRT powers on;
+the sim ends in attract. `?skipTitle=1` removes the overlay immediately. The
+former overlay chips are gone; a faint "H · help" marker is the only persistent
+hint.
+
+### §4 Help button and help page (`cabinet.ts` + pure Help_Controller in `update.ts`)
+
+**Hardware.** A glossy amber `#ffb020` button, radius 0.014 m, black bezel ring,
+black "?" decal (drawn in code), at panel-local `(0.30, −0.085)` (see conflict
+2), with a printed "HELP" label. It raycasts on pointer-move/click; hover raises
+glow and shows a pointer cursor; press drops it 3 mm with a click sound. Works in
+every phase except the Title_Screen.
+
+**Help_Controller (pure).** `help` is a boolean on `GameState`. Toggling it (via
+the button, H, or Escape) pauses the sim: while `help` is true, `step` advances
+no time, no timers (danger, power, creep/figure timers fed from here, invuln,
+banner), spawns nothing, and resolves no collisions — it returns the state
+unchanged except for consuming the toggle edge. The HOW TO PLAY page is drawn by
+`render2d` through the full CRT. Closing resumes at the exact paused state.
+
+```pascal
+ALGORITHM toggleHelp(state) -> state       // pure
+  RETURN { ...state, help: NOT state.help }
+ALGORITHM step(state, input, dt)
+  IF input.toggleHelp THEN state ← toggleHelp(state)
+  IF state.help THEN RETURN { state, events: pageEvents(state) }   // frozen: identity sim
+  ... normal simulation ...
+```
+
+**Why the help properties hold.** While `help` is true `step` is the identity on
+score, lives, positions, danger, power, and every timer (P25). `toggleHelp` only
+flips the boolean, so `toggleHelp(toggleHelp(s))` is deep-equal to `s` with no
+intervening input (P26).
+
+### §5 Night-shift mode (`src/atmosphere/nightWindow.ts` pure + `src/scene/nightMachine.ts`)
+
+```typescript
+// src/atmosphere/nightWindow.ts (pure)
+export function isNightWindow(date: Date, hourOverride?: number): boolean;
+//   h = Number.isInteger(hourOverride) && 0 <= hourOverride <= 23 ? hourOverride : date.getHours()
+//   return h >= 0 && h < 5        // 23:59 false, 00:00 true, 04:59 true, 05:00 false
+```
+
+The Night_Machine is the existing dead KRAKEN cabinet at `x = 0.95`. During the
+window its glass shows rolling static from a 160×120 noise canvas at ~20 fps,
+through the same CRT material instance it already owns (no new material), with a
+vertical roll, black dropouts, and a half-second ghost-face (reusing
+`crt/ghostFace.ts`) every 15–30 s; its marquee glows ~20% with an unstable
+flicker. **The one new light:** a cool blue-white `RectAreaLight` at its screen,
+`castShadow` not applicable (RectAreaLight casts none), intensity driven by the
+static brightness/flicker, spilling onto the hero's right panel and floor. A
+player hit surges the static. The "YOUR SHIFT / HAS BEGUN" banner (Creepster,
+`#ff3b2a`, auto-fit 280 px, 3 s fade-in + glitch + low tone) is drawn by
+`render2d` before the normal NIGHT 1 banner, only on the first wave of a
+night-window game. Creep grows 1.6× (CREEP.nightMultiplier) and the figure's
+threshold rises to 0.7 (both read `isNightWindow`). Attract adds a blinking
+"THEY ARE AWAKE" under "INSERT COIN".
+
+### §6 High-score note and initials (`src/game/hiscoreTable.ts` pure + `src/scene/hiscoreNote.ts`)
+
+```typescript
+// src/game/hiscoreTable.ts (pure)
+export const ALLOWED_INITIALS = /* 'A'..'Z', ' ', '?' */;
+export interface HiEntry { initials: string; score: number }  // initials.length === 3
+export function qualifies(table: HiEntry[], score: number): boolean;  // score beats the 3rd, or < 3 entries
+export function insertScore(table: HiEntry[], entry: HiEntry): HiEntry[];
+//   push, sort descending by score, slice to 3; entry.initials normalized to 3 allowed chars
+export function migrateFromLegacy(stored: number | null): HiEntry[]; // seed top from old single value
+// Initials-entry reducer (pure): cycle letter, move slot, confirm
+export type InitialsAction = "up" | "down" | "left" | "right" | "confirm";
+export function reduceInitials(s: InitialsState, a: InitialsAction): InitialsState;
+```
+
+The note is a code-built crumpled paper plane (16×12 subdivisions, curl, one
+lifted corner, 6–10° tilt) taped to the bezel's upper-right corner with two
+yellowed tape planes, not covering the screen, visible in both views. Paper
+`#e9e2cf`, ruled lines, code-drawn coffee/grime stains, roughness 0.9, receiving
+room light. Lettering uses an OFL handwriting Google Font (Permanent Marker) in
+dark-blue ink with per-character jitter: "HI SCORES — DON'T TOUCH", three entries
+(one scribbled out with a faint "HELP"). On a qualifying game-over score the CRT
+shows NEW HIGH SCORE / ENTER YOUR INITIALS with three slots; the Initials_Entry
+input bindings (up/down/W/S/A/D cycle, left/right move, fire confirm, 25 s
+auto-confirm) apply **only in that phase**. Confirming redraws the note with the
+entry revealed stroke-by-stroke over ~1 s with a scratchy pen sound and saves the
+table.
+
+**Why the hiscore properties hold.** `insertScore` always sorts descending and
+slices to 3, so the table stays sorted and ≤ 3 (P28, P29). A qualifying score is
+pushed then sorted, so it lands at its correct index (P30). `qualifies` is false
+for a score that cannot beat the third of a full table, and the caller skips the
+insert, so a non-qualifying score leaves the table unchanged (P31). Initials are
+normalized to exactly 3 characters from `ALLOWED_INITIALS` on construction and in
+`reduceInitials` (P32).
+
+### §7 Small touches (`src/scene/atmosphere.ts` twitch scheduler + `src/audio/positional.ts`)
+
+**Joystick twitch.** The scheduler (pure draws from `config.ts` bounds, consumed
+by the scene) twitches one random dead joystick every 30–60 s by 0.12–0.28 rad
+for 0.15–0.35 s, springing back with a small overshoot; ~15% repeat immediately;
+twice as frequent in the night window; each twitch plays a faint plastic click at
+that machine's position. Every drawn interval, angle, and duration is clamped
+into its configured range, so the scheduler-bounds property holds (P34).
+
+**Positional audio.** Game sounds route through a `PannerNode` (HRTF) at the hero
+speaker `(0, 1.6, 0.05)`; the `AudioListener` is attached to the camera, so play
+view is centered/close and the wide view is quieter/off to the side. A
+`ConvolverNode` reverb uses a generated 2.8 s decaying low-passed impulse; wet
+mix ≈ 0.35 (wide) blending to ≈ 0.15 (play) with camera position. Creaks, clicks,
+and the night-machine hiss play from their own positions; the drone stays
+non-positional; the figure breath plays close and slightly left.
+
+### §8 Demo params (`src/demoParams.ts`, pure parse) and README
+
+```typescript
+export interface DemoParams { hour?: number; creep?: number; figure?: 0|1|2; skipTitle: boolean }
+export function parseDemoParams(search: string): DemoParams;
+//   hour: integer in [0,23] else undefined; creep: finite in [0,1] else undefined (clamped);
+//   figure: 0|1|2 else undefined; skipTitle: "1" -> true; every invalid value ignored
+```
+
+`?hour=N` forces the night-window hour, `?creep=V` seeds creep, `?figure=S`
+seeds the figure station, `?skipTitle=1` skips the title. Invalid values are
+ignored and the normal default used. The README gains a "Recording / demo tips"
+section listing them.
+
+### Reduce_Flashing wiring and config (§3 setting)
+
+Reduce_Flashing is one boolean read from one source (`src/atmosphere/config.ts`
+exposes `getReduceFlashing()` / `setReduceFlashing()`, persisted under
+`graveyard-shift.reduceFlashing` through try/catch, defaulting on when
+`prefers-reduced-motion` matches). The renderer, CRT, scene atmosphere, and title
+all read it. Pure cap helper:
+
+```typescript
+// src/atmosphere/config.ts
+export const FLASH_CAP = 0.04;
+export function reduceFlashCap(opacity: number, on: boolean): number;
+//   !on -> finiteOr(opacity, 0); on -> clamp(finiteOr(opacity, 0), 0, FLASH_CAP)
+```
+
+When on: every flash overlay is capped at 4% (P33), the brownout becomes a single
+0.5 s dip, glitch tearing is limited to gentle static, and the title's neon dips
+are removed (breathing kept).
+
+### New data models (GameState fields and phases)
+
+```typescript
+// src/game/types.ts additions
+export type Phase =
+  | "attract" | "coinInserted" | "night" | "playing" | "gameOver"
+  | "initials";                       // NEW: entering initials after a qualifying game over
+
+export interface GameState {
+  // ...existing fields...
+  help: boolean;                      // NEW: Help_Controller pause flag (overlays any phase)
+  initials: InitialsState | null;     // NEW: non-null only during the "initials" phase
+  hiTable: HiEntry[];                 // NEW: up to 3 entries; HUD "HI" = hiTable[0].score
+}
+export interface InitialsState { slots: [string, string, string]; cursor: 0|1|2; idleT: number }
+
+export interface InputCommand {
+  // ...existing fields...
+  toggleHelp: boolean;                // NEW: edge, H / "?" button / Escape
+  cycleUp: boolean; cycleDown: boolean; slotLeft: boolean; slotRight: boolean; confirm: boolean; // initials phase only
+}
+```
+
+`creep`, `displayCreep`, `figureState`, and `isNightWindow` are **not** stored on
+`GameState`; they live in the atmosphere layer, fed each frame from the sim's
+`lives`, `phase`, the screen sampler's luminance, and the clock. This keeps the
+pure game sim unchanged except for the help/initials/hiTable fields, so the
+existing Properties 1–8 continue to hold on the simulation.
+
 ## Example Usage
 
 ```typescript
@@ -1587,6 +2018,146 @@ channels, equals `base` when `f ≤ 0` or `f` is NaN, and for `f ∈ [0, 1]` equ
 tolerance.
 
 **Validates: Requirements 27.10**
+
+### Property 17: Creep stays in [0, 1]
+
+For all `CreepState`, `dt ∈ (0, 0.05]`, and `CreepInputs`,
+`stepCreep(state, dt, inputs).creep` is finite and within `[0, 1]`, and
+`displayCreep` is likewise within `[0, 1]`.
+
+**Validates: Requirements 31.1, 31.8**
+
+### Property 18: Creep never drops below the per-lives minimum
+
+For all `CreepState`, `dt`, and `CreepInputs`,
+`stepCreep(state, dt, inputs).creep ≥ livesMinimum(inputs.lives)`, where
+`livesMinimum` is 0 at 3 lives, 0.30 at 2, and 0.65 at 1.
+
+**Validates: Requirements 31.4**
+
+### Property 19: Brighter light never raises the next creep
+
+For all `CreepState`, `dt`, and `CreepInputs`, and any two luminances
+`l1 ≤ l2`, the next creep computed with `screenLuminance = l2` is less than or
+equal to the next creep computed with `screenLuminance = l1`, all else equal.
+
+**Validates: Requirements 31.3, 31.9**
+
+### Property 20: Creep update is stable for any dt in (0, 0.05]
+
+For all `CreepState` and `CreepInputs` and any `dt ∈ (0, 0.05]`,
+`stepCreep` returns a finite `creep` and `displayCreep` with no `NaN` and no
+infinite values.
+
+**Validates: Requirements 31.8**
+
+### Property 21: A kill event never increases creep
+
+For all `CreepState`, `dt`, and `CreepInputs`, the next creep for the inputs with
+`kill = true` is less than or equal to the next creep for the same inputs with
+`kill = false`.
+
+**Validates: Requirements 31.3, 31.10**
+
+### Property 22: Figure station is always 0, 1, or 2
+
+For all `FigureState`, `dt`, and inputs, `stepFigure(...).station ∈ {0, 1, 2}`.
+
+**Validates: Requirements 34.5**
+
+### Property 23: Figure station advances only after a visible appearance ends
+
+For all `FigureState`, `dt`, and inputs, `stepFigure(...).station` exceeds
+`state.station` only on the step where the figure was visible last step and has
+become invisible this step (and only when a reset is not triggered); on every
+other step the station does not increase.
+
+**Validates: Requirements 34.4**
+
+### Property 24: Figure is invisible in steady light
+
+For all `power ≥ 0.6` and `moonFrac ≥ 0.65` (day mode),
+`figureVisibility(power, moonFrac, false) = 0`.
+
+**Validates: Requirements 34.3, 34.9**
+
+### Property 25: Help pause freezes the simulation
+
+For all reachable `GameState` with `help = true`, any `InputCommand` without a
+toggle, and any `dt ∈ (0, 0.05]`, `step(state, input, dt).state` has the same
+`score`, `lives`, player and enemy positions, `danger`, `power`, `invuln`,
+`bannerT`, and every creep/figure timer as `state`.
+
+**Validates: Requirements 30.8**
+
+### Property 26: Toggling help twice is identity
+
+For all reachable `GameState`, `toggleHelp(toggleHelp(state))` is deep-equal to
+`state`.
+
+**Validates: Requirements 30.9**
+
+### Property 27: Night window is exactly [00:00, 05:00)
+
+For all hours `h ∈ {0, …, 23}`, `isNightWindow` with hour `h` is true if and only
+if `0 ≤ h < 5`; in particular 23:59 is false, 00:00 is true, 04:59 is true, and
+05:00 is false.
+
+**Validates: Requirements 35.1, 38.1**
+
+### Property 28: High-score table stays sorted descending
+
+For all `HiEntry[]` tables and `HiEntry` inserts, `insertScore(table, entry)`
+returns a list sorted in non-increasing score order.
+
+**Validates: Requirements 36.1**
+
+### Property 29: High-score table holds at most 3 entries
+
+For all tables and inserts, `insertScore(table, entry).length ≤ 3`.
+
+**Validates: Requirements 36.1**
+
+### Property 30: A qualifying score is placed at its correct position
+
+For all tables and scores where `qualifies(table, entry.score)` is true,
+`insertScore(table, entry)` contains `entry` at the index given by descending
+sort order.
+
+**Validates: Requirements 36.2**
+
+### Property 31: A non-qualifying score leaves the table unchanged
+
+For all full 3-entry tables and scores where `qualifies(table, score)` is false,
+the table the game keeps is unchanged (the game skips the insert).
+
+**Validates: Requirements 36.3**
+
+### Property 32: Initials are always exactly 3 characters from the allowed set
+
+For all `InitialsState` and action sequences, every entry produced for the
+HiScore_Table has `initials.length === 3` with every character drawn from A–Z,
+space, or "?".
+
+**Validates: Requirements 36.1, 36.9**
+
+### Property 33: Reduce-flashing caps every flash overlay at 4%
+
+For all `opacity` (including non-finite) and the Reduce_Flashing flag,
+`reduceFlashCap(opacity, true)` is finite and within `[0, FLASH_CAP]` with
+`FLASH_CAP = 0.04`, and `reduceFlashCap(opacity, false)` returns the finite input
+unchanged.
+
+**Validates: Requirements 28.6**
+
+### Property 34: Joystick-twitch schedule stays within its configured bounds
+
+For all seeds and the night-window flag, every scheduled Joystick_Twitch has an
+inter-twitch interval within `[30, 60]` seconds (halved in the night window), a
+tilt magnitude within `[0.12, 0.28]` rad, and a duration within `[0.15, 0.35]`
+seconds.
+
+**Validates: Requirements 37.1, 37.2**
 
 Additional **unit tests**: screen-color averaging
 (`srgbToLinear` + largest-channel normalization yields the expected hue for
