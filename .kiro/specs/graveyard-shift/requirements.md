@@ -69,11 +69,25 @@ criteria are kept and annotated with a pointer to the new requirement.
 - **Edge_Lights**: Two small shadowless PointLights just inside the left and
   right screen edges, 5 cm forward along the screen normal, driven by the
   screen color and intensity.
-- **Screen_Halo**: An additive plane in the bezel group, slightly larger than
-  the screen opening, that bleeds a blurred copy of the game image just past
-  the opening edge onto the bezel.
+- **Screen_Halo**: An additive plane in the bezel group, larger than the screen
+  opening, that glows around the opening edge. Originally (Requirement 25) it
+  bled a blurred copy of the game image; since Requirement 27 it is a
+  featureless glow in the smoothed screen color that never samples the game
+  image.
 - **Halo_Falloff**: The Screen_Halo weight in `[0, 1]` as a function of
-  distance outside the rounded-rect screen opening.
+  distance outside the rounded-rect screen opening. Since Requirement 27 it is
+  the Glow_Falloff.
+- **Glow_Falloff**: The two-part Screen_Halo weight of Requirement 27: 0 inside
+  the opening, 1 at the opening edge, a near falloff reaching 0 at about
+  0.08 m past the edge plus a much fainter far falloff reaching 0 at about
+  0.25 m.
+- **Glow_View_Gain**: A Screen_Halo multiplier in `[0, 1]` derived from
+  Play_Progress, so the glow is visible mainly in the play view.
+- **Soft_Knee**: A highlight compression applied in the Crt_Shader to the
+  brightest channel of each pixel: identity up to the knee (about 0.8), then a
+  smooth monotone roll-off bounded by a ceiling (about 1.25).
+- **Warm_White**: The color `#fff1e6`, the main tint target of the Room_Pulse
+  since Requirement 27.
 - **Play_Progress**: A value in `[0, 1]` exposed by the Camera_Rig; 0 at the
   attract view, 1 at the play view, continuous during the glide.
 - **Panel_Layout**: The control-panel layout option of the cabinet builder:
@@ -150,6 +164,9 @@ post-processing stack, so that the CRT glow and dark room read as intended.
    threshold 0.82.
    > **Modified by Requirement 25.9 (user-approved, post-v1):** these are the
    > attract-view values; the play view blends to strength 0.7, radius 0.8.
+   > **Superseded in part by Requirement 27.19–27.20 (playtest fixes):** the
+   > threshold is 0.9, and the play-view bloom is capped at strength 0.6,
+   > radius 0.7.
 4. THE Scene SHALL configure the film pass with grain ±0.035 and a vignette that
    darkens the edges to about 45%.
 5. THE Scene SHALL set the background color to `#020104` and FogExp2 to color
@@ -210,6 +227,8 @@ with original art, so that no third-party model or asset is used.
 3. THE Scene SHALL build the marquee as a 0.60×0.206 plane at `y = 1.74`,
    `z = 0.2315` showing the title "GRAVEYARD SHIFT" in Creepster auto-sized to
    fit the width, with an emissive map at intensity 1.9.
+   > **Superseded by Requirement 27.14–27.15 (playtest fixes):** the emissive
+   > intensity is 1.15 and the baked canvas glow is reduced.
 4. THE Scene SHALL build the bezel group at `(0, 1.35, 0.1475)` rotated
    `-0.2393` rad about X, with a 0.62×0.484 glossy black bezel containing a
    0.47×0.355 rounded-rect hole of corner radius 0.02, and a 0.47×0.355 screen
@@ -589,6 +608,9 @@ signal that I was hit.
    of the screen RectAreaLight, the screen SpotLight, and the Edge_Lights
    toward `#ff3b2a` by a fraction `0.25 × Pulse_Factor` of the distance from
    the smoothed screen color.
+   > **Superseded by Requirement 27.10 (playtest fixes):** the pulse now tints
+   > about 20% toward Warm_White `#fff1e6` and about 8% toward `#ff3b2a`.
+   > Criteria 3, 4, 6, 7, 8, and 9 stay in force.
 6. WHILE the Pulse_Factor is positive, THE Screen_Lights SHALL multiply the
    intensity of the screen RectAreaLight, the screen SpotLight, and the
    Edge_Lights by `1 + 0.15 × Pulse_Factor`.
@@ -627,15 +649,22 @@ view, so that the machine reads as a glowing tube in a dark room.
 6. THE Screen_Halo SHALL color each point from a low-resolution, linearly
    filtered copy of the game image sampled at the nearest point of the screen
    opening, weighted by the Halo_Falloff.
+   > **Superseded by Requirement 27.1–27.2 (playtest fixes):** the halo never
+   > samples the game image; it is a featureless glow in the smoothed screen
+   > color scaled by `I`.
 7. THE Screen_Halo SHALL compute the Halo_Falloff as 0 inside the screen
    opening, 1 at the opening edge, and decreasing to 0 at the outer edge of the
    halo plane, keeping every value finite and within `[0, 1]`.
+   > **Superseded by Requirement 27.3–27.5 (playtest fixes):** the falloff is
+   > the two-part Glow_Falloff (about 8 cm near, about 25 cm far).
 8. THE Screen_Halo SHALL multiply its output by `power × bootLight`, clamp
    every `pow` input to a non-negative value, and clamp its output so that no
    `NaN` reaches the bloom pass.
 9. THE Scene SHALL set the UnrealBloomPass strength to
    `0.55 + (0.7 − 0.55) × Play_Progress` and radius to
    `0.65 + (0.8 − 0.65) × Play_Progress`, keeping threshold 0.82.
+   > **Superseded by Requirement 27.19–27.20 (playtest fixes):** threshold
+   > 0.9; the play-view end of the blend is strength 0.6, radius 0.7.
 10. THE Camera_Rig SHALL expose Play_Progress within `[0, 1]`, equal to 0 at
     the attract view, 1 at the play view, and changing continuously during the
     glide between views.
@@ -671,3 +700,89 @@ controls the game uses, so that the joystick and FIRE button are obvious.
 6. WHERE the Panel_Layout is `"three-button"`, THE Scene SHALL build the purple,
    green, and orange buttons and the 1P start button as defined in
    Requirement 7.5.
+
+### Requirement 27: Playtest fixes (feature brief 2 §0)
+
+**User Story:** As a player, I want the screen glow to stay featureless and
+outside the picture, the kill pulse to read as a bright warm flash, and the
+lit titles and signs to keep crisp edges, so that the machine glows without
+smearing game imagery or blooming letters into blobs.
+
+> **User-approved change from `docs/feature-brief-2.md` §0.** Supersedes
+> Requirement 25.6–25.7 (halo samples the game image), Requirement 24.5 (pulse
+> tint toward red only), Requirement 7.3 (marquee emissive 1.9), and the bloom
+> threshold 0.82 and play-view bloom 0.7 / 0.8 in Requirements 4.3 and 25.9.
+> Requirements 25.1–25.5 (Edge_Lights, halo plane placement and blending) and
+> Requirement 24.9 (player-hit effects) stay in force.
+
+#### Acceptance Criteria
+
+1. THE Screen_Halo SHALL compute its output without sampling the game texture
+   or any copy of the game image.
+2. THE Screen_Halo SHALL color its output with the smoothed screen light color
+   of the Screen_Lights and scale its output by the smoothed screen intensity
+   `I` used by the screen lights.
+3. THE Screen_Halo SHALL output zero at every point inside the screen opening.
+4. THE Screen_Halo SHALL weight its output by the Glow_Falloff, which equals 1
+   at the opening edge, falls off smoothly with rounded-rect distance to 0 at
+   about 0.08 m past the edge for the near part, and adds a far part of weight
+   at most 0.15 that reaches 0 at about 0.25 m past the edge.
+5. THE Screen_Halo SHALL keep every Glow_Falloff value finite, within
+   `[0, 1]`, and non-increasing as distance outside the opening grows.
+6. IF any Screen_Halo input (color, intensity, power, Play_Progress, or
+   distance) is non-finite, THEN THE Screen_Halo SHALL treat that input as 0
+   and clamp its output, so that no `NaN` reaches the bloom pass.
+7. THE Screen_Halo SHALL multiply its output by the Glow_View_Gain, equal to
+   `GLOW_ATTRACT_GAIN + (1 − GLOW_ATTRACT_GAIN) × Play_Progress` with the named
+   constant `GLOW_ATTRACT_GAIN` at most 0.4, so that the glow is visible mainly
+   in the play view.
+8. THE Screen_Lights SHALL keep the two Edge_Lights defined in
+   Requirement 25.1–25.4.
+9. THE Screen_Halo SHALL reuse its uniforms and colors across frames and SHALL
+   perform no canvas copy per frame, so that the render loop produces no
+   per-frame garbage.
+10. WHILE the Pulse_Factor is positive, THE Screen_Lights SHALL shift the color
+    of the screen RectAreaLight, the screen SpotLight, and the Edge_Lights from
+    the smoothed screen color by a fraction `0.20 × Pulse_Factor` of the
+    distance toward Warm_White `#fff1e6` plus a fraction
+    `0.08 × Pulse_Factor` of the distance toward `#ff3b2a`.
+11. WHILE the Pulse_Factor is positive, THE Screen_Lights SHALL multiply the
+    intensity of the screen RectAreaLight, the screen SpotLight, and the
+    Edge_Lights by `1 + 0.15 × Pulse_Factor`.
+12. THE Screen_Lights SHALL decay the Pulse_Factor from 1 to 0 over 0.25
+    seconds after the latest `kill` or `skullHit` event.
+13. WHEN a `playerHit` event occurs, THE Renderer_2D, THE Crt_Shader, and THE
+    Game_Core SHALL keep the strong red hit flash, glitch, and brownout defined
+    in Requirement 24.9 and Requirement 17.3, without a Room_Pulse.
+14. THE Scene SHALL set the hero marquee emissive intensity to 1.15.
+15. THE Scene SHALL draw the hero marquee title with a single glow pass of
+    shadow blur about 14 canvas pixels (down from about 30) at a glow opacity
+    of at most 0.55, followed by a crisp fill pass with no shadow.
+16. THE Renderer_2D SHALL fill the attract-screen GRAVEYARD and SHIFT title
+    words with a vertical gradient from `#ffd27a` at the top to `#e8500f` at the
+    bottom.
+17. THE Crt_Shader SHALL apply the Soft_Knee to each pixel before output:
+    leaving the pixel unchanged WHILE its brightest channel is at or below the
+    knee of about 0.8, and above the knee scaling all three channels by the
+    same factor so that the brightest channel rises monotonically and stays
+    below a ceiling of about 1.25.
+18. IF the Soft_Knee input is non-finite or negative, THEN THE Crt_Shader SHALL
+    clamp the input to a finite non-negative value before compression, so that
+    no `NaN` reaches the bloom pass.
+19. THE Scene SHALL set the UnrealBloomPass threshold to 0.9 in both camera
+    views.
+20. THE Scene SHALL blend the UnrealBloomPass from strength 0.55, radius 0.65
+    at the attract view to strength 0.6, radius 0.7 at the play view, and SHALL
+    keep the strength at or below 0.6 and the radius at or below 0.7 at every
+    Play_Progress.
+21. THE Scene SHALL set the emissive intensity of the EXIT sign, the coin-slot
+    glow, and the lit control-panel buttons to values at which each shape keeps
+    a visible outline inside its bloom in the attract and play views.
+22. THE Renderer_2D SHALL draw the game-screen moon at a brightness at which
+    its disc keeps a visible outline inside the bloom in the attract and play
+    views.
+23. WHEN the hero cabinet is viewed from the attract view or the play view,
+    THE Scene SHALL show every letter of "GRAVEYARD SHIFT" on the marquee and
+    on the attract screen with readable edges and a glow no brighter than in
+    `docs/reference/01-attract-row.png` and
+    `docs/reference/04-attract-title.png`.

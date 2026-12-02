@@ -164,8 +164,15 @@ export function createMarqueeFlicker(seed = 0x9a50): MarqueeFlicker {
 
 /** Seconds for the red room pulse to decay from full to 0. */
 export const PULSE_DURATION = 0.25;
-/** Fraction of the way the light color moves toward the pulse red at full pulse. */
-export const PULSE_COLOR_MIX = 0.25;
+/**
+ * Fraction of the way the light color moves toward the pulse red at full
+ * pulse. Requirement 27.10: 0.08 (was 0.25), alongside PULSE_WHITE_MIX.
+ */
+export const PULSE_COLOR_MIX = 0.08;
+/** The pulse warm white, sRGB hex (#fff1e6); screenLight.ts converts it to linear once. */
+export const PULSE_WHITE_HEX = 0xfff1e6;
+/** Fraction of the way the light color moves toward the warm white at full pulse. */
+export const PULSE_WHITE_MIX = 0.2;
 /** Extra intensity at full pulse (x1.15). */
 export const PULSE_INTENSITY_GAIN = 0.15;
 /** The pulse red, sRGB hex (#ff3b2a); screenLight.ts converts it to linear once. */
@@ -204,6 +211,37 @@ export function tintToward(base: RgbLinear, red: RgbLinear, f: number, out: RgbL
   return out;
 }
 
+/**
+ * Two-target Room_Pulse tint (Requirement 27.10): with `t = clamp(f, 0, 1)`
+ * (non-finite -> 0), `a = PULSE_WHITE_MIX * t`, `b = PULSE_COLOR_MIX * t`,
+ * `out = base + a * (white - base) + b * (red - base)` per channel. Since
+ * `a + b <= 0.28 < 1` this is a convex blend of the three colors. `f = 0`
+ * copies `base` exactly. `out` may alias `base`. Allocation-free.
+ */
+export function tintTowardTwo(
+  base: RgbLinear,
+  white: RgbLinear,
+  red: RgbLinear,
+  f: number,
+  out: RgbLinear,
+): RgbLinear {
+  const t = clamp01(f);
+  const r = base.r;
+  const g = base.g;
+  const b = base.b;
+  if (t === 0) {
+    out.r = r;
+    out.g = g;
+    out.b = b;
+    return out;
+  }
+  const a = PULSE_WHITE_MIX * t;
+  const c = PULSE_COLOR_MIX * t;
+  out.r = r + a * (white.r - r) + c * (red.r - r);
+  out.g = g + a * (white.g - g) + c * (red.g - g);
+  out.b = b + a * (white.b - b) + c * (red.b - b);
+  return out;
+}
 /** Intensity multiplier `1 + 0.15 * clamp(f, 0, 1)`, in [1, 1.15]; non-finite f -> 1. */
 export function pulseIntensityScale(f: number): number {
   return 1 + PULSE_INTENSITY_GAIN * clamp01(f);

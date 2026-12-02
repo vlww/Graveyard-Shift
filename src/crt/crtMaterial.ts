@@ -8,6 +8,7 @@ import {
   GLASS_CORNER_RADIUS,
   GLASS_CORNER_SOFT,
 } from "./barrel";
+import { KNEE, KNEE_CEILING } from "./toneMath";
 
 // The CRT screen shader (brief §6, design "CRT shader stages").
 //
@@ -71,6 +72,8 @@ const GLSL_BOOT_DURATION = BOOT_DURATION.toFixed(4);
 const GLSL_BOOT_LINE_HALF = BOOT_LINE_HALF.toFixed(4);
 const GLSL_BOOT_FLASH = BOOT_FLASH.toFixed(4);
 const GLSL_CORNER_RADIUS = CORNER_RADIUS.toFixed(4);
+const GLSL_KNEE = KNEE.toFixed(4);
+const GLSL_KNEE_RANGE = (KNEE_CEILING - KNEE).toFixed(4);
 const GLSL_CORNER_SOFT = CORNER_SOFT.toFixed(4);
 const GLSL_GLASS_CORNER_RADIUS = GLASS_CORNER_RADIUS.toFixed(4);
 const GLSL_GLASS_CORNER_SOFT = GLASS_CORNER_SOFT.toFixed(4);
@@ -213,6 +216,15 @@ void main() {
   // under bloom. Replace non-finite with 0, then clamp.
   if (any(isnan(col)) || any(isinf(col)) || col.r != col.r || col.g != col.g || col.b != col.b) {
     col = vec3(0.0);
+  }
+  // Soft_Knee (Requirement 27.17-27.18, src/crt/toneMath.ts): above the knee
+  // the brightest channel rolls off toward the ceiling, and all channels get
+  // the same factor so the hue is kept. Midtones (<= knee) are unchanged.
+  col = max(col, vec3(0.0));
+  float kneePeak = max(col.r, max(col.g, col.b));
+  if (kneePeak > ${GLSL_KNEE}) {
+    float kneeE = kneePeak - ${GLSL_KNEE};
+    col *= (${GLSL_KNEE} + kneeE * ${GLSL_KNEE_RANGE} / (${GLSL_KNEE_RANGE} + kneeE)) / kneePeak;
   }
   col = clamp(col, 0.0, 8.0);
 

@@ -131,7 +131,7 @@ let hero: Cabinet | null = null;
 let crt: CrtMaterial | null = null;
 let lights: ScreenLights | null = null;
 let sampler: ScreenSampler | null = null;
-/** Screen_Halo (src/crt/screenHalo.ts): the picture's light bleeding onto the bezel. */
+/** Screen_Halo (src/crt/screenHalo.ts): featureless screen-colored glow around the opening. */
 let halo: ScreenHalo | null = null;
 /** §9 atmosphere (src/scene/atmosphere.ts); reads room/arcade handles only. */
 let atmosphere: Atmosphere | null = null;
@@ -160,9 +160,9 @@ if (sr) {
   // finalizes this wiring.
   lights = createScreenLights(hero, sr.scene);
   sampler = createScreenSampler(r2d.canvas);
-  // Screen_Halo (Requirement 25.5): additive plane just in front of the bezel,
-  // fed by a 40x30 copy of the game image refreshed on the sampler cadence.
-  halo = createScreenHalo(r2d.canvas);
+  // Screen_Halo (Requirement 27.1-27.9): additive plane just in front of the
+  // bezel; a featureless glow in the smoothed screen color, never the image.
+  halo = createScreenHalo();
   hero.bezelGroup.add(halo.mesh);
   // The CRT shader replaces the cabinet's placeholder screen material. The
   // marquee reflection stays at its faint default (MARQUEE_STRENGTH).
@@ -199,8 +199,9 @@ if (sr) {
 //
 // Per-frame order (design "Screen-driven lighting"):
 //   step -> explosionFlash pokes r2d.flash() -> r2d.draw -> gameTex.needsUpdate
-//   -> sampler.sample() + halo.refresh() (every 2nd frame) -> lights.update
-//   -> crt.setFrame / halo.setFrame -> rig.update -> setBloomBlend -> render.
+//   -> sampler.sample() (every 2nd frame) -> lights.update -> crt.setFrame
+//   -> rig.update -> halo.setFrame (smoothed color, I, playProgress)
+//   -> setBloomBlend -> render.
 // The explosion flash is painted into the game canvas by r2d.draw at most 8%
 // opacity (Requirement 24.1), too faint to move the sampled color much, so
 // enemy hits and kills pulse the room explicitly via lights.pulse() (applied in
@@ -377,7 +378,6 @@ function frame(now: number): void {
       // samples. Between samples the last result is reused.
       if ((frameNo & 1) === 0) {
         lastSample = sampler.sample();
-        halo?.refresh();
       }
       lights.update(lastSample, state.power, bootLight, dt, time);
     }
@@ -390,7 +390,6 @@ function frame(now: number): void {
     // self-brownout dip adds a light 0.3 glitch.
     const glitch = glitchAmount(state);
     crt?.setFrame(time, state.power, glitch, bootSeconds);
-    halo?.setFrame(state.power, bootLight);
     // Ghost in the glass: the sim's danger is already smoothed; the final
     // strength is smoothed again so phase changes (play -> game over linger ->
     // attract) fade instead of popping.
@@ -410,7 +409,10 @@ function frame(now: number): void {
     }
     atmosphere?.update(dt, time);
     rig.update(input.mousePos(), dt, time);
-    // Bloom follows the camera glide: attract 0.55/0.65 -> play 0.7/0.8 (Req 25.9).
+    // Screen glow: smoothed screen color x smoothed I (includes power and
+    // boot), scaled by the view so it shows mainly in the play view (Req 27.7).
+    if (halo && lights) halo.setFrame(lights.glowColor, lights.glowIntensity, rig.playProgress);
+    // Bloom follows the camera glide: attract 0.55/0.65 -> play 0.6/0.7, threshold 0.9 (Req 27.19-27.20).
     sr.setBloomBlend(rig.playProgress);
     sr.setTime(time);
     sr.render();

@@ -27,7 +27,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
-import { bloomForProgress } from "./glowMath";
+import { BLOOM_THRESHOLD, bloomForProgress } from "./glowMath";
 
 // -- Configuration (brief §2) -----------------------------------------------
 
@@ -35,7 +35,7 @@ export const MAX_PIXEL_RATIO = 1.75;
 export const TONE_MAPPING_EXPOSURE = 1.15;
 export const MSAA_SAMPLES = 4;
 /** Attract-view bloom (Requirement 4.3); `setBloomBlend` blends to the play values (glowMath.ts). */
-export const BLOOM = { strength: 0.55, radius: 0.65, threshold: 0.82 } as const;
+export const BLOOM = { strength: 0.55, radius: 0.65, threshold: BLOOM_THRESHOLD } as const;
 export const FILM = { grain: 0.035, vignetteEdge: 0.45 } as const;
 export const BACKGROUND_COLOR = 0x020104;
 export const FOG_COLOR = 0x040309;
@@ -249,8 +249,8 @@ export interface SceneRenderer {
   setTime(t: number): void;
   /**
    * Blend bloom strength/radius between the attract (0.55 / 0.65) and play
-   * (0.7 / 0.8) values by Play_Progress `p` in [0, 1] (Requirement 25.9).
-   * Threshold stays 0.82. Allocation-free.
+   * (0.6 / 0.7, Requirement 27.20) values by Play_Progress `p` in [0, 1] (Requirement 25.9).
+   * Threshold stays fixed at BLOOM_THRESHOLD (0.9). Allocation-free.
    */
   setBloomBlend(p: number): void;
   /** Render one frame through the full post-processing stack. */

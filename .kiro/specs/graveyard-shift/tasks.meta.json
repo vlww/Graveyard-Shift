@@ -51,6 +51,18 @@
     "21.4 Write property test for the halo falloff": {
       "status": "passed",
       "lastRunTimestamp": 1796183297779
+    },
+    "24.2 Write property test for the two-part glow falloff": {
+      "status": "passed",
+      "lastRunTimestamp": 1796185084349
+    },
+    "24.5 Add the soft-knee highlight compression to the CRT shader": {
+      "status": "passed",
+      "lastRunTimestamp": 1796185284177
+    },
+    "24.3 Change the kill pulse to mostly warm white with a hint of red": {
+      "status": "passed",
+      "lastRunTimestamp": 1796185285780
     }
   },
   "executionHistory": {
@@ -1126,6 +1138,67 @@
         "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796183848942
+      }
+    ],
+    "24.1 Replace the image halo with a featureless glow": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184791273
+      }
+    ],
+    "24.2 Write property test for the two-part glow falloff": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184791316
+      }
+    ],
+    "24.3 Change the kill pulse to mostly warm white with a hint of red": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184791349
+      }
+    ],
+    "24.4 Restrain the marquee, the attract title, and the other emissives": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184791384
+      }
+    ],
+    "24.5 Add the soft-knee highlight compression to the CRT shader": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184791421
+      }
+    ],
+    "24.6 Raise the bloom threshold and cap the play-view bloom": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184791457
+      }
+    ],
+    "24.7 Checkpoint - compare the playtest fixes against reference": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184791492
+      }
+    ],
+    "24. Playtest fixes (feature brief 2 §0)": [
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796184801870
+      },
+      {
+        "executionId": "87459d91-0106-4f41-96d4-24acb03f939e",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796188979292
       }
     ]
   }

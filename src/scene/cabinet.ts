@@ -40,6 +40,7 @@ import {
   FIRE_PRESS_DEPTH,
   LAMINATE,
   MARQUEE,
+  MARQUEE_GLOW,
   PANEL,
   PANEL_FIRE_ONLY,
   SCREEN,
@@ -350,6 +351,14 @@ function sideArtPainter(c: SideArtColors): Painter {
   };
 }
 
+/** `#rrggbb` -> `rgba(r,g,b,alpha)`; other strings pass through unchanged. */
+export function withAlpha(hex: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1]!, 16);
+  const a = Number.isFinite(alpha) ? Math.min(Math.max(alpha, 0), 1) : 1;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 function marqueePainter(text: string, sub: string, c: MarqueeColors): Painter {
   return (ctx, w, h, withText) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -394,12 +403,13 @@ function marqueePainter(text: string, sub: string, c: MarqueeColors): Painter {
     tg.addColorStop(0, c.titleTop);
     tg.addColorStop(1, c.titleBottom);
     ctx.fillStyle = tg;
-    ctx.shadowColor = c.glow;
-    ctx.shadowBlur = size * 0.35;
-    ctx.fillText(text, w / 2, ty);
-    ctx.shadowBlur = size * 0.12;
+    // One restrained glow pass, then a crisp pass on top (Requirement 27.15).
+    ctx.shadowColor = withAlpha(c.glow, MARQUEE_GLOW.alpha);
+    ctx.shadowBlur = MARQUEE_GLOW.blur;
     ctx.fillText(text, w / 2, ty);
     ctx.shadowBlur = 0;
+    ctx.shadowColor = "rgba(0,0,0,0)";
+    ctx.fillText(text, w / 2, ty);
     // Sub line in Press Start 2P with drawn stars (the font has no ★ glyph).
     if (sub) {
       const px = Math.round(h * 0.065);

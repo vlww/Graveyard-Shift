@@ -3,6 +3,8 @@ import fc from "fast-check";
 import {
   BEZEL,
   JOYSTICK_MAX_TILT,
+  MARQUEE,
+  MARQUEE_GLOW,
   PANEL,
   SCREEN,
   SIDE_PROFILE,
@@ -130,5 +132,14 @@ describe("panel layout (Requirement 26)", () => {
   it("fire-only FIRE cap is 0.022 m and fits inside its ring", () => {
     expect(PANEL_FIRE_ONLY.capRadius).toBe(0.022);
     expect(PANEL_FIRE_ONLY.ringRadius).toBeGreaterThan(PANEL_FIRE_ONLY.capRadius);
+  });
+});
+
+describe("marquee glow (Requirement 27.14-27.15)", () => {
+  it("uses emissive 1.15 and one restrained glow pass", () => {
+    expect(MARQUEE.emissiveIntensity).toBe(1.15);
+    expect(MARQUEE_GLOW.blur).toBe(14);
+    expect(MARQUEE_GLOW.alpha).toBeLessThanOrEqual(0.55);
+    expect(MARQUEE_GLOW.alpha).toBeGreaterThan(0);
   });
 });

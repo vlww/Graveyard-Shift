@@ -10,6 +10,12 @@ import {
   pulseFactor,
   pulseIntensityScale,
   tintToward,
+  tintTowardTwo,
+  PULSE_COLOR_MIX,
+  PULSE_WHITE_MIX,
+  PULSE_WHITE_HEX,
+  PULSE_COLOR_HEX,
+  PULSE_INTENSITY_GAIN,
   EDGE_GAIN,
   edgeIntensity,
   screenIntensity,
@@ -219,6 +225,49 @@ describe("edgeIntensity (Edge_Lights)", () => {
         expect(Number.isFinite(v)).toBe(true);
         expect(v).toBeGreaterThanOrEqual(0);
       }),
+    );
+  });
+});
+
+describe("tintTowardTwo (Room_Pulse, Requirement 27.10)", () => {
+  const WHITE = { r: 1, g: 0.88, b: 0.79 };
+  const RED = { r: 1, g: 0.04, b: 0.02 };
+  it("uses 20% warm white + 8% red at full pulse, x1.15 over 0.25 s", () => {
+    expect(PULSE_WHITE_HEX).toBe(0xfff1e6);
+    expect(PULSE_COLOR_HEX).toBe(0xff3b2a);
+    expect(PULSE_WHITE_MIX).toBe(0.2);
+    expect(PULSE_COLOR_MIX).toBe(0.08);
+    expect(PULSE_INTENSITY_GAIN).toBe(0.15);
+    expect(PULSE_DURATION).toBe(0.25);
+    const out = tintTowardTwo({ r: 0, g: 0, b: 0 }, WHITE, RED, 1, { r: 0, g: 0, b: 0 });
+    expect(out.r).toBeCloseTo(0.2 * 1 + 0.08 * 1);
+    expect(out.g).toBeCloseTo(0.2 * 0.88 + 0.08 * 0.04);
+    expect(out.b).toBeCloseTo(0.2 * 0.79 + 0.08 * 0.02);
+    const base = { r: 0.3, g: 0.2, b: 0.6 };
+    expect(tintTowardTwo(base, WHITE, RED, Number.NaN, { r: 9, g: 9, b: 9 })).toEqual(base);
+    // Aliasing out = base works.
+    const a = { r: 0, g: 0, b: 0 };
+    tintTowardTwo(a, WHITE, RED, 1, a);
+    expect(a.r).toBeCloseTo(0.28);
+  });
+  // Feature: graveyard-shift, Property 16: Two-target pulse tint is a convex blend
+  // **Validates: Requirements 27.10**
+  it("Property 16: each channel stays between the min and max of base, white and red; identity at 0", () => {
+    const unit = fc.double({ min: 0, max: 1, noNaN: true });
+    const rgb = fc.record({ r: unit, g: unit, b: unit });
+    fc.assert(
+      fc.property(rgb, rgb, rgb, fc.oneof(fc.double({ min: -1, max: 2, noNaN: true }), anyNumber), (base, white, red, f) => {
+        const out = tintTowardTwo(base, white, red, f, { r: 0, g: 0, b: 0 });
+        for (const k of ["r", "g", "b"] as const) {
+          const lo = Math.min(base[k], white[k], red[k]);
+          const hi = Math.max(base[k], white[k], red[k]);
+          expect(Number.isFinite(out[k])).toBe(true);
+          expect(out[k]).toBeGreaterThanOrEqual(lo - 1e-12);
+          expect(out[k]).toBeLessThanOrEqual(hi + 1e-12);
+        }
+        expect(tintTowardTwo(base, white, red, 0, { r: 0, g: 0, b: 0 })).toEqual(base);
+      }),
+      { numRuns: 200 },
     );
   });
 });

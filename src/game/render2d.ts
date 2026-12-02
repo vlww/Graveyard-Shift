@@ -142,9 +142,13 @@ function gradientsFor(ctx: CanvasRenderingContext2D): GradientCache {
   return cache;
 }
 
-/** Title gradient stops (yellow at top -> orange at the base), matching 04. */
-const TITLE_TOP = "#ffe08a";
-const TITLE_BOTTOM = "#ff5a12";
+/**
+ * Title gradient stops (yellow at top -> orange at the base), matching 04.
+ * Requirement 27.16: slightly darker than before (#ffe08a / #ff5a12) so the
+ * letters stay below the bloom threshold's worst push.
+ */
+export const TITLE_TOP = "#ffd27a";
+export const TITLE_BOTTOM = "#e8500f";
 
 // -- Renderer factory --------------------------------------------------------
 
@@ -470,10 +474,12 @@ function drawMoon(g: CanvasRenderingContext2D): void {
   const my = 54;
   const r = 20;
 
-  // Soft outer glow (large faint radial halo).
+  // Soft outer glow (large faint radial halo). Requirement 27.22: glow and
+  // disc lowered one step at checkpoint 24.7 (was 0.55 / 0.22, disc #f2fff2 ->
+  // #a8dcb8) so the disc keeps its outline inside the bloom.
   const glow = g.createRadialGradient(mx, my, r * 0.4, mx, my, r * 4.2);
-  glow.addColorStop(0, "rgba(210,255,225,0.55)");
-  glow.addColorStop(0.35, "rgba(170,230,195,0.22)");
+  glow.addColorStop(0, "rgba(210,255,225,0.38)");
+  glow.addColorStop(0.35, "rgba(170,230,195,0.15)");
   glow.addColorStop(1, "rgba(120,200,160,0)");
   g.fillStyle = glow;
   g.beginPath();
@@ -489,9 +495,9 @@ function drawMoon(g: CanvasRenderingContext2D): void {
     my,
     r,
   );
-  disc.addColorStop(0, "#f2fff2");
-  disc.addColorStop(0.7, "#d6f5df");
-  disc.addColorStop(1, "#a8dcb8");
+  disc.addColorStop(0, "#e2f5e4");
+  disc.addColorStop(0.7, "#c6e6cf");
+  disc.addColorStop(1, "#9ccfac");
   g.fillStyle = disc;
   g.beginPath();
   g.arc(mx, my, r, 0, Math.PI * 2);

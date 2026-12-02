@@ -35,8 +35,9 @@
  * face and its light dim together. `Cabinet.setFrame()` leaves the hero
  * marquee alone (it still drives dead machines, whose base is 0).
  *
- * Room_Pulse (Requirement 24): `pulse()` on an enemy hit or kill briefly
- * shifts the screen lights 25% toward #ff3b2a and raises them 15%, decaying
+ * Room_Pulse (Requirements 24, 27.10-27.12): `pulse()` on an enemy hit or
+ * kill briefly shifts the screen lights 20% toward warm white #fff1e6 plus 8%
+ * toward #ff3b2a and raises them 15%, decaying
  * over 0.25 s. It is applied in `update()` after sampling and smoothing, into
  * `displayColor` / `displayIntensity`; the smoothed state is never written by
  * the tint, so pulses cannot accumulate. Any screen-driven light (rectArea,
@@ -52,8 +53,8 @@ import type { Cabinet } from "./cabinet";
 import { MARQUEE, SCREEN } from "./cabinetParts";
 import {
   PULSE_COLOR_HEX,
-  PULSE_COLOR_MIX,
   PULSE_DURATION,
+  PULSE_WHITE_HEX,
   createMarqueeFlicker,
   edgeIntensity,
   pulseFactor,
@@ -61,7 +62,7 @@ import {
   screenIntensity,
   smoothFactor,
   smoothToward,
-  tintToward,
+  tintTowardTwo,
   type MarqueeFlicker,
 } from "./screenLightMath";
 
@@ -91,6 +92,16 @@ export interface ScreenLights {
    * `gain * displayIntensity`.
    */
   readonly displayIntensity: number;
+  /**
+   * Smoothed screen color (linear) before the Room_Pulse tint. Read-only;
+   * the Screen_Halo colors its glow with it (Requirement 27.2).
+   */
+  readonly glowColor: THREE.Color;
+  /**
+   * Smoothed screen intensity `I` (luminance x boot, smoothed, x power),
+   * before the Room_Pulse scale. Read-only; drives the Screen_Halo level.
+   */
+  readonly glowIntensity: number;
   /** Current Room_Pulse factor in [0, 1] (1 right after `pulse()`). */
   readonly pulseLevel: number;
   /** Restart the Room_Pulse (enemy hit or kill). Retriggers restart, never stack. */
@@ -122,6 +133,8 @@ export const MARQUEE_LIGHT = {
 
 /** #ff3b2a in the linear working space, converted once at module load. */
 const PULSE_RED_LINEAR = new THREE.Color(PULSE_COLOR_HEX);
+/** #fff1e6 in the linear working space, converted once at module load. */
+const PULSE_WHITE_LINEAR = new THREE.Color(PULSE_WHITE_HEX);
 
 function clamp01(v: number): number {
   return Number.isFinite(v) ? (v < 0 ? 0 : v > 1 ? 1 : v) : 0;
@@ -206,6 +219,7 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
   let pulseLevel = 0;
   const displayColor = new THREE.Color(1, 1, 1);
   let displayIntensity = 0;
+  let glowIntensity = 0;
 
   const update = (sample: ScreenSample, power: number, bootLight: number, dt: number): void => {
     const k = smoothFactor(dt);
@@ -218,6 +232,7 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     if (!(curI >= 0)) curI = 0;
     const p = clamp01(power);
     const litI = curI * p;
+    glowIntensity = litI;
     const c = sample.color;
     cur.r = clamp01(smoothToward(cur.r, c.r, k));
     cur.g = clamp01(smoothToward(cur.g, c.g, k));
@@ -232,7 +247,7 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     pulseFresh = false;
     pulseRemaining = Math.max(0, pulseRemaining - d);
     pulseLevel = pulseFactor(pulseRemaining);
-    tintToward(cur, PULSE_RED_LINEAR, PULSE_COLOR_MIX * pulseLevel, displayColor);
+    tintTowardTwo(cur, PULSE_WHITE_LINEAR, PULSE_RED_LINEAR, pulseLevel, displayColor);
     displayIntensity = litI * pulseIntensityScale(pulseLevel);
 
     rectArea.color.copy(displayColor);
@@ -263,6 +278,10 @@ export function createScreenLights(cabinet: Cabinet, scene: THREE.Object3D): Scr
     edgeRight,
     flicker,
     displayColor,
+    glowColor: cur,
+    get glowIntensity() {
+      return glowIntensity;
+    },
     get displayIntensity() {
       return displayIntensity;
     },

@@ -29,7 +29,7 @@ describe("capPixelRatio", () => {
 
 describe("post-processing configuration", () => {
   it("uses the brief's bloom and film parameters", () => {
-    expect(BLOOM).toEqual({ strength: 0.55, radius: 0.65, threshold: 0.82 });
+    expect(BLOOM).toEqual({ strength: 0.55, radius: 0.65, threshold: 0.9 });
     expect(FilmShader.uniforms.grain.value).toBe(FILM.grain);
     expect(FILM.grain).toBe(0.035);
     expect(FilmShader.uniforms.vignetteEdge.value).toBe(0.45);

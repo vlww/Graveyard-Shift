@@ -244,7 +244,7 @@ are optional and may be skipped for a faster MVP.
 
 ## User-requested changes (post-v1)
 
-Tasks 20-24 implement the three user-requested changes (Requirements 24-26).
+Tasks 20-23 implement the three user-requested changes (Requirements 24-26).
 These come from the brief's author and override the brief where they conflict
 (brief §4 panel, §8 kill flash, §12 light list, and the three-button reference
 screenshots). Tasks 1-19 are complete and must not be renumbered or unchecked.
@@ -324,6 +324,53 @@ screenshots). Tasks 1-19 are complete and must not be renumbered or unchecked.
 - [x] 23. Final checkpoint - post-v1 changes green
   - Ensure all unit and property tests pass and the production build succeeds (`npm test`, `npm run build`), ask the user if questions arise.
 
+Task 24 implements the playtest fixes from `docs/feature-brief-2.md` §0
+(Requirement 27, design "Playtest fixes (feature brief 2 §0)"). It must be
+finished and committed before any later work from that brief (§1-§8, not yet
+specified). Tasks 1-23 stay as they are.
+
+- [x] 24. Playtest fixes (feature brief 2 §0)
+  - [~] 24.1 Replace the image halo with a featureless glow
+    - `src/crt/haloMath.ts`: add `GLOW_NEAR_WIDTH 0.08`, `GLOW_FAR_WIDTH 0.25`, `GLOW_FAR_WEIGHT 0.15`, `GLOW_ATTRACT_GAIN 0.35`, `GLOW_GAIN`, `GLOW_MAX 4`, `glowFalloff`, `glowViewGain`, `glowLevel` (NaN/Infinity -> 0, clamped); remove `haloFalloff` and `haloSampleUv`
+    - `src/crt/screenHalo.ts`: delete the texture uniform, the 40x30 canvas, and `refresh()`; fragment computes `sdRoundRect` + the two-part falloff, returns 0 for `d <= 0` (and NaN), multiplies `uColor * uLevel`, clamps to `[0, GLOW_MAX]`; plane `0.97 x 0.855` at `z = +1.5 mm`, additive, `depthWrite false`, `depthTest` on; `setFrame(color, intensity, playProgress)` copies into existing uniforms (no allocation)
+    - `src/scene/screenLight.ts`: expose read-only `glowColor` (smoothed color before the pulse tint) and `glowIntensity` (smoothed `I`); keep the Edge_Lights unchanged
+    - `src/main.ts`: build the halo without the game canvas, drop the `refresh()` call, call `halo.setFrame(lights.glowColor, lights.glowIntensity, rig.playProgress)` each frame
+    - Add a unit test that the halo material has no texture uniform and the fragment source has no `texture2D`/`texture(` call
+    - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.6, 27.7, 27.8, 27.9_
+  - [~] 24.2 Write property test for the two-part glow falloff
+    - **Property 14: Two-part glow falloff in [0, 1], finite, zero inside, non-increasing**
+    - Replace the Property 12 `haloFalloff` tests in `src/crt/haloMath.test.ts`; generators include points inside/outside the opening, NaN and ±Infinity coordinates, intensities, and Play_Progress values; at least 100 runs
+    - **Validates: Requirements 27.2, 27.3, 27.4, 27.5, 27.6, 27.7**
+  - [~] 24.3 Change the kill pulse to mostly warm white with a hint of red
+    - `src/scene/screenLightMath.ts`: add `PULSE_WHITE_HEX 0xfff1e6`, `PULSE_WHITE_MIX 0.20`, set `PULSE_COLOR_MIX` to 0.08, add `tintTowardTwo` (convex blend, NaN f -> identity, may alias `out`); keep `PULSE_INTENSITY_GAIN 0.15` and `PULSE_DURATION 0.25`
+    - `src/scene/screenLight.ts`: convert `#fff1e6` to linear once at load; replace the `tintToward` call with `tintTowardTwo` into the reused scratch color; leave the marquee light, decay, and `playerHit` path unchanged
+    - Add a fast-check test in `src/scene/screenLightMath.test.ts`: **Property 16: Two-target pulse tint is a convex blend** (validates Requirement 27.10), at least 100 runs; keep the existing Property 10 test green
+    - _Requirements: 27.10, 27.11, 27.12, 27.13_
+  - [~] 24.4 Restrain the marquee, the attract title, and the other emissives
+    - `src/scene/cabinetParts.ts`: `MARQUEE.emissiveIntensity` 1.9 -> 1.15; add `MARQUEE_GLOW = { blur: 14, alpha: 0.55 }`
+    - `src/scene/cabinet.ts`: draw the marquee title with one glow pass (`shadowBlur = MARQUEE_GLOW.blur`, glow color at `MARQUEE_GLOW.alpha`) then one crisp pass with `shadowBlur = 0`
+    - `src/game/render2d.ts`: export `TITLE_TOP = "#ffd27a"` and `TITLE_BOTTOM = "#e8500f"`
+    - With the new bloom threshold from 24.6, check the EXIT sign (`room.ts` `baseEmissiveIntensity`), coin slots (`COIN_SLOT_EMISSIVE`), lit buttons (`FIRE_LIT_EMISSIVE`, `PULSE_EMISSIVE`), and the game-screen moon (`render2d.ts`) in both views; lower any that blooms into a blob by the smallest step that restores a visible outline, and record the values in the design under "Tuned at checkpoint 24.7"
+    - Add unit tests for the constants (`MARQUEE.emissiveIntensity`, `MARQUEE_GLOW`, `TITLE_TOP`, `TITLE_BOTTOM`)
+    - _Requirements: 27.14, 27.15, 27.16, 27.21, 27.22_
+  - [~] 24.5 Add the soft-knee highlight compression to the CRT shader
+    - New pure `src/crt/toneMath.ts`: `KNEE 0.8`, `KNEE_CEILING 1.25`, `softKnee`, `softKneeScale` (non-finite/negative input -> 0)
+    - `src/crt/crtMaterial.ts`: just before the existing `clamp(col, 0.0, 8.0)`, clamp `col` to `>= 0`, take the brightest channel `m`, and above the knee scale all channels by `softKnee(m) / m`, using the same constants (interpolated from `toneMath.ts`)
+    - Add a fast-check test in `src/crt/toneMath.test.ts`: **Property 15: Soft knee is identity below the knee, monotone, bounded, finite** (validates Requirements 27.17, 27.18), at least 100 runs, generators including negative, NaN, and ±Infinity values
+    - _Requirements: 27.17, 27.18_
+  - [~] 24.6 Raise the bloom threshold and cap the play-view bloom
+    - `src/scene/glowMath.ts`: add `BLOOM_THRESHOLD = 0.9`; set `BLOOM_PLAY` to `{ strength: 0.6, radius: 0.7 }`; keep `BLOOM_ATTRACT` 0.55 / 0.65 and `bloomForProgress` unchanged
+    - `src/scene/renderer.ts`: read the threshold from `BLOOM_THRESHOLD` for the UnrealBloomPass and keep it fixed in `setBloomBlend`
+    - Update the Property 13 test in `src/scene/glowMath.test.ts` to the new bounds (strength `<= 0.6`, radius `<= 0.7`) and add a unit test that `BLOOM_THRESHOLD === 0.9`
+    - _Requirements: 27.19, 27.20_
+  - [~] 24.7 Checkpoint - compare the playtest fixes against reference
+    - Capture before/after shots (`shots/24-before-*`, `shots/24-after-*`) of the attract view and the close-up play view, including enemies entering at the top and sides
+    - Confirm that no sprite, text, or shape appears outside the screen; that the bezel and the dark space around the screen glow softly in the screen color, mainly in the play view; and that the picture is not hazier than before, against `docs/reference/02-play-night1-ghosts.png` and `docs/reference/03-play-night1-bats.png`
+    - Confirm that an enemy kill reads as a brief bright, slightly warm flash of the room light (not a red alarm) and that a player hit still gives the strong red flash, glitch, and brownout
+    - Confirm that every letter of "GRAVEYARD SHIFT" on the marquee and on the attract screen is readable with a restrained glow, no brighter than `docs/reference/01-attract-row.png` and `docs/reference/04-attract-title.png`, and that the EXIT sign, coin slots, lit buttons, and game-screen moon keep visible outlines
+    - Record the final tuned values in the design under "Tuned at checkpoint 24.7"; ensure `npm test` and `npm run build` pass; ask the user if it does not match
+    - _Requirements: 27.5, 27.7, 27.13, 27.21, 27.22, 27.23_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Task 17
@@ -385,7 +432,10 @@ screenshots). Tasks 1-19 are complete and must not be renumbered or unchecked.
     { "id": 39, "tasks": ["20.7"] },
     { "id": 40, "tasks": ["21.8"] },
     { "id": 41, "tasks": ["20.8", "21.9", "22.6"] },
-    { "id": 42, "tasks": ["23"] }
+    { "id": 42, "tasks": ["23"] },
+    { "id": 43, "tasks": ["24.1", "24.5", "24.6"] },
+    { "id": 44, "tasks": ["24.2", "24.3", "24.4"] },
+    { "id": 45, "tasks": ["24.7"] }
   ]
 }
 ```

@@ -37,7 +37,14 @@ export const BODY_WIDTH = SIDE_INNER_X * 2;
 export const LAMINATE = { color: 0x0c0a10, roughness: 0.42 } as const;
 export const T_MOLDING = { color: 0xff6a1a, roughness: 0.32 } as const;
 
-export const MARQUEE = { width: 0.6, height: 0.206, y: 1.74, z: 0.2315, emissiveIntensity: 1.9 } as const;
+/** Requirement 27.14: hero marquee emissive 1.15 (was 1.9) so the title keeps crisp edges. */
+export const MARQUEE = { width: 0.6, height: 0.206, y: 1.74, z: 0.2315, emissiveIntensity: 1.15 } as const;
+/**
+ * Glow baked into the marquee canvas (Requirement 27.15): one glow pass with
+ * `shadowBlur = blur` canvas pixels (1024 x 352 canvas; was about 30) and the
+ * glow color at opacity `alpha`, then one crisp fill with no shadow.
+ */
+export const MARQUEE_GLOW = { blur: 14, alpha: 0.55 } as const;
 
 export const BEZEL = {
   position: [0, 1.35, 0.1475] as const,

@@ -980,6 +980,9 @@ BEGIN
 END
 ```
 
+> **Tint superseded by Fix D.2 (Requirement 27.10):** `tintToward(..., 0.25 f)`
+> becomes `tintTowardTwo` (0.20 f toward `#fff1e6`, 0.08 f toward `#ff3b2a`).
+
 **Preconditions:** `dt ≥ 0`; `RED_LINEAR` is `#ff3b2a` converted once to linear
 at module load. **Postconditions:** `f ∈ [0,1]`; `f = 0` once 0.25 s have
 passed since the last `pulse()`; the smoothed state (`curColor`,
@@ -1074,6 +1077,11 @@ camera toggle and the game-over return to attract use the same path.
 is unchanged; the bloom increase is +0.15 strength with threshold 0.82 kept, so
 only the already-bright CRT and marquee bloom more. Gains are tuned against
 `02`/`03` at checkpoint 21.6 with before/after shots.
+> **Partly superseded by "Playtest fixes (feature brief 2 §0)"
+> (Requirement 27):** the halo no longer samples the game image, and the bloom
+> threshold and play-view values below are replaced. See "Tuning-deviation
+> notes superseded by these fixes".
+
 **Tuned at checkpoint 21.9** (before/after shots `shots/21-before-*` /
 `shots/21-after-*`, close-up `?cam=0.10,1.53,1.12,0.02,1.27,0.12` and the
 settled glide):
@@ -1138,10 +1146,264 @@ the same place as the green button on the dead machines.
 | `pokeKillFlash`, `decayKillFlash`, `killFlashAlpha` | `src/game/killFlash.ts` | `killFlash.test.ts` |
 | `pulseFactor`, `tintToward`, `pulseIntensityScale` | `src/scene/screenLightMath.ts` | `screenLightMath.test.ts` |
 | `edgeIntensity` (`EDGE_GAIN × I`, guarded) | `src/scene/screenLightMath.ts` | `screenLightMath.test.ts` |
-| `sdRoundRect`, `haloFalloff`, `haloSampleUv` | `src/crt/haloMath.ts` | `haloMath.test.ts` |
+| `sdRoundRect` (`haloFalloff`, `haloSampleUv` removed by Fix D.1) | `src/crt/haloMath.ts` | `haloMath.test.ts` |
 | `stepPlayProgress` | `src/scene/cameraMath.ts` | `cameraMath.test.ts` |
 | `bloomForProgress` | `src/scene/glowMath.ts` | `glowMath.test.ts` |
 | `pulseOrderFor`, `attractPulse` | `src/scene/cabinetParts.ts` | `cabinetParts.test.ts` |
+
+## Playtest fixes (feature brief 2 §0)
+
+`docs/feature-brief-2.md` §0 lists three problems the owner found playing the
+build after tasks 1–23. Requirement 27 captures them; task 24 implements them.
+Only §0 is in scope here. §1–§8 of that brief (creeping darkness, the
+`src/atmosphere/config.ts` file, etc.) will be specified in a later pass.
+
+```mermaid
+graph LR
+  SL[screenLight.update] -->|smoothed color, I| HALO[screenHalo.setFrame]
+  RIG[camera rig playProgress] --> HALO
+  RIG --> BLOOM[renderer.setBloomBlend, threshold 0.9, play cap 0.6/0.7]
+  HALO -->|glowFalloff two-part, no texture| ADD[additive plane around opening]
+  SIM[kill / skullHit] --> PULSE[lights.pulse]
+  PULSE -->|20% warm white + 8% red, x1.15, 0.25 s| SL
+  R2D[render2d title #ffd27a -> #e8500f] --> CRT[crtMaterial soft knee 0.8 -> 1.25]
+  CAB[cabinet marquee emissive 1.15, blur 14] --> BLOOM
+  CRT --> BLOOM
+```
+
+### Fix D.1 — featureless screen glow (Requirement 27.1–27.9)
+
+**Problem.** The Change B halo sampled a 40×30 copy of the game canvas, so
+enemies entering at the top and sides appeared as smeared ghosts on the bezel.
+
+**Components touched:** `src/crt/haloMath.ts` (new two-part falloff, view gain,
+level), `src/crt/screenHalo.ts` (no texture; new `setFrame` signature),
+`src/main.ts` (wiring), `src/scene/screenLight.ts` (expose the smoothed color
+and intensity read-only).
+
+```typescript
+// src/crt/haloMath.ts (pure; mirrors the GLSL)
+export const GLOW_NEAR_WIDTH = 0.08;   // m, near falloff reaches 0
+export const GLOW_FAR_WIDTH = 0.25;    // m, far falloff reaches 0
+export const GLOW_FAR_WEIGHT = 0.15;   // share of the far part at the edge
+export const GLOW_ATTRACT_GAIN = 0.35; // Glow_View_Gain at Play_Progress 0
+export const GLOW_GAIN = 0.25;         // scales I (≈ 0.35..6) into halo units; tuned at 24.7 (was 0.12)
+export const GLOW_MAX = 4;             // output clamp
+// sdRoundRect unchanged. haloFalloff and haloSampleUv are removed with the texture path.
+export function glowFalloff(d: number): number;
+//   d not > 0 (incl. NaN) -> 0
+//   near = smooth(1 - d / GLOW_NEAR_WIDTH); far = smooth(1 - d / GLOW_FAR_WIDTH)
+//   smooth(t) = t' * t' with t' = clamp(t, 0, 1)
+//   return (1 - GLOW_FAR_WEIGHT) * near + GLOW_FAR_WEIGHT * far       // = 1 at d -> 0+
+export function glowViewGain(p: number): number;
+//   q = clamp(p, 0, 1) (NaN -> 0); GLOW_ATTRACT_GAIN + (1 - GLOW_ATTRACT_GAIN) * q
+export function glowLevel(intensity: number, p: number): number;
+//   finite, >= 0: clamp(finiteOr(intensity, 0), 0, ∞) * GLOW_GAIN * glowViewGain(p), capped at GLOW_MAX
+
+// src/crt/screenHalo.ts
+export interface ScreenHalo {
+  mesh: THREE.Mesh;
+  setFrame(color: THREE.Color, intensity: number, playProgress: number): void; // copies into uniforms
+}
+export function createScreenHalo(): ScreenHalo;   // no game-canvas argument, no refresh()
+
+// src/scene/screenLight.ts additions
+export interface ScreenLights { /* ... */ readonly glowColor: THREE.Color; readonly glowIntensity: number }
+// glowColor is the smoothed screen color (before the Room_Pulse tint);
+// glowIntensity is the smoothed I (already includes power × bootLight).
+```
+
+```pascal
+ALGORITHM glowFragment(p, uColor, uLevel)          // p = plane-local metres
+BEGIN
+  d    ← sdRoundRect(p, halfSize = (0.235, 0.1775), r = 0.02)   // > 0 outside the opening
+  IF NOT (d > 0) THEN RETURN vec3(0)                             // zero inside (27.3), NaN-safe
+  near ← clamp(1 - d / 0.08, 0, 1);  near ← near * near
+  far  ← clamp(1 - d / 0.25, 0, 1);  far  ← far * far
+  w    ← (1 - 0.15) * near + 0.15 * far                          // Glow_Falloff ∈ [0,1]
+  col  ← max(uColor, 0) * uLevel * w                             // uLevel = glowLevel(I, playProgress)
+  RETURN clamp(col, 0, GLOW_MAX)
+END
+```
+
+**Preconditions:** `uColor` is the smoothed screen color (finite; the light
+update already guards NaN); `uLevel = glowLevel(I, playProgress)` is computed on
+the CPU, so the shader receives a finite value. **Postconditions:** output is 0
+for every `d ≤ 0`; `w` is 1 as `d → 0⁺`, ≤ 0.15 for `d ≥ 0.08`, 0 for
+`d ≥ 0.25`, and non-increasing in `d` (both parts are non-increasing and the
+weights are non-negative).
+
+**Geometry.** The plane grows to `(0.47 + 2·0.25) × (0.355 + 2·0.25)` =
+0.97 × 0.855 m, still at `z = +1.5 mm` in the bezel group, so the far part
+extends past the 0.62 × 0.484 bezel over the side-panel fronts and into the
+dark air. `depthTest` stays on, so the side panels and marquee housing occlude
+the parts behind them; `depthWrite: false`, `AdditiveBlending`, `toneMapped:
+true`. The texture uniform, the 40×30 canvas, and the per-sampler-tick
+`refresh()` are deleted, which also removes one canvas copy per two frames.
+Draw calls are unchanged (one plane).
+
+**Edge_Lights** stay as in Change B (Requirement 27.8).
+
+### Fix D.2 — kill pulse mostly white (Requirement 27.10–27.13)
+
+**Components touched:** `src/scene/screenLightMath.ts`, `src/scene/screenLight.ts`.
+
+```typescript
+// src/scene/screenLightMath.ts
+export const PULSE_WHITE_HEX = 0xfff1e6;
+export const PULSE_WHITE_MIX = 0.20;
+export const PULSE_COLOR_HEX = 0xff3b2a;  // unchanged
+export const PULSE_COLOR_MIX = 0.08;      // was 0.25
+export const PULSE_INTENSITY_GAIN = 0.15; // unchanged; PULSE_DURATION 0.25 unchanged
+export function tintTowardTwo(
+  base: RgbLinear, white: RgbLinear, red: RgbLinear, f: number, out: RgbLinear,
+): RgbLinear;
+// t = clamp(f, 0, 1) (NaN -> 0); a = PULSE_WHITE_MIX * t; b = PULSE_COLOR_MIX * t
+// out = base + a·(white - base) + b·(red - base)   // per channel; out may alias base
+```
+
+Since `a + b ≤ 0.28 < 1`, the result is a convex blend of `base`, `white`, and
+`red`, so every channel stays between the smallest and largest of the three.
+`screenLight.update` replaces `tintToward(cur, RED, 0.25 f)` with
+`tintTowardTwo(cur, WHITE_LINEAR, RED_LINEAR, f, scratch)`; both target colors
+are converted to linear once at module load. `tintToward` stays exported (still
+unit-tested) but is no longer used by the update. Intensity scaling, decay,
+the marquee light exclusion, and the `playerHit` path are unchanged.
+
+### Fix D.3 — restrained glow on titles and signs (Requirement 27.14–27.23)
+
+**Components touched:** `src/scene/cabinetParts.ts` + `src/scene/cabinet.ts`
+(marquee), `src/game/render2d.ts` (attract title, moon), new pure
+`src/crt/toneMath.ts` + `src/crt/crtMaterial.ts` (Soft_Knee),
+`src/scene/glowMath.ts` + `src/scene/renderer.ts` (bloom), `src/scene/room.ts`
+(EXIT sign) and `src/scene/cabinet.ts` (coin slots, lit buttons) as needed.
+
+**Marquee.** `MARQUEE.emissiveIntensity` 1.9 → 1.15. The title is drawn as one
+glow pass then one crisp pass:
+
+```pascal
+ctx.fillStyle   ← gradient(titleTop, titleBottom)          // marquee colors unchanged
+ctx.shadowColor ← rgba(glow, MARQUEE_GLOW.alpha = 0.55)
+ctx.shadowBlur  ← MARQUEE_GLOW.blur = 14                     // was size·0.35 ≈ 30
+fillText(title)
+ctx.shadowBlur  ← 0
+fillText(title)                                              // sharp edge on top (was a second 0.12·size blur)
+```
+
+`MARQUEE_GLOW = { blur: 14, alpha: 0.55 } as const` lives in `cabinetParts.ts`
+beside `MARQUEE`. The blur is in marquee-canvas pixels at the current canvas
+resolution.
+
+**Attract title.** `render2d.ts` `TITLE_TOP` → `#ffd27a`, `TITLE_BOTTOM` →
+`#e8500f`. The cached gradients pick up the new constants; nothing else changes
+in `drawTitleWord`.
+
+**Soft_Knee** (`src/crt/toneMath.ts`, pure; mirrored in GLSL):
+
+```typescript
+export const KNEE = 0.8;
+export const KNEE_CEILING = 1.25;
+export function softKnee(x: number, knee = KNEE, ceiling = KNEE_CEILING): number;
+// x' = finite and > 0 ? x : 0
+// x' <= knee -> x'
+// else e = x' - knee; c = ceiling - knee; knee + e * c / (c + e)     // C¹ at knee, < ceiling
+export function softKneeScale(peak: number): number;
+// peak' = guarded as above; peak' <= KNEE -> 1; else softKnee(peak') / peak'
+```
+
+```pascal
+// crtMaterial.ts fragment, just before the existing clamp(col, 0, 8)
+col  ← max(col, vec3(0))                      // also maps NaN-producing negatives to 0
+m    ← max(col.r, max(col.g, col.b))
+IF m > KNEE THEN
+  e   ← m - KNEE;  c ← KNEE_CEILING - KNEE
+  col ← col * ((KNEE + e * c / (c + e)) / m)   // same factor on all channels: hue kept
+END IF
+col  ← clamp(col, 0, 8)                       // existing guard
+```
+
+**Postconditions:** identity for peak ≤ 0.8; the compressed peak is continuous
+and strictly increasing in the input peak, with slope 1 at the knee, and
+always < 1.25; the scale factor is in `(0, 1]`. Applying it on the brightest
+channel keeps hue, so the orange title does not drift toward yellow. Midtones
+(the play field, sprites below 0.8) are untouched, so the picture is not
+hazier.
+
+**Bloom.**
+
+```typescript
+// glowMath.ts
+export const BLOOM_THRESHOLD = 0.9;                              // was 0.82
+export const BLOOM_ATTRACT = { strength: 0.55, radius: 0.65 } as const; // unchanged
+export const BLOOM_PLAY    = { strength: 0.6,  radius: 0.7  } as const; // was 0.7 / 0.8 (brief cap)
+// bloomForProgress unchanged; renderer.ts BLOOM.threshold reads BLOOM_THRESHOLD
+```
+
+**Other emissives.** At checkpoint 24.7 the EXIT sign (`room.ts`), the coin-slot
+glow (`coinBase` in `cabinet.ts`), the lit FIRE/start buttons
+(`FIRE_LIT_EMISSIVE` and the attract pulse level), and the game-screen moon
+(`render2d.ts`) are checked from both views. Any that still blooms into a blob
+after the threshold change has its emissive intensity (or drawn moon
+brightness) lowered by the smallest step that restores a visible outline. The
+chosen values are recorded under "Tuned at checkpoint 24.7" below.
+
+**Tuned at checkpoint 24.7** (before/after shots `shots/24-before-*` /
+`shots/24-after-*`: attract at 3 s, close-up
+`?cam=0.10,1.53,1.12,0.02,1.27,0.12` 4.5 s after Enter, natural play view
+14 s / 16.5 s after Enter with the formation entering from the top and
+sides, `24-after-play-close-nohalo` with the halo hidden, and
+`24-after-pulse-off/-on` with `lights.pulse()` held on):
+- `GLOW_GAIN = 0.25` (the 0.12 default was too faint). In play the smoothed
+  `I` is ≈ 0.55–0.65 and the smoothed color is a bright lilac (sRGB ≈
+  `#e0b0ff`), so 0.12 gave `uLevel` ≈ 0.064 and the glow was barely
+  visible. 0.4 washed the printed orange/blue frame lines on the bezel out
+  to lilac. 0.25 (`uLevel` ≈ 0.13) gives a soft lilac glow on the bezel
+  and a faint glow in the dark air past the side panels, with the frame
+  lines still clearly orange and blue.
+- `GLOW_ATTRACT_GAIN = 0.35` (unchanged). In the attract view the glow is a
+  thin rim around the hero screen and adds no visible haze.
+- `GLOW_NEAR_WIDTH 0.08`, `GLOW_FAR_WIDTH 0.25`, `GLOW_FAR_WEIGHT 0.15`,
+  `GLOW_MAX 4`, plane 0.97 × 0.855 m as designed.
+- No sprites, text or shapes appear outside the screen. Before, a ghost at
+  the top-right edge left a green smear on the bezel; after, the bezel shows
+  only the smooth glow. The picture is no hazier than before (the opening
+  gets 0 from the halo).
+- Game-screen moon (`render2d.ts drawMoon`): lowered one step. Outer glow
+  stops 0.55 / 0.22 → 0.38 / 0.15, disc `#f2fff2 / #d6f5df / #a8dcb8` →
+  `#e2f5e4 / #c6e6cf / #9ccfac`. Before, the moon in the play view was a
+  white haze that hid the ghosts over it; after, the disc has a clear edge
+  and enemies over it stay readable.
+- EXIT sign, coin slots (`COIN_SLOT_EMISSIVE 1.6`), lit buttons
+  (`FIRE_LIT_EMISSIVE 2.4`, `PULSE_EMISSIVE 1.4`): unchanged. With threshold
+  0.9 the "25¢" slot labels stay readable and the buttons keep their rings.
+  The EXIT sign is outside both camera frames.
+- Marquee (`emissiveIntensity 1.15`, `MARQUEE_GLOW` blur 14 / alpha 0.55) and
+  attract title (`#ffd27a` → `#e8500f`, Soft_Knee 0.8 / 1.25): every letter
+  of GRAVEYARD SHIFT is crisp on both, with less glow than in references
+  01 and 04.
+- Bloom: threshold 0.9, attract 0.55 / 0.65, play 0.6 / 0.7, as designed.
+- Room_Pulse: with the pulse held at ≈ 0.64 the light color moves from
+  `#ffcce8` to `#ffcde2`, a slightly warmer and brighter white, not red.
+
+### Tuning-deviation notes superseded by these fixes
+
+- Change B "Tuned at checkpoint 21.9": the Screen_Halo bullet (`HALO_WIDTH
+  0.04`, `HALO_GAIN 0.6`, 40×30 texture, `(1 - d/W)²`, plane 0.55 × 0.435) is
+  replaced by Fix D.1 (two-part Glow_Falloff, no texture, plane 0.97 × 0.855).
+- Change B bloom bullet (play 0.7 / 0.8, threshold 0.82) is replaced by Fix D.3
+  (play 0.6 / 0.7, threshold 0.9). The `EDGE_GAIN = 0.4` bullet stands.
+- Change A pulse tint `PULSE_COLOR_MIX 0.25` toward red is replaced by Fix D.2
+  (0.20 toward `#fff1e6` plus 0.08 toward `#ff3b2a`).
+- Requirement 7.3 / task 11.1 marquee emissive 1.9 is replaced by 1.15.
+
+### Pure helpers added or changed by the playtest fixes
+
+| Helper | File | Test file |
+|---|---|---|
+| `glowFalloff`, `glowViewGain`, `glowLevel` (replace `haloFalloff`, `haloSampleUv`) | `src/crt/haloMath.ts` | `haloMath.test.ts` |
+| `tintTowardTwo` | `src/scene/screenLightMath.ts` | `screenLightMath.test.ts` |
+| `softKnee`, `softKneeScale` | `src/crt/toneMath.ts` | `toneMath.test.ts` |
+| `BLOOM_PLAY`, `BLOOM_THRESHOLD` (constants) | `src/scene/glowMath.ts` | `glowMath.test.ts` |
 
 ## Example Usage
 
@@ -1274,23 +1536,70 @@ For all plane points, `haloFalloff(sdRoundRect(...), HALO_WIDTH)` is finite and
 within `[0, 1]`, equals 0 for any point inside the opening (`d ≤ 0`), and
 decreases monotonically with distance outside the opening.
 
+> **Superseded by Property 14 (Requirement 27):** `haloFalloff` is removed with
+> the texture path; task 24.2 replaces this property's test with Property 14.
+
 **Validates: Requirements 25.7, 25.8**
 
 ### Property 13: Bloom blend stays between attract and play values
 
-For all `p`, `bloomForProgress(p)` returns `strength ∈ [0.55, 0.7]` and
-`radius ∈ [0.65, 0.8]`; it equals the attract values at `p ≤ 0` and the play
-values at `p ≥ 1`. For all `p`, `view`, `dt ≥ 0`,
-`stepPlayProgress(p, view, dt) ∈ [0, 1]`.
+For all `p`, `bloomForProgress(p)` returns `strength` between
+`BLOOM_ATTRACT.strength` and `BLOOM_PLAY.strength` and `radius` between
+`BLOOM_ATTRACT.radius` and `BLOOM_PLAY.radius`; it equals the attract values at
+`p ≤ 0` and the play values at `p ≥ 1`. Since Requirement 27.20 this means
+`strength ∈ [0.55, 0.6]` and `radius ∈ [0.65, 0.7]`, so the result never
+exceeds strength 0.6 or radius 0.7 (originally `[0.55, 0.7]` / `[0.65, 0.8]`).
+For all `p`, `view`, `dt ≥ 0`, `stepPlayProgress(p, view, dt) ∈ [0, 1]`.
 
-**Validates: Requirements 25.9, 25.10**
+**Validates: Requirements 25.9, 25.10, 27.20**
+
+### Property 14: Two-part glow falloff in [0, 1], finite, zero inside, non-increasing
+
+For any plane point `(px, py)` (including non-finite coordinates),
+`glowFalloff(sdRoundRect(px, py, 0.235, 0.1775, 0.02))` is finite and within
+`[0, 1]`, and equals 0 whenever the point is inside the opening (`d ≤ 0`) or
+`d` is NaN. For any `0 < d1 ≤ d2`, `glowFalloff(d1) ≥ glowFalloff(d2)`;
+`glowFalloff(d) ≤ GLOW_FAR_WEIGHT` for `d ≥ GLOW_NEAR_WIDTH`;
+`glowFalloff(d) = 0` for `d ≥ GLOW_FAR_WIDTH`; and `glowFalloff(d) → 1` as
+`d → 0⁺`. For any `intensity` and `p` (including NaN and ±Infinity),
+`glowViewGain(p) ∈ [GLOW_ATTRACT_GAIN, 1]` and `glowLevel(intensity, p)` is
+finite and within `[0, GLOW_MAX]`.
+
+**Validates: Requirements 27.2, 27.3, 27.4, 27.5, 27.6, 27.7**
+
+### Property 15: Soft knee is identity below the knee, monotone, bounded, finite
+
+For any `x` (including negative, NaN, and ±Infinity), `softKnee(x)` is finite
+and within `[0, KNEE_CEILING)`; `softKnee(x) = x` for `x ∈ [0, KNEE]`; and for
+any finite `0 ≤ x1 < x2`, `softKnee(x1) ≤ softKnee(x2)`. For any peak,
+`softKneeScale(peak)` is finite and within `(0, 1]`, equal to 1 for
+`peak ≤ KNEE`, and `peak × softKneeScale(peak) < KNEE_CEILING`.
+
+**Validates: Requirements 27.17, 27.18**
+
+### Property 16: Two-target pulse tint is a convex blend
+
+For any linear base color with channels in `[0, 1]` and any `f` (including
+NaN), `tintTowardTwo(base, WHITE, RED, f, out)` returns every channel between
+the smallest and largest of the corresponding `base`, `WHITE`, and `RED`
+channels, equals `base` when `f ≤ 0` or `f` is NaN, and for `f ∈ [0, 1]` equals
+`base + 0.20 f (WHITE − base) + 0.08 f (RED − base)` within floating-point
+tolerance.
+
+**Validates: Requirements 27.10**
 
 Additional **unit tests**: screen-color averaging
 (`srgbToLinear` + largest-channel normalization yields the expected hue for
 known inputs), the text-fitting helper (returns the maximal fitting size,
 never exceeds `maxWidth`), `tintToward` (moves toward `#ff3b2a` by the given
 fraction and is identity at fraction 0), and `pulseOrderFor` (two-slot order
-for `"fire-only"`, four-slot for `"three-button"`).
+for `"fire-only"`, four-slot for `"three-button"`). The playtest fixes add unit
+tests that the Screen_Halo material has no texture uniform and its fragment
+source contains no `texture2D`/`texture(` call (Requirement 27.1), and that the
+tuned constants hold: `MARQUEE.emissiveIntensity = 1.15`, `MARQUEE_GLOW`
+(`blur 14`, `alpha ≤ 0.55`), `TITLE_TOP = "#ffd27a"`, `TITLE_BOTTOM =
+"#e8500f"`, `BLOOM_THRESHOLD = 0.9`, `BLOOM_PLAY = { 0.6, 0.7 }`
+(Requirements 27.14–27.16, 27.19).
 
 ## Error Handling
 
