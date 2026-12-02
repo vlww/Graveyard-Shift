@@ -7,7 +7,7 @@ import { createInitialState } from "./game/state";
 import { step } from "./game/update";
 import { BROWNOUT_TIME, glitchAmount } from "./game/power";
 import type { Phase } from "./game/types";
-import { createKeyboardMouse } from "./input";
+import { createInputSource } from "./input";
 import { createCameraRig, type CameraRig } from "./scene/camera";
 import { createOverlay } from "./overlay";
 import {
@@ -33,6 +33,8 @@ import {
 import { createScreenLights, type ScreenLights } from "./scene/screenLight";
 import { bootLightLevel } from "./crt/barrel";
 import { createAudioEngine } from "./audio/sfx";
+import { createAmbient } from "./audio/ambient";
+import { createAtmosphere, type Atmosphere } from "./scene/atmosphere";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -41,7 +43,9 @@ import { createAudioEngine } from "./audio/sfx";
 // shader (src/crt/crtMaterial.ts). Screen-driven lights (src/scene/screenLight.ts)
 // follow the game image. Input comes from src/input (keyboard + mouse), the
 // camera from the rig (src/scene/camera.ts), and the DOM overlay from
-// src/overlay.ts. Sound effects come from src/audio/sfx.ts (Web Audio, no files).
+// src/overlay.ts. Sound effects come from src/audio/sfx.ts (Web Audio, no files)
+// and the ambient bed from src/audio/ambient.ts. The §9 atmosphere (dead-screen
+// haunts, moon clouds, EXIT buzz, darker corners) is src/scene/atmosphere.ts.
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
 
 // -- Font loading ------------------------------------------------------------
@@ -126,6 +130,8 @@ let hero: Cabinet | null = null;
 let crt: CrtMaterial | null = null;
 let lights: ScreenLights | null = null;
 let sampler: ScreenSampler | null = null;
+/** §9 atmosphere (src/scene/atmosphere.ts); reads room/arcade handles only. */
+let atmosphere: Atmosphere | null = null;
 /** Static ghost-face reflection texture for the CRT glass (brief §8). */
 let ghostTex: THREE.Texture | null = null;
 const cover = sr ? createLoadingCover(document.body) : null;
@@ -168,10 +174,17 @@ if (sr) {
     maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy(),
   });
   sr.scene.add(arcade.group);
+  atmosphere = createAtmosphere({
+    room,
+    arcade,
+    seed: (Date.now() >>> 0) ^ 0x6e1a7,
+    filmUniforms: sr.filmPass.uniforms,
+  });
+  atmosphere.setEnabled(true);
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, rig };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, rig, atmosphere };
   }
 }
 
@@ -202,8 +215,12 @@ const heroFrame: CabinetFrame = { time: 0, power: 1, attract: true, joystick: 0,
 let frameNo = 0;
 /** Latest screen sample (the sampler returns the same object each call). */
 let lastSample: ScreenSample = createScreenSample();
-/** Keyboard + mouse (src/input). A click on `[data-ui]` overlay elements is not a coin. */
-const input = createKeyboardMouse(window);
+/**
+ * Keyboard + mouse + touch (src/input). A click/tap on `[data-ui]` overlay
+ * elements is not a coin. The page container has `touch-action: none`
+ * (index.html) so touches do not scroll or zoom.
+ */
+const input = createInputSource(window);
 /** Overlay chips; "C camera" toggles the rig view. */
 const overlay = sr ? createOverlay(document.body, () => rig.toggleView()) : null;
 /** Phase seen last frame, to detect gameOver -> attract (camera returns). */
@@ -232,10 +249,13 @@ function debugForceGhost(): number | undefined {
  * Every GameEvent from `step` goes to audio.play (the coin sound included).
  */
 const audio = createAudioEngine();
+/** Ambient drone + wind + creaks (brief §9), started with the engine. */
+const ambient = createAmbient(audio);
 function startAudioOnce(): void {
   window.removeEventListener("keydown", startAudioOnce);
   window.removeEventListener("pointerdown", startAudioOnce);
   audio.start();
+  ambient.start();
 }
 window.addEventListener("keydown", startAudioOnce, { passive: true });
 window.addEventListener("pointerdown", startAudioOnce, { passive: true });
@@ -372,6 +392,7 @@ function frame(now: number): void {
       heroFrame.coinFlash = coinFlash;
       hero.setFrame(heroFrame);
     }
+    atmosphere?.update(dt, time);
     rig.update(input.mousePos(), dt, time);
     sr.setTime(time);
     sr.render();

@@ -226,16 +226,16 @@ are optional and may be skipped for a faster MVP.
   - [x] 16.4 Checkpoint - compare the spooky mechanics against reference
     - Trigger a near-dive and a player hit; confirm the ghost reflection and brownout read correctly against `02-play-night1-ghosts.png` (ghost formation / warning) and the overall play mood. Ask the user if it does not match.
 
-- [ ]* 17. OPTIONAL - Section 9 atmosphere (deferred, must not block the core)
-  - [ ]* 17.1 Implement the AtmosphereController in `src/scene/atmosphere.ts`
+- [x]* 17. OPTIONAL - Section 9 atmosphere (deferred, must not block the core)
+  - [x]* 17.1 Implement the AtmosphereController in `src/scene/atmosphere.ts`
     - No-op until enabled; reads existing state only. Every 20-40 s flicker one dead-machine screen with faint static and occasionally a dim ghost face under a second; drift moonlight intensity between 55% and 100%; buzz and briefly flicker off the EXIT sign; darken the room corners beyond base fog
     - _Requirements: 20.1, 20.2, 20.3, 20.5_
-  - [ ]* 17.2 Implement the ambient audio module in `src/audio/ambient.ts`
+  - [x]* 17.2 Implement the ambient audio module in `src/audio/ambient.ts`
     - Optional add-on: two detuned low sines near 55 and 55.7 Hz plus a swelling filtered-noise wind bed and a distant low creak every 25-50 s
     - _Requirements: 20.4_
 
-- [ ]* 18. OPTIONAL - Touch controls (deferred, must not block the core)
-  - [ ]* 18.1 Implement the TouchSource in `src/input/touch.ts`
+- [x]* 18. OPTIONAL - Touch controls (deferred, must not block the core)
+  - [x]* 18.1 Implement the TouchSource in `src/input/touch.ts`
     - Optional `InputSource` with the same interface: left/right thirds move the player, the middle third fires; the core runs without it
     - _Requirements: 21.1, 21.2_
 

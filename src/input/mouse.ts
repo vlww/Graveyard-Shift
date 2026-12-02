@@ -5,6 +5,12 @@
 // element with a `data-ui` attribute, e.g. the "C camera" chip, does not insert
 // a coin. On pointerleave the last position is kept; the camera rig's own lerp
 // smooths any jump when the pointer re-enters.
+//
+// Touch pointers (pointerType "touch") do not move the parallax position, so a
+// finger dragging between touch zones never swings the camera. A touch
+// pointerdown still latches the coin edge here (keeps tap-to-coin working with
+// keyboard/mouse alone); when merged with the touch source the edges are ORed
+// into one poll, so the double latch yields a single insertCoin.
 import type { Vec2 } from "../game/types";
 import { requestCoin, type KeyState } from "./keymap";
 
@@ -39,6 +45,7 @@ interface PointerLike {
   clientY: number;
   button: number;
   isPrimary?: boolean;
+  pointerType?: string;
   target: EventTarget | null;
 }
 
@@ -59,6 +66,7 @@ export function attachMouse(target: EventTarget, state: KeyState, pos: Vec2): ()
   refreshSize();
   const onMove = (e: Event): void => {
     const p = e as unknown as PointerLike;
+    if (p.pointerType === "touch") return;
     normalizePointer(p.clientX, p.clientY, w, h, pos);
   };
   const onDown = (e: Event): void => {

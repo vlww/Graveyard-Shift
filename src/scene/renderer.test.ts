@@ -33,6 +33,8 @@ describe("post-processing configuration", () => {
     expect(FilmShader.uniforms.grain.value).toBe(FILM.grain);
     expect(FILM.grain).toBe(0.035);
     expect(FilmShader.uniforms.vignetteEdge.value).toBe(0.45);
+    // Atmosphere corner darkening is off until the controller enables it.
+    expect(FilmShader.uniforms.cornerDarken.value).toBe(0);
   });
 
   it("film shader guards NaN and clamps its output", () => {

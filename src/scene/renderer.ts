@@ -60,6 +60,8 @@ export const FilmShader = {
     time: { value: 0 },
     grain: { value: FILM.grain as number },
     vignetteEdge: { value: FILM.vignetteEdge as number },
+    /** Extra corner darkening, 0..1; driven by the AtmosphereController. */
+    cornerDarken: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -73,6 +75,7 @@ export const FilmShader = {
     uniform float time;
     uniform float grain;
     uniform float vignetteEdge;
+    uniform float cornerDarken;
     varying vec2 vUv;
 
     // Sin-free hash (stable across GPUs, no precision blow-up at large inputs).
@@ -93,6 +96,10 @@ export const FilmShader = {
       float v = 16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
       v = pow(max(v, 1e-5), 0.25);
       col *= mix(vignetteEdge, 1.0, v);
+      // Corner darkening (atmosphere, brief §9): radial, so it bites in the
+      // corners (d = 1) and barely at the edge midpoints (d ~ 0.71). 0 = off.
+      float d = length(uv - 0.5) * 1.41421356;
+      col *= 1.0 - cornerDarken * smoothstep(0.5, 1.0, d);
 
       // Grain: uniform in [-grain, +grain], re-seeded every frame via time.
       vec2 seed = gl_FragCoord.xy + vec2(fract(time * 7.13), fract(time * 3.71)) * 997.0;

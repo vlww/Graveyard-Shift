@@ -1,0 +1,257 @@
+// Ambient bed (brief §9 "Ambient drone instead of a plain hum"): two detuned
+// low sines (~55 / 55.7 Hz), a slowly swelling filtered-noise wind, and a
+// distant pitch-bent creak every 25-50 s. Web Audio only, no audio files.
+//
+// Everything feeds one bus GainNode that connects into the engine's master via
+// `engine.connectAmbient`, so the cabinet's 3.8 kHz lowpass and compressor
+// apply. Parameters live in the pure `ambientSpec.ts`. If there is no
+// AudioContext, start/stop/setLevel are no-ops. Nothing here throws.
+import type { AudioEngine } from "./sfx";
+import {
+  AMBIENT_NOISE_SECONDS,
+  CREAK,
+  DRONE,
+  FADE_IN,
+  FADE_OUT,
+  WIND,
+  creakDuration,
+  creakGlide,
+  creakPitch,
+  makeRng,
+  nextCreakInterval,
+} from "./ambientSpec";
+
+export interface Ambient {
+  /** Build and start the bed. Call after `engine.start()`. Idempotent while running. */
+  start(): void;
+  /** Fade out, stop all sources, and cancel the creak timer. */
+  stop(): void;
+  /** Overall ambient level, 0..1 (default 1). */
+  setLevel(level: number): void;
+  readonly running: boolean;
+}
+
+export interface AmbientOptions {
+  /** PRNG seed for creak timing/shape and the noise buffer. */
+  seed?: number;
+  /** Timer functions; tests may inject fakes. */
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
+}
+
+export function createAmbient(engine: AudioEngine, opts: AmbientOptions = {}): Ambient {
+  const rng = makeRng(opts.seed ?? (Date.now() >>> 0));
+  const setTimer =
+    opts.setTimer ?? ((fn: () => void, ms: number) => globalThis.setTimeout(fn, ms));
+  const clearTimer =
+    opts.clearTimer ??
+    ((h: unknown) => globalThis.clearTimeout(h as ReturnType<typeof setTimeout>));
+
+  let level = 1;
+  let running = false;
+  let ctx: AudioContext | null = null;
+  let bus: GainNode | null = null;
+  let noise: AudioBuffer | null = null;
+  let sources: AudioScheduledSourceNode[] = [];
+  let nodes: AudioNode[] = [];
+  let timer: unknown = null;
+  const glide: { time: number; freq: number }[] = [];
+
+  function noiseBuffer(c: AudioContext): AudioBuffer {
+    if (noise && noise.sampleRate === c.sampleRate) return noise;
+    const len = Math.max(1, Math.floor(c.sampleRate * AMBIENT_NOISE_SECONDS));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = rng() * 2 - 1;
+    noise = buf;
+    return buf;
+  }
+
+  /** Sine LFO at `hz` with amplitude `depth`, summed into `target`. */
+  function lfo(c: AudioContext, hz: number, depth: number, target: AudioParam, t: number): void {
+    const osc = c.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = hz;
+    const g = c.createGain();
+    g.gain.value = depth;
+    osc.connect(g);
+    g.connect(target);
+    osc.start(t);
+    sources.push(osc);
+    nodes.push(g);
+  }
+
+  function buildDrone(c: AudioContext, out: AudioNode, t: number): void {
+    const g = c.createGain();
+    g.gain.value = DRONE.gainEach;
+    g.connect(out);
+    nodes.push(g);
+    for (const f of DRONE.freqs) {
+      const osc = c.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = f;
+      osc.connect(g);
+      osc.start(t);
+      sources.push(osc);
+    }
+    lfo(c, DRONE.lfoHz, DRONE.lfoDepth, g.gain, t);
+  }
+
+  function buildWind(c: AudioContext, out: AudioNode, t: number): void {
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer(c);
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = WIND.filter;
+    f.frequency.value = WIND.freq;
+    f.Q.value = WIND.q;
+    const g = c.createGain();
+    g.gain.value = WIND.gain;
+    src.connect(f);
+    f.connect(g);
+    g.connect(out);
+    src.start(t);
+    sources.push(src);
+    nodes.push(f, g);
+    lfo(c, WIND.swellHz, WIND.swellDepth, g.gain, t);
+    lfo(c, WIND.freqDriftHz, WIND.freqDriftDepth, f.frequency, t);
+  }
+
+  function creak(): void {
+    const c = ctx;
+    const out = bus;
+    if (!c || !out || c.state !== "running") return;
+    const t0 = c.currentTime + 0.05;
+    const dur = creakDuration(rng());
+    creakGlide(dur, creakPitch(rng()), glide);
+    const buf = noiseBuffer(c);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = CREAK.q;
+    f.frequency.setValueAtTime(glide[0]!.freq, t0);
+    for (let i = 1; i < glide.length; i++) {
+      f.frequency.exponentialRampToValueAtTime(glide[i]!.freq, t0 + glide[i]!.time);
+    }
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(CREAK.gain, t0 + CREAK.attack);
+    g.gain.exponentialRampToValueAtTime(CREAK.floor, t0 + dur);
+    src.connect(f);
+    f.connect(g);
+    g.connect(out);
+    src.onended = () => {
+      src.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+    src.start(t0, rng() * buf.duration * 0.5);
+    src.stop(t0 + dur + 0.05);
+  }
+
+  function scheduleCreak(): void {
+    timer = setTimer(() => {
+      timer = null;
+      if (!running) return;
+      try {
+        creak();
+      } catch {
+        // Never let audio break the game.
+      }
+      if (running) scheduleCreak();
+    }, nextCreakInterval(rng()) * 1000);
+  }
+
+  function teardown(at: number): void {
+    for (const s of sources) {
+      try {
+        s.stop(at);
+      } catch {
+        // Already stopped.
+      }
+    }
+    const b = bus;
+    const ns = nodes;
+    const ss = sources;
+    const last = ss[0];
+    const cleanup = () => {
+      for (const s of ss) s.disconnect();
+      for (const n of ns) n.disconnect();
+      b?.disconnect();
+    };
+    if (last) last.onended = cleanup;
+    else cleanup();
+    sources = [];
+    nodes = [];
+    bus = null;
+  }
+
+  return {
+    get running() {
+      return running;
+    },
+    start(): void {
+      if (running) return;
+      try {
+        const c = engine.context;
+        if (!c || c.state === "closed") return;
+        const b = c.createGain();
+        if (!engine.connectAmbient(b)) return;
+        ctx = c;
+        bus = b;
+        const t = c.currentTime;
+        b.gain.setValueAtTime(0, t);
+        b.gain.linearRampToValueAtTime(level, t + FADE_IN);
+        buildDrone(c, b, t);
+        buildWind(c, b, t);
+        running = true;
+        scheduleCreak();
+      } catch {
+        running = false;
+        try {
+          if (ctx) teardown(ctx.currentTime);
+        } catch {
+          // Ignore.
+        }
+      }
+    },
+    stop(): void {
+      if (!running) return;
+      running = false;
+      try {
+        if (timer !== null) clearTimer(timer);
+      } catch {
+        // Ignore.
+      }
+      timer = null;
+      try {
+        const c = ctx;
+        const b = bus;
+        if (!c || !b) return;
+        const t = c.currentTime;
+        b.gain.cancelScheduledValues(t);
+        b.gain.setValueAtTime(b.gain.value, t);
+        b.gain.linearRampToValueAtTime(0, t + FADE_OUT);
+        teardown(t + FADE_OUT + 0.05);
+      } catch {
+        // Never throw.
+      }
+    },
+    setLevel(v: number): void {
+      level = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : level;
+      try {
+        const c = ctx;
+        const b = bus;
+        if (!running || !c || !b) return;
+        const t = c.currentTime;
+        b.gain.cancelScheduledValues(t);
+        b.gain.setValueAtTime(b.gain.value, t);
+        b.gain.linearRampToValueAtTime(level, t + 0.2);
+      } catch {
+        // Never throw.
+      }
+    },
+  };
+}

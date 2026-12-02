@@ -750,6 +750,30 @@ Changes made while comparing the rendered CRT against the reference images
   `0.24` (0.3 x 0.8) for the whole game over, 0 in attract; smoothed again in
   main (rise 3.5/s, fall 1.2/s) so phase changes fade.
 
+Atmosphere (task 17.1, `src/scene/atmosphere.ts` + pure `atmosphereMath.ts`):
+- **Darker corners via the film pass, not geometry or lights.** The film
+  shader gained a `cornerDarken` uniform (default 0, so the brief's 45%
+  vignette is unchanged when the controller is off). Enabled, the controller
+  sets it to 0.18: `col *= 1 - 0.18 * smoothstep(0.5, 1.0, d)` with
+  `d = |uv - 0.5| * sqrt(2)`, so the corners lose 18% and the edge midpoints
+  ~7%. One extra `length` + `smoothstep` in a pass that already runs. 0.3 was
+  tried first and crushed the floor in the attract view.
+- **Dead-screen haunt reuses the glass material.** Each dead glass material
+  gets `emissiveMap` = a shared 2x2 noise atlas (128x96 cells) and
+  `emissiveIntensity` 0 at creation, so the shader variant is fixed and
+  haunts only move uniforms (intensity, map offset, map swap between two
+  textures of the same kind). The face atlas is the noise at 45% with
+  `drawGhostFace()` (from `src/crt/ghostFace.ts`) added on top, so the face
+  sits under the static in the upper left of the glass, as on the hero.
+  Peak emissive: static 0.07, face 0.2 (0.22 / 0.42 lit the KRAKEN screen
+  like a working TV). Face haunts run 0.7-1.15 s with the face showing only in
+  the middle 70% (< 0.81 s); static-only haunts run 0.3-0.8 s.
+- **EXIT buzz:** 2-4 off pulses over 0.2-0.6 s, every 6-20 s; "off" is 4% of
+  base (a dying tube keeps a faint glow) for both the face emissive and the
+  PointLight. No buzz sound.
+- **Moon:** `base * (0.55 + 0.45 n(t))`, `n` = weighted sines with periods
+  23 / 37 / 59 s.
+
 Screen-driven lighting (task 13.4 / checkpoint 13.5):
 
 - **Screen SpotLight aim: kept at the brief's values** (angle 0.6, penumbra
