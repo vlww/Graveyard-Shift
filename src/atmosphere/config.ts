@@ -333,8 +333,13 @@ export const FIGURE = {
   rimGain: 0.03,
   /** Close breath (play view + station 2 + brownout), once per appearance. */
   breath: {
-    /** Stereo pan (-1 left .. 1 right). */
-    pan: -0.35,
+    /**
+     * Position relative to the listener (m): right (negative = left), up,
+     * forward. Close and slightly left (Requirement 37.7).
+     */
+    offsetRight: -0.35,
+    offsetUp: -0.05,
+    offsetForward: 0.2,
     gain: 0.09,
     /** Inhale / exhale lengths, s. */
     inSeconds: 0.55,
@@ -466,6 +471,68 @@ export const JOYSTICK_TWITCH = {
   durationMax: 0.35,
   /** Chance a twitch immediately repeats. */
   repeatChance: 0.15,
+  /** Pause between a twitch's spring-back and its immediate repeat, s. */
+  repeatGap: 0.06,
+  /** Share of the duration spent snapping out to full tilt (the rest holds). */
+  attackShare: 0.3,
+  /** Spring-back time after the duration (damped swing through 0), s. */
+  springSeconds: 0.26,
+  /** Overshoot past rest, as a fraction of the tilt (negative lobe scale). */
+  overshoot: 0.6,
+  /** Largest possible overshoot fraction (the profile's bound; tests). */
+  overshootMax: 0.11,
+  /** Faint plastic click at the machine (synthesized). */
+  click: {
+    /** Peak gain of the noise tick and the body blip. */
+    gain: 0.09,
+    tickFreq: 2600,
+    tickQ: 2.2,
+    tickSeconds: 0.012,
+    bodyFreq: 1250,
+    bodyEndFreq: 800,
+    bodySeconds: 0.03,
+    /** The body blip's level relative to the tick. */
+    bodyShare: 0.45,
+  },
+} as const;
+
+// -- Positional sound (§7.2, Requirement 37.4-37.7) ---------------------------------
+export const POSITIONAL_AUDIO = {
+  /** The hero machine's speaker, behind the marquee (world meters). */
+  heroSpeaker: [0, 1.6, 0.05] as readonly [number, number, number],
+  /** PannerNode: HRTF, inverse distance. Play view (~1.07 m) ~ unity; wide (~3.2 m) ~ -6 dB. */
+  refDistance: 1.1,
+  rolloffFactor: 0.6,
+  maxDistance: 30,
+  /** Generated impulse response: length, s, decay to -60 dB at its end. */
+  irSeconds: 2.8,
+  /** IR onset fade-in, s (no click at t = 0). */
+  irFadeIn: 0.004,
+  /** One-pole low-pass on the IR: coefficient at the start and at the end (darker tail). */
+  irLowpassStart: 0.55,
+  irLowpassEnd: 0.12,
+  /** Wet mix: wide (attract) view and play view, blended by playProgress. */
+  wetWide: 0.35,
+  wetPlay: 0.15,
+  /** Creaks (design-brief §9) come from somewhere in the dark room (world meters). */
+  creakPositions: [
+    [-3.6, 3.2, -1.1],
+    [3.8, 2.8, -0.9],
+    [-4.5, 1.2, 2.5],
+    [4.2, 3.6, 3.5],
+    [0.6, 3.8, -1.1],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  /** The awake Night_Machine's static hiss at its screen (quiet, follows the static brightness). */
+  hiss: {
+    gain: 0.035,
+    /** Band-pass center and Q (CRT static, under the 3.8 kHz master lowpass). */
+    freq: 3000,
+    q: 0.6,
+    /** Level smoothing time constant, s. */
+    smooth: 0.08,
+    /** Fade on wake/sleep, s. */
+    fade: 0.6,
+  },
 } as const;
 
 // -- Title screen (§3, Requirement 29) ----------------------------------------------

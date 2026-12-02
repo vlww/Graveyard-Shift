@@ -12,6 +12,10 @@
  * - Clouds over the moon: `moon.intensity = base * moonFactor(time)`.
  * - EXIT buzz: the face emissive and the PointLight follow `exitLevel` together.
  * - Darker corners: the film pass's `cornerDarken` uniform (if given).
+ * - Dead joysticks twitch (feature brief 2 §7.1): `updateTwitch` steps the pure
+ *   scheduler (`src/atmosphere/twitch.ts`) and tilts that machine's joystick
+ *   pivot; it returns the machine index on the step a twitch starts so the
+ *   caller can play the click at `joystickWorld(i)`.
  *
  * `update()` allocates nothing. Disabled (the default) it restores every
  * handle to its base value once and then does nothing.
@@ -21,6 +25,12 @@ import * as THREE from "three";
 import { drawGhostFace } from "../crt/ghostFace";
 import type { Arcade } from "./arcade";
 import { mulberry32 } from "./roomTextures";
+import {
+  createTwitchState,
+  forceTwitch as forceTwitchState,
+  releaseTwitch,
+  stepTwitch,
+} from "../atmosphere/twitch";
 import type { Room } from "./room";
 import {
   NOISE_FRAMES,
@@ -63,8 +73,21 @@ export interface Atmosphere {
   forceHaunt(index: number, withFace: boolean, hold?: boolean): void;
   /** Debug: EXIT buzz now; `hold` keeps the sign off until release(). */
   forceExitFlicker(hold?: boolean): void;
-  /** Debug: end held events. */
+  /** Debug: twitch dead joystick `index` now; `hold` keeps it tilted until release(). */
+  forceTwitch(index: number, hold?: boolean): void;
+  /** Debug: end held events (haunt, EXIT, joystick twitch). */
   release(): void;
+  /**
+   * Step the joystick twitches by `dt` (pass simDt: help freezes them) and
+   * tilt the active machine's joystick. Returns the dead-machine index whose
+   * twitch started this step (play the click), or -1. Allocation-free.
+   */
+  updateTwitch(dt: number, night: boolean): number;
+  /** World position of dead machine `index`'s joystick (copied into `target`). */
+  joystickWorld(index: number, target: THREE.Vector3): THREE.Vector3;
+  /** Machine twitching now (-1 = none) and its current tilt magnitude, rad. */
+  readonly twitchIndex: number;
+  readonly twitchTilt: number;
   /**
    * Exclude dead machine `index` from the haunts (-1 = none): the awake
    * Night_Machine (Requirement 35.3) shows its own static instead.
@@ -151,6 +174,19 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
     m.needsUpdate = true;
   }
   const corner = opts.filmUniforms?.["cornerDarken"];
+  const twitch = createTwitchState(seed ^ 0x7e1c4, arcade.dead.length);
+  const sticks = arcade.dead.map((d) => d.cabinet.joystick);
+  const stickWorld = sticks.map((j) => {
+    j.updateWorldMatrix(true, false);
+    return j.getWorldPosition(new THREE.Vector3());
+  });
+  let twitched = -1;
+  function restStick(i: number): void {
+    const j = sticks[i];
+    if (!j) return;
+    j.rotation.x = 0;
+    j.rotation.z = 0;
+  }
   const exit = room.exit;
 
   let enabled = false;
@@ -170,6 +206,8 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
     exit.light.intensity = exit.baseLightIntensity;
     for (let i = 0; i < screens.length; i++) darkenScreen(i);
     lastHaunted = -1;
+    if (twitched >= 0) restStick(twitched);
+    twitched = -1;
     if (corner) corner.value = 0;
   }
 
@@ -212,6 +250,31 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
     forceHaunt(index: number, withFace: boolean, hold = false): void {
       startHaunt(state, index, withFace, hold);
     },
+    forceTwitch(index: number, hold = false): void {
+      forceTwitchState(twitch, index, hold);
+    },
+    updateTwitch(dt: number, night: boolean): number {
+      if (!enabled) return -1;
+      stepTwitch(twitch, dt, night);
+      if (twitched !== twitch.index && twitched >= 0) restStick(twitched);
+      twitched = twitch.index;
+      const j = twitched >= 0 ? sticks[twitched] : undefined;
+      if (j) {
+        j.rotation.x = twitch.tiltX;
+        j.rotation.z = twitch.tiltZ;
+      }
+      return twitch.started;
+    },
+    joystickWorld(index: number, target: THREE.Vector3): THREE.Vector3 {
+      const p = stickWorld[index];
+      return p ? target.copy(p) : target.set(0, 0, 0);
+    },
+    get twitchIndex() {
+      return twitch.index;
+    },
+    get twitchTilt() {
+      return Math.hypot(twitch.tiltX, twitch.tiltZ);
+    },
     forceExitFlicker(hold = false): void {
       startExitBuzz(state, hold);
     },
@@ -220,6 +283,7 @@ export function createAtmosphere(opts: AtmosphereOptions): Atmosphere {
     },
     release(): void {
       releaseHolds(state);
+      releaseTwitch(twitch);
     },
     setSkip(index: number): void {
       const prev = state.hauntIndex;

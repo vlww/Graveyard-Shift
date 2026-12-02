@@ -1,13 +1,11 @@
 // The figure's breath (feature brief 2 §2 optional scare, Requirement 34.8).
 //
 // One quiet, low, close breath: band-passed white noise with an inhale swell
-// and a longer exhale, panned slightly left with a StereoPannerNode. Fully
-// synthesized (no audio files). It joins the engine's master chain through
-// `connectAmbient`, so it shares the cabinet lowpass and compressor.
-//
-// NOTE (task 34, positional sound): this is a plain stereo pan. When the
-// positional-audio pass arrives it may replace the pan with a PannerNode at
-// the figure's station; keep it "close and slightly left" in the play view.
+// and a longer exhale. Fully synthesized (no audio files). Positional sound
+// (§7.2, Requirement 37.7): it plays through an HRTF PannerNode placed close
+// to and slightly left of the listener (FIGURE.breath offsets, in the
+// listener's frame at the moment it starts), via `engine.connectNearListener`,
+// so it joins the room bus and the master chain (cabinet lowpass + compressor).
 //
 // The caller decides WHEN (play view + station 2 + brownout, once per
 // appearance); `play()` only schedules the sound. Nothing here throws.
@@ -56,13 +54,12 @@ export function createBreath(engine: AudioEngine): Breath {
         p.linearRampToValueAtTime(B.gain * 0.2, t0 + B.inSeconds);
         p.linearRampToValueAtTime(B.gain, t0 + B.inSeconds + 0.12);
         p.linearRampToValueAtTime(0, t0 + total);
-        const pan = c.createStereoPanner();
-        pan.pan.value = B.pan;
         src.connect(band);
         band.connect(g);
-        g.connect(pan);
-        if (!engine.connectAmbient(pan)) {
+        const pan = engine.connectNearListener(g, B.offsetRight, B.offsetUp, B.offsetForward);
+        if (!pan) {
           src.disconnect();
+          band.disconnect();
           return;
         }
         src.onended = () => {

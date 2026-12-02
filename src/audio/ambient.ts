@@ -2,10 +2,15 @@
 // low sines (~55 / 55.7 Hz), a slowly swelling filtered-noise wind, and a
 // distant pitch-bent creak every 25-50 s. Web Audio only, no audio files.
 //
+// Positional sound (feature brief 2 §7.2): each creak plays through its own
+// PannerNode at one of the room positions in POSITIONAL_AUDIO.creakPositions
+// (`engine.connectAt`); the drone and wind stay non-positional on the bus.
+//
 // Everything feeds one bus GainNode that connects into the engine's master via
 // `engine.connectAmbient`, so the cabinet's 3.8 kHz lowpass and compressor
 // apply. Parameters live in the pure `ambientSpec.ts`. If there is no
 // AudioContext, start/stop/setLevel are no-ops. Nothing here throws.
+import { POSITIONAL_AUDIO } from "../atmosphere/config";
 import type { AudioEngine } from "./sfx";
 import {
   AMBIENT_NOISE_SECONDS,
@@ -119,8 +124,7 @@ export function createAmbient(engine: AudioEngine, opts: AmbientOptions = {}): A
 
   function creak(): void {
     const c = ctx;
-    const out = bus;
-    if (!c || !out || c.state !== "running") return;
+    if (!c || !bus || c.state !== "running") return;
     const t0 = c.currentTime + 0.05;
     const dur = creakDuration(rng());
     creakGlide(dur, creakPitch(rng()), glide);
@@ -136,16 +140,27 @@ export function createAmbient(engine: AudioEngine, opts: AmbientOptions = {}): A
       f.frequency.exponentialRampToValueAtTime(glide[i]!.freq, t0 + glide[i]!.time);
     }
     const g = c.createGain();
+    // The creak leaves the bus (it plays from its own place in the room), so
+    // the ambient level scales it here.
+    const peak = Math.max(CREAK.floor * 2, CREAK.gain * level);
     g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(CREAK.gain, t0 + CREAK.attack);
+    g.gain.linearRampToValueAtTime(peak, t0 + CREAK.attack);
     g.gain.exponentialRampToValueAtTime(CREAK.floor, t0 + dur);
     src.connect(f);
     f.connect(g);
-    g.connect(out);
+    const spots = POSITIONAL_AUDIO.creakPositions;
+    const spot = spots[Math.min(spots.length - 1, Math.floor(rng() * spots.length))]!;
+    const pan = engine.connectAt(g, spot[0], spot[1], spot[2]);
+    if (!pan) {
+      src.disconnect();
+      f.disconnect();
+      return;
+    }
     src.onended = () => {
       src.disconnect();
       f.disconnect();
       g.disconnect();
+      pan.disconnect();
     };
     src.start(t0, rng() * buf.duration * 0.5);
     src.stop(t0 + dur + 0.05);

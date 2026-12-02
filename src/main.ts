@@ -57,6 +57,8 @@ import { createBreath } from "./audio/breath";
 import { NIGHT_MACHINE } from "./atmosphere/config";
 import { isNightWindow, parseHourOverride } from "./atmosphere/nightWindow";
 import { createNightMachine, type NightMachine } from "./scene/nightMachine";
+import { createJoystickClick } from "./audio/click";
+import { createNightHiss } from "./audio/nightHiss";
 
 // Entry point. Runs the pure sim (`step`), paints the 320x240 game image with
 // the 2D renderer into `gameTex`, and renders the 3D scene through the
@@ -119,6 +121,8 @@ let tendrils3d: Tendrils3d | null = null;
 let figure: FigureSprite | null = null;
 /** KRAKEN waking up in the night window (src/scene/nightMachine.ts, Requirement 35). */
 let nightMachine: NightMachine | null = null;
+/** KRAKEN's screen center (world), where its static hiss plays from (§7.2). */
+const krakenScreen = new THREE.Vector3();
 function applyReduceFlashing(on: boolean): void {
   reduceFlashing = on;
   r2d.setReduceFlashing(on);
@@ -304,6 +308,7 @@ if (sr) {
     if (machine) {
       nightMachine = createNightMachine({ machine, scene: sr.scene, ghostTexture: ghostTex, seed: (Date.now() >>> 0) ^ 0x4b52 });
       krakenSkipIndex = krakenIndex;
+      machine.cabinet.screenCenterWorld(krakenScreen);
     }
   }
   applyNight(night);
@@ -425,6 +430,12 @@ function debugForceGhost(): number | undefined {
 const audio = createAudioEngine();
 /** Ambient drone + wind + creaks (brief §9), started with the engine (drone fades in over 2 s). */
 const ambient = createAmbient(audio);
+/** Dead-joystick clicks (§7.1) and KRAKEN's static hiss (§7.2), each from its own position. */
+const joystickClick = createJoystickClick(audio);
+const nightHiss = createNightHiss(audio);
+nightHiss.setPosition(krakenScreen.x, krakenScreen.y, krakenScreen.z);
+/** Reused click position (no per-twitch allocation). */
+const clickPos = new THREE.Vector3();
 let audioStarted = false;
 function startAudioOnce(): void {
   if (audioStarted) return;
@@ -486,6 +497,35 @@ if (import.meta.env.DEV) {
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   };
   gs.helpHover = (): boolean => input.help.hover;
+  /** `__gs.forceTwitch(i, hold?)`: twitch dead joystick i now (hold = stay tilted until __gs.atmosphere.release()). */
+  gs.forceTwitch = (i: unknown, hold?: unknown): void => {
+    if (typeof i === "number") atmosphere?.forceTwitch(i, hold === true);
+  };
+  /** The audio engine (graph inspection in headless checks). */
+  gs.audio = audio;
+  gs.nightHiss = nightHiss;
+  /** Snapshot of the positional-audio graph (headless wiring checks). */
+  gs.audioInfo = () => {
+    const c = audio.context;
+    const p = audio.positional;
+    if (!c || !p) return { started: false };
+    const hp = p.heroPanner;
+    const ir = p.convolver?.buffer ?? null;
+    const l = c.listener as AudioListener & { positionX?: AudioParam };
+    return {
+      started: true,
+      state: c.state,
+      heroPanner: hp ? { model: hp.panningModel, at: [hp.positionX.value, hp.positionY.value, hp.positionZ.value] } : null,
+      panners: p.pannerCount,
+      ir: ir ? { channels: ir.numberOfChannels, seconds: ir.duration } : null,
+      wet: p.wetLevel,
+      dry: p.dry?.gain.value ?? null,
+      listenerParams: l.positionX ? [l.positionX.value, l.positionY.value, l.positionZ.value] : null,
+      listener: { ...p.listener },
+      playProgress: rig.playProgress,
+      hiss: { running: nightHiss.running, level: nightHiss.level, at: krakenScreen.toArray() },
+    };
+  };
 }
 // -- Creeping darkness (feature brief 2 §1.1, Requirement 31) -------------------
 //
@@ -848,8 +888,22 @@ function frame(now: number): void {
       hero.setFrame(heroFrame);
     }
     atmosphere?.update(dt, time);
+    // Dead joysticks twitch (§7.1): simDt, so help freezes them; each new
+    // twitch clicks from that machine's joystick.
+    if (atmosphere) {
+      const tw = atmosphere.updateTwitch(simDt(state, dt), night);
+      if (tw >= 0) {
+        atmosphere.joystickWorld(tw, clickPos);
+        joystickClick.play(clickPos.x, clickPos.y, clickPos.z);
+      }
+    }
     nightMachine?.update(dt, time);
+    if (nightMachine) nightHiss.update(dt, nightMachine.awake, nightMachine.outputs.brightness);
     rig.update(input.mousePos(), dt, time);
+    // Positional sound (§7.2): the AudioListener follows the camera; the
+    // reverb wet mix blends wide 0.35 -> play 0.15 with the glide.
+    rig.camera.updateMatrixWorld();
+    audio.updateListener(rig.camera.matrixWorld.elements, rig.playProgress);
     // The figure (Requirement 34): after the atmosphere (this frame's moon
     // factor) and the camera (the billboard faces its final yaw).
     figureInputs.power = shownPower;

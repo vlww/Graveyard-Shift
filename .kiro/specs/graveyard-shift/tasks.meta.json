@@ -87,6 +87,10 @@
     "33.2 Write property tests for the high-score table": {
       "status": "passed",
       "lastRunTimestamp": 1796245704636
+    },
+    "34.2 Write property test for the twitch scheduler bounds": {
+      "status": "passed",
+      "lastRunTimestamp": 1796246822643
     }
   },
   "executionHistory": {
@@ -1331,6 +1335,25 @@
         "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796246549660
+      }
+    ],
+    "34. Small touches — joystick twitch and positional audio": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796246551316
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796247281786
+      }
+    ],
+    "35. Demo parameters and README": [
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796247282794
       }
     ]
   }

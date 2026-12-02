@@ -518,7 +518,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 33.5 Checkpoint - verify the note and initials entry
     - Confirm the note is readable and taped without covering the screen in both views, that a qualifying score enters initials and the handwritten reveal animates in, and that the HUD HI matches the top entry, against `docs/reference/01-attract-row.png` and `docs/reference/02-play-night1-ghosts.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 34. Small touches — joystick twitch and positional audio
+- [x] 34. Small touches — joystick twitch and positional audio
   - [ ] 34.1 Implement the joystick-twitch scheduler
     - Pure draws (from `config.ts` bounds) consumed by `scene/atmosphere.ts`: twitch one random dead joystick every 30–60 s by 0.12–0.28 rad for 0.15–0.35 s with a small spring-back overshoot; ~15% repeat immediately; twice as frequent in the night window; play a faint plastic click at that machine's position
     - _Requirements: 37.1, 37.2, 37.3_
@@ -532,7 +532,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 34.4 Checkpoint - verify the small touches
     - Confirm joystick twitches fire within bounds with a positioned click, and that sound is centered/close in play and quieter/off-axis in the wide view with audible reverb blend; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [ ] 35. Demo parameters and README
+- [-] 35. Demo parameters and README
   - [ ] 35.1 Implement `src/demoParams.ts`
     - `parseDemoParams(search)`: `hour` integer [0,23], `creep` finite clamped to [0,1], `figure` 0|1|2, `skipTitle` from "1"; ignore absent/invalid values; wire `?hour` into the night window, `?creep` into the creep seed, `?figure` into the figure station, and `?skipTitle` into the title screen
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 38.5_

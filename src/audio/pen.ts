@@ -1,7 +1,8 @@
 // The ballpoint scratch for the HiScore_Note reveal (feature brief 2 §6,
 // Requirement 36.10). Fully synthesized: short band-passed noise strokes with
 // uneven gaps and pressure over the reveal time, quiet, joining the engine's
-// master chain (cabinet lowpass + compressor) through `connectAmbient`.
+// master chain (cabinet lowpass + compressor) through the hero speaker panner
+// (`connectHero`, the note sits on the hero bezel).
 //
 // The stroke pattern is pure data (`penStrokes`) so it can be tested; `play()`
 // only schedules it. Nothing here throws.
@@ -94,7 +95,7 @@ export function createPenScratch(engine: AudioEngine): PenScratch {
         }
         src.connect(band);
         band.connect(g);
-        if (!engine.connectAmbient(g)) {
+        if (!engine.connectHero(g)) {
           src.disconnect();
           band.disconnect();
           return;

@@ -5,11 +5,20 @@
 // optional ambient module (task 17.2) connects into the same master input via
 // `connectAmbient(node)` (or `engine.master`).
 //
+// Positional sound (feature brief 2 §7.2, `positional.ts`): the game SFX play
+// through an HRTF PannerNode at the hero speaker, into a room bus with a
+// generated-IR reverb send, all feeding the same master (so the lowpass still
+// applies to everything). `connectAt` places other one-shots (creaks, joystick
+// clicks, the night hiss) at their own positions; `updateListener` moves the
+// AudioListener with the camera and blends the wet mix. `connectAmbient` stays
+// non-positional (the drone).
+//
 // The sound shapes are pure data in `sfxSpec.ts`; this module only schedules
 // them. Every voice runs for its envelope and stops itself; `onended`
 // disconnects it. If Web Audio is unavailable, start/play are no-ops. Nothing
 // here throws.
 import type { GameEvent } from "../game/types";
+import { createPositional, type Positional } from "./positional";
 import {
   ATTACK,
   ENV_FLOOR,
@@ -28,9 +37,23 @@ export interface AudioEngine {
   play(event: GameEvent): void;
   /** Connect an external source (e.g. the ambient bed) into the master chain. Returns false before start(). */
   connectAmbient(node: AudioNode): boolean;
+  /** Connect a source to the hero speaker's panner (game sounds). Returns false before start(). */
+  connectHero(node: AudioNode): boolean;
+  /**
+   * Connect a source through its own PannerNode at world (x, y, z). Returns
+   * the extra node to disconnect when the sound ends (the panner, or `node`
+   * when panners are unsupported), or null before start() / on failure.
+   */
+  connectAt(node: AudioNode, x: number, y: number, z: number): AudioNode | null;
+  /** Like `connectAt`, `right` / `up` / `forward` meters from the listener. */
+  connectNearListener(node: AudioNode, right: number, up: number, forward: number): AudioNode | null;
+  /** Each frame: the listener follows the camera's world matrix; wet mix from playProgress. */
+  updateListener(matrixWorld: ArrayLike<number>, playProgress: number): void;
   readonly context: AudioContext | null;
   /** Master input; null until start() succeeds. */
   readonly master: GainNode | null;
+  /** The positional graph (null until start() succeeds). */
+  readonly positional: Positional | null;
 }
 
 /** Length of the shared white-noise buffer, s. */
@@ -62,6 +85,7 @@ export function createAudioEngine(
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
+  let positional: Positional | null = null;
   let failed = false;
 
   function build(): void {
@@ -88,9 +112,18 @@ export function createAudioEngine(
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
 
+    // Positional graph: hero panner + room bus + reverb send, into the master.
+    let pos: Positional | null = null;
+    try {
+      pos = createPositional(c, gain);
+    } catch {
+      pos = null;
+    }
+
     ctx = c;
     master = gain;
     noise = buf;
+    positional = pos;
   }
 
   /** Attack to `peak`, then exponential decay to the floor at t0 + dur. */
@@ -142,6 +175,9 @@ export function createAudioEngine(
     get master() {
       return master;
     },
+    get positional() {
+      return positional;
+    },
 
     start(): void {
       try {
@@ -151,12 +187,13 @@ export function createAudioEngine(
         failed = true;
         ctx = null;
         master = null;
+        positional = null;
       }
     },
 
     play(event: GameEvent): void {
       const c = ctx;
-      const out = master;
+      const out = positional?.heroInput ?? master;
       if (!c || !out || c.state === "closed") return;
       const id = soundForEvent(event.kind);
       if (!id) return;
@@ -171,6 +208,47 @@ export function createAudioEngine(
       } catch {
         // Never let audio break the game loop.
       }
+    },
+
+    connectHero(node: AudioNode): boolean {
+      const out = positional?.heroInput ?? master;
+      if (!out) return false;
+      try {
+        node.connect(out);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    connectAt(node: AudioNode, x: number, y: number, z: number): AudioNode | null {
+      if (!master) return null;
+      if (!positional) {
+        try {
+          node.connect(master);
+          return node;
+        } catch {
+          return null;
+        }
+      }
+      return positional.connectAt(node, x, y, z);
+    },
+
+    connectNearListener(node: AudioNode, right: number, up: number, forward: number): AudioNode | null {
+      if (!master) return null;
+      if (!positional) {
+        try {
+          node.connect(master);
+          return node;
+        } catch {
+          return null;
+        }
+      }
+      return positional.connectNearListener(node, right, up, forward);
+    },
+
+    updateListener(matrixWorld: ArrayLike<number>, playProgress: number): void {
+      positional?.update(matrixWorld, playProgress);
     },
 
     connectAmbient(node: AudioNode): boolean {
