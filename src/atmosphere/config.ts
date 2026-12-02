@@ -550,6 +550,83 @@ export const HELP = {
   pressDownShare: 0.3,
 } as const;
 
+// -- High-score table and initials entry (§6, Requirement 36) ------------------------
+//
+// The pure table rules live in `src/game/hiscoreTable.ts`; these are the
+// tunables shared by the sim (initials phase), the CRT entry screen and the
+// taped note (`src/scene/hiscoreNote.ts`).
+export const HISCORE = {
+  /** Entries kept on the note. */
+  maxEntries: 3,
+  /** Seconds without input before the initials auto-confirm. */
+  idleConfirmSeconds: 25,
+  /**
+   * Seconds after entering the initials phase during which input is ignored,
+   * so a fire button held (or mashed) through the final hit does not confirm
+   * "AAA" before the player sees the entry screen.
+   */
+  inputLockSeconds: 0.6,
+  /** CRT entry screen: title (Creepster) max size and fit width, px on the 320x240 canvas. */
+  entryTitleMaxPx: 30,
+  entryTitleMaxWidth: 280,
+  /** CRT entry screen colors. */
+  entryTitleColor: "#ff3b2a",
+  entryTextColor: "#ffe08a",
+  entrySlotColor: "#8dffc0",
+  entryDimColor: "#c8b8e0",
+} as const;
+
+export const HISCORE_NOTE = {
+  /** Paper size, m (about 11 x 8 cm). */
+  width: 0.11,
+  height: 0.08,
+  /** Plane subdivisions (16 x 12). */
+  segX: 16,
+  segY: 12,
+  /**
+   * Note center in bezel-local meters (x right, y up, z out of the bezel). The
+   * screen hole ends at x = 0.235 and the bezel top is at y = 0.242, so the
+   * tilted note sits in the right margin, hangs a little past the cabinet's
+   * side molding, and never overlaps the screen.
+   */
+  centerX: 0.296,
+  centerY: 0.19,
+  /** Base offset off the bezel face, m (in front of the Screen_Halo at 1.5 mm). */
+  offsetZ: 0.0028,
+  /** Tilt, radians (8 degrees; counter-clockwise seen from the front). */
+  tilt: 0.1396,
+  /** Gentle cylindrical curl: peak bow off the bezel at the middle, m. */
+  curl: 0.0016,
+  /** The free lower-right corner lifts this far off the bezel, m. */
+  cornerLift: 0.006,
+  /** Crumple noise amplitude, m. */
+  crumple: 0.0007,
+  /** Paper look. */
+  paperColor: "#e9e2cf",
+  roughness: 0.9,
+  /** Ballpoint ink (dark blue). */
+  inkColor: "#1d2a6e",
+  /** Tape strips: size (m), color, opacity, roughness. */
+  tapeWidth: 0.028,
+  tapeHeight: 0.011,
+  tapeColor: "#e8d58a",
+  tapeOpacity: 0.55,
+  tapeRoughness: 0.4,
+  /** Note texture size, px (aspect = width / height). */
+  texW: 704,
+  texH: 512,
+  /** Handwriting font family (OFL Google Font, loaded with the others). */
+  fontFamily: "Permanent Marker",
+  /** Per-character jitter: rotation (rad) and baseline (px). */
+  jitterRot: 0.08,
+  jitterBaseline: 2.2,
+  /** Screen bounce into the paper's emissive per unit of screen intensity (see hiscoreNote.setScreenGlow). */
+  screenBounce: 0.07,
+  /** Handwritten reveal of a new entry, s, and the texture redraw rate during it, 1/s. */
+  revealSeconds: 1.0,
+  revealFps: 30,
+} as const;
+
 /** Highest opacity any flash overlay may reach while Reduce_Flashing is on. */
 export const FLASH_CAP = 0.04;
 

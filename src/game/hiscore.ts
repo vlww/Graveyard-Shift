@@ -13,6 +13,8 @@
 // try/catch), 15.3 (fall back to default on failure), 23.6 (treat the stored
 // value as untrusted and clamp it to a number).
 
+import { defaultTable, migrateFromLegacy, sanitizeTable, type HiEntry } from "./hiscoreTable";
+
 /** Default high score used when nothing valid is persisted (requirement 15.3). */
 export const DEFAULT_HISCORE = 12340;
 
@@ -76,6 +78,69 @@ export function saveHiScore(score: number): void {
     if (storage === undefined) return;
     const safe = Number.isFinite(score) && score >= 0 ? Math.floor(score) : DEFAULT_HISCORE;
     storage.setItem(STORAGE_KEY, String(safe));
+  } catch {
+    // Swallow: persistence is best-effort and must never throw.
+  }
+}
+
+// -- Three-entry table (feature brief 2 §6, Requirement 36.4, 36.10) -------------
+//
+// Supersedes the single number above for the HUD: the table lives under
+// `graveyard-shift.hiscores` as JSON. On first load (new key absent) the
+// legacy single value, if valid, is migrated into the top entry and the new
+// key is written. Every read treats the stored data as untrusted
+// (`sanitizeTable`), and every access is wrapped in try/catch.
+
+
+/** localStorage key of the three-entry table. */
+export const TABLE_STORAGE_KEY = "graveyard-shift.hiscores";
+
+/** The raw legacy single value, or null when absent/invalid/unreadable. */
+export function loadLegacyHiScore(storage: Storage | undefined = getStorage()): number | null {
+  try {
+    if (storage === undefined) return null;
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw === null) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Load the table: the stored table if it sanitizes to something usable, else
+ * (first load) the migrated legacy value, which is then saved under the new
+ * key. Any failure gives the spooky defaults. Never throws.
+ */
+export function loadHiTable(storage: Storage | undefined = getStorage()): HiEntry[] {
+  try {
+    if (storage === undefined) return defaultTable();
+    const raw = storage.getItem(TABLE_STORAGE_KEY);
+    if (raw !== null) {
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = null;
+      }
+      const table = sanitizeTable(parsed);
+      if (table) return table;
+    }
+    const migrated = migrateFromLegacy(loadLegacyHiScore(storage));
+    saveHiTable(migrated, storage);
+    return migrated;
+  } catch {
+    return defaultTable();
+  }
+}
+
+/** Persist the table (sanitized first). Best-effort; never throws. */
+export function saveHiTable(table: readonly HiEntry[], storage: Storage | undefined = getStorage()): void {
+  try {
+    if (storage === undefined) return;
+    const safe = sanitizeTable(table) ?? defaultTable();
+    storage.setItem(TABLE_STORAGE_KEY, JSON.stringify(safe));
   } catch {
     // Swallow: persistence is best-effort and must never throw.
   }

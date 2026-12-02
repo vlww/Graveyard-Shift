@@ -5,7 +5,7 @@ import { MASTER, SOUNDS, noteFreq, soundDuration, soundForEvent, type ToneVoice 
 
 const ALL_KINDS: GameEvent["kind"][] = [
   "coin", "shoot", "kill", "skullHit", "playerHit", "waveStart", "gameOver", "explosionFlash", "helpToggle",
-  "shiftBegins",
+  "shiftBegins", "initialsStart", "initialsTick", "hiscoreEntered",
 ];
 
 const tones = (id: keyof typeof SOUNDS): ToneVoice[] =>
@@ -31,10 +31,12 @@ describe("noteFreq", () => {
 });
 
 describe("event mapping", () => {
-  it("gives every sounding event a sound and keeps explosionFlash silent", () => {
+  it("gives every sounding event a sound and keeps explosionFlash (and the pen-scored hiscoreEntered) silent", () => {
     for (const k of ALL_KINDS) {
       const id = soundForEvent(k);
-      if (k === "explosionFlash") expect(id).toBeNull();
+      if (k === "explosionFlash" || k === "hiscoreEntered") expect(id).toBeNull();
+      else if (k === "initialsStart") expect(id).toBe("newHigh");
+      else if (k === "initialsTick") expect(id).toBe("letterTick");
       else if (k === "helpToggle") expect(id).toBe("helpClick");
       else if (k === "shiftBegins") expect(id).toBe("shiftTone");
       else {

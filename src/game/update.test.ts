@@ -8,7 +8,7 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 
-import { step, COIN_DELAY, BANNER_TIME, SHIFT_INTRO_TIME } from "./update";
+import { step, COIN_DELAY, BANNER_TIME, SHIFT_INTRO_TIME, INITIALS_INPUT_LOCK } from "./update";
 import { createInitialState } from "./state";
 import { waveClearBonus } from "./scoring";
 import { helpRequested, simDt, toggleHelp } from "./help";
@@ -28,6 +28,11 @@ function idleInput(): InputCommand {
     toggleCamera: false,
     toggleHelp: false,
     closeHelp: false,
+    cycleUp: false,
+    cycleDown: false,
+    slotLeft: false,
+    slotRight: false,
+    confirm: false,
   };
 }
 
@@ -61,6 +66,35 @@ function freshPlaying(seed: number): GameState {
   return s;
 }
 
+/**
+ * A state on its last life with a top-3 score, one frame before a fatal hit:
+ * an enemy shot sits on the player. Stepping it ends the game for real.
+ */
+function lastLifeQualifying(seed: number, score = 30000): GameState {
+  const s = freshPlaying(seed);
+  return {
+    ...s,
+    lives: 1,
+    invuln: 0,
+    score,
+    enemyShots: [{ pos: { x: s.player.pos.x, y: s.player.pos.y }, vel: { x: 0, y: 0 }, kind: "straight" }],
+  };
+}
+
+/** A state in the "initials" phase, reached through a real fatal hit. */
+function freshInitials(seed: number): GameState {
+  const s = step(lastLifeQualifying(seed), idleInput(), MAX_DT).state;
+  expect(s.phase).toBe("initials");
+  return s;
+}
+
+type StartKind = "play" | "initials" | "lastLife";
+function freshStart(seed: number, kind: StartKind): GameState {
+  if (kind === "initials") return freshInitials(seed);
+  if (kind === "lastLife") return { ...lastLifeQualifying(seed), enemyShots: [] };
+  return freshPlaying(seed);
+}
+
 // -- fast-check arbitraries --------------------------------------------------
 
 /** A 32-bit seed. */
@@ -82,6 +116,13 @@ const inputArb: fc.Arbitrary<InputCommand> = fc.record({
   toggleCamera: fc.boolean(),
   toggleHelp: rareArb,
   closeHelp: rareArb,
+  // Initials edges (read only in the "initials" phase). Confirm is rare so
+  // the entry screen survives long enough to be exercised.
+  cycleUp: fc.boolean(),
+  cycleDown: fc.boolean(),
+  slotLeft: fc.boolean(),
+  slotRight: fc.boolean(),
+  confirm: rareArb,
 });
 
 /** An InputCommand that never toggles or closes help. */
@@ -95,6 +136,15 @@ const noToggleInputArb: fc.Arbitrary<InputCommand> = inputArb.map((i) => ({
 const dtArb = fc
   .double({ min: Number.MIN_VALUE, max: MAX_DT, noNaN: true })
   .filter((d) => d > 0 && d <= MAX_DT);
+
+/**
+ * A starting state: live play, the initials entry (Requirement 36.8), or the
+ * last life with a qualifying score, so Properties 1-8 are checked in and
+ * around the initials phase too.
+ */
+const startArb: fc.Arbitrary<GameState> = fc
+  .tuple(seedArb, fc.constantFrom<StartKind>("play", "initials", "lastLife"))
+  .map(([seed, kind]) => freshStart(seed, kind));
 
 /** A sequence of (input, dt) steps. */
 const sequenceArb = fc.array(fc.tuple(inputArb, dtArb), {
@@ -137,8 +187,8 @@ function assertInvariants(s: GameState): void {
 describe("step — Property 1: score monotonicity (Validates: Requirements 22.1)", () => {
   it("score never decreases across a step, except when a game resets to attract", () => {
     fc.assert(
-      fc.property(seedArb, sequenceArb, (seed, seq) => {
-        let s = freshPlaying(seed);
+      fc.property(startArb, sequenceArb, (start, seq) => {
+        let s = start;
         for (const [input, dt] of seq) {
           const prevScore = s.score;
           const prevPhase = s.phase;
@@ -161,8 +211,8 @@ describe("step — Property 1: score monotonicity (Validates: Requirements 22.1)
 describe("step — Property 2: lives floor and game-over trigger (Validates: Requirements 22.2)", () => {
   it("lives >= 0 always, and gameOver holds exactly when lives hit 0", () => {
     fc.assert(
-      fc.property(seedArb, sequenceArb, (seed, seq) => {
-        let s = freshPlaying(seed);
+      fc.property(startArb, sequenceArb, (start, seq) => {
+        let s = start;
         for (const [input, dt] of seq) {
           const next = step(s, input, dt).state;
           expect(next.lives).toBeGreaterThanOrEqual(0);
@@ -176,9 +226,11 @@ describe("step — Property 2: lives floor and game-over trigger (Validates: Req
           if (next.phase === "playing" || next.phase === "night") {
             expect(next.lives).toBeGreaterThan(0);
           }
-          if (next.phase === "gameOver") {
+          if (next.phase === "gameOver" || next.phase === "initials") {
             expect(next.lives).toBe(0);
           }
+          // The entry state exists exactly in the initials phase.
+          expect(next.initials !== null).toBe(next.phase === "initials");
           s = next;
         }
       }),
@@ -190,8 +242,8 @@ describe("step — Property 2: lives floor and game-over trigger (Validates: Req
 describe("step — Property 3: player bounds (Validates: Requirements 22.3)", () => {
   it("player.pos.x stays within [10, 310] after any step", () => {
     fc.assert(
-      fc.property(seedArb, sequenceArb, (seed, seq) => {
-        let s = freshPlaying(seed);
+      fc.property(startArb, sequenceArb, (start, seq) => {
+        let s = start;
         for (const [input, dt] of seq) {
           s = step(s, input, dt).state;
           expect(s.player.pos.x).toBeGreaterThanOrEqual(10);
@@ -206,8 +258,8 @@ describe("step — Property 3: player bounds (Validates: Requirements 22.3)", ()
 describe("step — Property 4: bolt cap (Validates: Requirements 22.4)", () => {
   it("bolts.length never exceeds 3 after any step", () => {
     fc.assert(
-      fc.property(seedArb, sequenceArb, (seed, seq) => {
-        let s = freshPlaying(seed);
+      fc.property(startArb, sequenceArb, (start, seq) => {
+        let s = start;
         for (const [input, dt] of seq) {
           s = step(s, input, dt).state;
           expect(s.bolts.length).toBeLessThanOrEqual(3);
@@ -221,8 +273,8 @@ describe("step — Property 4: bolt cap (Validates: Requirements 22.4)", () => {
 describe("step — Property 5: no dead enemies linger (Validates: Requirements 22.5)", () => {
   it("no enemy with hp <= 0 remains after any step", () => {
     fc.assert(
-      fc.property(seedArb, sequenceArb, (seed, seq) => {
-        let s = freshPlaying(seed);
+      fc.property(startArb, sequenceArb, (start, seq) => {
+        let s = start;
         for (const [input, dt] of seq) {
           s = step(s, input, dt).state;
           expect(s.enemies.every((e) => e.hp > 0)).toBe(true);
@@ -280,8 +332,8 @@ describe("step — Property 6: wave progression (Validates: Requirements 22.6)",
 describe("step — Property 7: danger range (Validates: Requirements 22.7)", () => {
   it("danger stays within [0, 1] after any step", () => {
     fc.assert(
-      fc.property(seedArb, sequenceArb, (seed, seq) => {
-        let s = freshPlaying(seed);
+      fc.property(startArb, sequenceArb, (start, seq) => {
+        let s = start;
         for (const [input, dt] of seq) {
           s = step(s, input, dt).state;
           expect(s.danger).toBeGreaterThanOrEqual(0);
@@ -296,8 +348,8 @@ describe("step — Property 7: danger range (Validates: Requirements 22.7)", () 
 describe("step — Property 8: update stability (Validates: Requirements 22.8)", () => {
   it("produces no NaN / infinite values and holds all invariants for any dt in (0, 0.05]", () => {
     fc.assert(
-      fc.property(seedArb, sequenceArb, (seed, seq) => {
-        let s = freshPlaying(seed);
+      fc.property(startArb, sequenceArb, (start, seq) => {
+        let s = start;
         for (const [input, dt] of seq) {
           s = step(s, input, dt).state;
           expect(hasBadNumber(s)).toBe(false);
@@ -310,8 +362,8 @@ describe("step — Property 8: update stability (Validates: Requirements 22.8)",
 
   it("does not mutate the input state and returns a distinct object", () => {
     fc.assert(
-      fc.property(seedArb, inputArb, dtArb, (seed, input, dt) => {
-        const s = freshPlaying(seed);
+      fc.property(startArb, inputArb, dtArb, (start, input, dt) => {
+        const s = start;
         const before = JSON.stringify(s);
         const result = step(s, input, dt);
         const after = JSON.stringify(s);
@@ -387,15 +439,19 @@ describe("step — timers: coin delay and NIGHT banner (seconds via dt)", () => 
  * A reachable state: start in attract or in play for `seed`, then run `seq`
  * (which may itself open and close help, so the result can be paused or not).
  */
-function reachable(seed: number, fromPlay: boolean, seq: ReadonlyArray<[InputCommand, number]>): GameState {
-  let s = fromPlay ? freshPlaying(seed) : createInitialState(12340, seed);
+function reachable(seed: number, from: "attract" | StartKind, seq: ReadonlyArray<[InputCommand, number]>): GameState {
+  let s = from === "attract" ? createInitialState(12340, seed) : freshStart(seed, from);
   for (const [input, dt] of seq) s = step(s, input, dt).state;
   return s;
 }
 
 const reachableArb = fc
-  .tuple(seedArb, fc.boolean(), fc.array(fc.tuple(inputArb, dtArb), { maxLength: 60 }))
-  .map(([seed, fromPlay, seq]) => reachable(seed, fromPlay, seq));
+  .tuple(
+    seedArb,
+    fc.constantFrom<"attract" | StartKind>("attract", "play", "initials", "lastLife"),
+    fc.array(fc.tuple(inputArb, dtArb), { maxLength: 60 }),
+  )
+  .map(([seed, from, seq]) => reachable(seed, from, seq));
 
 describe("step — Property 25: help pause freezes the simulation (Validates: Requirements 30.8)", () => {
   it("with help open, any non-toggle input and dt leave the whole state unchanged", () => {
@@ -618,3 +674,112 @@ describe("step — YOUR SHIFT / HAS BEGUN intro (Requirement 35.6)", () => {
 // Keep references used so unused-import lint never trips as the suite evolves.
 void COIN_DELAY;
 void BANNER_TIME;
+
+// -- Initials entry (feature brief 2 §6, Requirement 36.8-36.10) ---------------
+
+/** Step `n` idle frames of `dt`. */
+function idleFor(s: GameState, seconds: number, dt = MAX_DT): GameState {
+  let t = 0;
+  while (t < seconds - 1e-9) {
+    s = step(s, idleInput(), dt).state;
+    t += dt;
+  }
+  return s;
+}
+
+describe("initials phase", () => {
+  it("a qualifying game over enters initials (fanfare replaces the game-over melody)", () => {
+    const r = step(lastLifeQualifying(3), idleInput(), MAX_DT);
+    expect(r.state.phase).toBe("initials");
+    expect(r.state.lives).toBe(0);
+    expect(r.state.initials).toEqual({ slots: ["A", "A", "A"], cursor: 0, idleT: 0, t: 0, done: false });
+    const kinds = r.events.map((e) => e.kind);
+    expect(kinds).toContain("initialsStart");
+    expect(kinds).not.toContain("gameOver");
+  });
+
+  it("a non-qualifying game over goes straight to GAME OVER", () => {
+    const r = step(lastLifeQualifying(3, 100), idleInput(), MAX_DT);
+    expect(r.state.phase).toBe("gameOver");
+    expect(r.state.initials).toBeNull();
+    expect(r.events.map((e) => e.kind)).toContain("gameOver");
+  });
+
+  it("ignores input during the short lock, then cycles, moves, and confirms into the table", () => {
+    let s = freshInitials(5);
+    // During the lock a confirm does nothing.
+    s = step(s, { ...idleInput(), confirm: true }, MAX_DT).state;
+    expect(s.phase).toBe("initials");
+    s = idleFor(s, INITIALS_INPUT_LOCK);
+    // Up (also W/D) -> B; down twice -> "?" (wraps through the space).
+    s = step(s, { ...idleInput(), cycleUp: true }, MAX_DT).state;
+    expect(s.initials!.slots[0]).toBe("B");
+    s = step(s, { ...idleInput(), cycleDown: true }, MAX_DT).state;
+    s = step(s, { ...idleInput(), cycleDown: true }, MAX_DT).state;
+    expect(s.initials!.slots[0]).toBe("?");
+    // Right moves the cursor; held move/fire flags change nothing here.
+    s = step(s, { ...idleInput(), slotRight: true, moveLeft: true, fire: true }, MAX_DT).state;
+    expect(s.initials!.cursor).toBe(1);
+    s = step(s, { ...idleInput(), cycleDown: true }, MAX_DT).state;
+    expect(s.initials!.slots[1]).toBe("?");
+    const score = s.score;
+    const r = step(s, { ...idleInput(), confirm: true }, MAX_DT);
+    expect(r.state.phase).toBe("gameOver");
+    expect(r.state.initials).toBeNull();
+    expect(r.state.hiTable[0]).toEqual({ initials: "??A", score });
+    expect(r.state.hiTable).toHaveLength(3);
+    expect(r.state.hiScore).toBe(score);
+    const ev = r.events.find((e) => e.kind === "hiscoreEntered");
+    expect(ev).toEqual({
+      kind: "hiscoreEntered",
+      entry: { initials: "??A", score },
+      rank: 0,
+      table: r.state.hiTable,
+    });
+  });
+
+  it("auto-confirms after 25 s idle, and any action resets the idle timer", () => {
+    let s = freshInitials(9);
+    s = idleFor(s, 20);
+    expect(s.phase).toBe("initials");
+    s = step(s, { ...idleInput(), cycleUp: true }, MAX_DT).state;
+    expect(s.initials!.idleT).toBe(0);
+    s = idleFor(s, 24.9);
+    expect(s.phase).toBe("initials");
+    s = idleFor(s, 0.2);
+    expect(s.phase).toBe("gameOver");
+    expect(s.hiTable[0]!.initials).toBe("BAA");
+  });
+
+  it("the table survives GAME OVER into attract and the HUD HI is the top entry", () => {
+    let s = freshInitials(11);
+    s = idleFor(s, INITIALS_INPUT_LOCK);
+    s = step(s, { ...idleInput(), confirm: true }, MAX_DT).state;
+    const table = s.hiTable;
+    s = idleFor(s, 5.2);
+    expect(s.phase).toBe("attract");
+    expect(s.hiTable).toEqual(table);
+    expect(s.hiScore).toBe(table[0]!.score);
+  });
+
+  it("initials edges are ignored outside the initials phase", () => {
+    fc.assert(
+      fc.property(seedArb, dtArb, (seed, dt) => {
+        const s = freshPlaying(seed);
+        const edges = { cycleUp: true, cycleDown: true, slotLeft: true, slotRight: true, confirm: true };
+        const a = step(s, idleInput(), dt).state;
+        const b = step(s, { ...idleInput(), ...edges }, dt).state;
+        expect(b).toEqual(a);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it("help pauses the entry (the idle timer does not advance)", () => {
+    let s = toggleHelp(freshInitials(13));
+    const before = s.initials;
+    s = idleFor(s, 30);
+    expect(s.phase).toBe("initials");
+    expect(s.initials).toEqual(before);
+  });
+});

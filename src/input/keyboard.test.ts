@@ -196,3 +196,37 @@ describe("createKeyboardMouse", () => {
     src.dispose();
   });
 });
+
+describe("initials-entry edges (Requirement 36.9)", () => {
+  it("up/W/D cycle up, down/S/A cycle down, arrows move slots, fire/Enter confirm — one poll each", () => {
+    const cases: [string, "cycleUp" | "cycleDown" | "slotLeft" | "slotRight" | "confirm"][] = [
+      ["ArrowUp", "cycleUp"],
+      ["KeyW", "cycleUp"],
+      ["KeyD", "cycleUp"],
+      ["ArrowDown", "cycleDown"],
+      ["KeyS", "cycleDown"],
+      ["KeyA", "cycleDown"],
+      ["ArrowLeft", "slotLeft"],
+      ["ArrowRight", "slotRight"],
+      ["Space", "confirm"],
+      ["KeyZ", "confirm"],
+      ["Enter", "confirm"],
+    ];
+    for (const [code, edge] of cases) {
+      const s = createKeyState();
+      applyKey(s, code, true, false);
+      expect(poll(s)[edge]).toBe(true);
+      expect(poll(s)[edge]).toBe(false); // edge: consumed
+      applyKey(s, code, true, true); // auto-repeat is not a new edge
+      expect(poll(s)[edge]).toBe(false);
+    }
+  });
+
+  it("A/D and the arrows still hold movement (play is unchanged)", () => {
+    const s = createKeyState();
+    applyKey(s, "KeyA", true, false);
+    const c = poll(s);
+    expect(c.moveLeft).toBe(true);
+    expect(poll(s).moveLeft).toBe(true);
+  });
+});

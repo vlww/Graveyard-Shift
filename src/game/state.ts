@@ -5,7 +5,8 @@
 // persistence lives in the separate hiscore module (task 3.2) so this layer
 // stays DOM-free. See requirements 2.1, 2.2, 14.1.
 
-import type { GameState, Player } from "./types";
+import type { GameState, HiEntry, Player } from "./types";
+import { defaultTable } from "./hiscoreTable";
 import { DEFAULT_SEED, seedRng } from "./rng";
 
 // `seedRng` lives in `rng.ts` (task 2.2) so the PRNG seeding has a single
@@ -29,10 +30,14 @@ function createPlayer(): Player {
  * @param hiScore Seeded from persistence by the caller (hiscore module). This
  *                layer must not read localStorage, so the value is passed in.
  * @param seed    Optional PRNG seed for deterministic/reproducible runs.
+ * @param hiTable The high-score table (Requirement 36), seeded from
+ *                persistence by the caller; copied. Defaults to the spooky
+ *                defaults. The HUD "HI" (`hiScore`) should be its top entry.
  */
 export function createInitialState(
   hiScore: number = DEFAULT_HI_SCORE,
   seed: number = DEFAULT_SEED,
+  hiTable: readonly HiEntry[] = defaultTable(),
 ): GameState {
   return {
     phase: "attract",
@@ -68,5 +73,7 @@ export function createInitialState(
     help: false,
     nightWindow: false,
     shiftIntroT: 0,
+    hiTable: hiTable.map((e) => ({ initials: e.initials, score: e.score })),
+    initials: null,
   };
 }

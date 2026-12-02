@@ -48,7 +48,31 @@ export type Phase =
   | "coinInserted"
   | "night"
   | "playing"
-  | "gameOver";
+  | "gameOver"
+  /** Entering initials after a qualifying game over (Requirement 36.8). */
+  | "initials";
+
+// -- High scores (feature brief 2 §6, Requirement 36) ----------------------
+
+/** One high-score table entry. `initials` is exactly 3 chars from A-Z, space, "?". */
+export interface HiEntry {
+  initials: string;
+  score: number;
+}
+
+/** The initials-entry screen's state (non-null only in the "initials" phase). */
+export interface InitialsState {
+  /** The three letters, each one char from A-Z, space, "?". */
+  slots: [string, string, string];
+  /** Selected slot. */
+  cursor: 0 | 1 | 2;
+  /** Seconds since the last action; at 25 s the entry auto-confirms. */
+  idleT: number;
+  /** Seconds since the phase began (input is locked for the first 0.6 s). */
+  t: number;
+  /** Set by "confirm"; the sim then records the entry and leaves the phase. */
+  done: boolean;
+}
 
 // -- Enemies -----------------------------------------------------------------
 
@@ -196,6 +220,15 @@ export interface GameState {
    * fire or collisions), so the intro costs the player nothing.
    */
   shiftIntroT: number;
+  /**
+   * The high-score table (≤ 3 entries, sorted descending). Seeded by the
+   * caller from persistence (`hiscore.ts`); the sim only updates it through
+   * `insertScore` when initials are confirmed. HUD "HI" = top entry
+   * (`hiScore` mirrors it, rising live while a game beats it).
+   */
+  hiTable: HiEntry[];
+  /** Initials entry; non-null only while `phase === "initials"`. */
+  initials: InitialsState | null;
 }
 
 // -- Step result and events --------------------------------------------------
@@ -219,7 +252,16 @@ export type GameEvent =
   /** The night-window "YOUR SHIFT / HAS BEGUN" intro started (low tone). */
   | { kind: "shiftBegins" }
   /** Help was toggled (button click sound + 3 mm press). `open` is the new state. */
-  | { kind: "helpToggle"; open: boolean };
+  | { kind: "helpToggle"; open: boolean }
+  /** A qualifying game-over score opened the initials entry (fanfare). */
+  | { kind: "initialsStart" }
+  /** A letter cycled or the slot cursor moved (tick). */
+  | { kind: "initialsTick" }
+  /**
+   * Initials confirmed: `table` is the new table (persist it), `rank` the new
+   * entry's index (the note writes it in by hand).
+   */
+  | { kind: "hiscoreEntered"; entry: HiEntry; rank: number; table: HiEntry[] };
 
 // -- Sprites (pure string-grid pixel art data) -------------------------------
 
@@ -244,4 +286,16 @@ export interface InputCommand {
   toggleHelp: boolean;
   /** Edge: Escape. Closes help when it is open; ignored otherwise. */
   closeHelp: boolean;
+  /**
+   * Edges for the initials entry (Requirement 36.9), produced in every phase
+   * but read by the sim only while `phase === "initials"`, so they never
+   * change gameplay elsewhere. Keyboard: ArrowUp/KeyW/KeyD -> cycleUp,
+   * ArrowDown/KeyS/KeyA -> cycleDown, ArrowLeft -> slotLeft, ArrowRight ->
+   * slotRight, a fresh fire press (Space/Z/X/Enter) -> confirm.
+   */
+  cycleUp: boolean;
+  cycleDown: boolean;
+  slotLeft: boolean;
+  slotRight: boolean;
+  confirm: boolean;
 }

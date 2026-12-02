@@ -85,6 +85,11 @@ export function createInputSource(
       cmd.toggleCamera = a.toggleCamera || b.toggleCamera;
       cmd.toggleHelp = a.toggleHelp || b.toggleHelp;
       cmd.closeHelp = a.closeHelp || b.closeHelp;
+      cmd.cycleUp = a.cycleUp || b.cycleUp;
+      cmd.cycleDown = a.cycleDown || b.cycleDown;
+      cmd.slotLeft = a.slotLeft || b.slotLeft;
+      cmd.slotRight = a.slotRight || b.slotRight;
+      cmd.confirm = a.confirm || b.confirm;
       return cmd;
     },
     mousePos: () => km.mousePos(),

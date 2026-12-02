@@ -15,6 +15,8 @@
 
 import type {
   Bolt,
+  HiEntry,
+  InitialsState,
   Enemy,
   GameEvent,
   GameState,
@@ -33,7 +35,7 @@ import {
   updateDivers,
   scheduleFormationFire,
 } from "./enemies";
-import { resolveCollisions } from "./collision";
+import { resolveCollisions, GAME_OVER_TIME } from "./collision";
 import { ageParticles } from "./particles";
 import { updateDanger } from "./danger";
 import { updatePower } from "./power";
@@ -41,7 +43,17 @@ import { buildFormation } from "./waves";
 import { waveClearBonus } from "./scoring";
 import { createInitialState } from "./state";
 import { helpRequested, toggleHelp } from "./help";
-import { SHIFT_INTRO } from "../atmosphere/config";
+import { HISCORE, SHIFT_INTRO } from "../atmosphere/config";
+import {
+  createInitialsState,
+  initialsOf,
+  insertScore,
+  qualifies,
+  rankFor,
+  reduceInitials,
+  topScore,
+  type InitialsAction,
+} from "./hiscoreTable";
 
 // -- Timing constants (design: Pure game step) -------------------------------
 
@@ -92,6 +104,15 @@ function cloneEnemy(e: Enemy): Enemy {
     pathT: e.pathT,
     zigzag: e.zigzag,
   };
+}
+
+function cloneEntry(e: HiEntry): HiEntry {
+  return { initials: e.initials, score: e.score };
+}
+
+function cloneInitials(i: InitialsState | null): InitialsState | null {
+  if (i === null) return null;
+  return { slots: [i.slots[0], i.slots[1], i.slots[2]], cursor: i.cursor, idleT: i.idleT, t: i.t, done: i.done };
 }
 
 function cloneRng(r: RngState): RngState {
@@ -148,6 +169,8 @@ function cloneState(state: GameState): GameState {
     help: state.help,
     nightWindow: state.nightWindow,
     shiftIntroT: state.shiftIntroT,
+    hiTable: state.hiTable.map(cloneEntry),
+    initials: cloneInitials(state.initials),
   };
 }
 
@@ -247,11 +270,86 @@ function updateInvuln(s: GameState, dt: number): void {
 function resetToAttract(s: GameState): GameState {
   // Carry the (already-advanced) rng and hiScore forward so the attract screen
   // does not replay an identical sequence and the best score survives.
-  const fresh = createInitialState(s.hiScore);
+  const fresh = createInitialState(s.hiScore, undefined, s.hiTable);
   fresh.rng = s.rng;
   fresh.time = s.time;
   fresh.nightWindow = s.nightWindow;
   return fresh;
+}
+
+// -- Initials entry (feature brief 2 §6, Requirement 36.8-36.10) ---------------
+
+/** Seconds of no input before the initials auto-confirm. */
+export const INITIALS_IDLE_CONFIRM = HISCORE.idleConfirmSeconds;
+/** Seconds after the phase starts during which initials input is ignored. */
+export const INITIALS_INPUT_LOCK = HISCORE.inputLockSeconds;
+
+/**
+ * A game over that just happened this step: when the final score makes the
+ * top 3, switch to the initials entry instead (its `initialsStart` fanfare
+ * replaces the `gameOver` melody). The GAME OVER screen follows the entry.
+ * MUTATES `s` and `events`.
+ */
+function maybeEnterInitials(s: GameState, events: GameEvent[]): void {
+  if (s.phase !== "gameOver" || !qualifies(s.hiTable, s.score)) return;
+  s.phase = "initials";
+  s.initials = createInitialsState();
+  s.gameOverT = 0;
+  const i = events.findIndex((e) => e.kind === "gameOver");
+  if (i >= 0) events.splice(i, 1);
+  events.push({ kind: "initialsStart" });
+}
+
+/** Reused action order for one frame's initials edges. */
+const INITIALS_ACTIONS: ReadonlyArray<[keyof InputCommand, InitialsAction]> = [
+  ["cycleUp", "up"],
+  ["cycleDown", "down"],
+  ["slotLeft", "left"],
+  ["slotRight", "right"],
+  ["confirm", "confirm"],
+];
+
+/**
+ * Advance the initials entry: the final brownout plays out, input (only the
+ * initials edges; movement and fire held flags are ignored) is applied after
+ * the short lock, 25 s without input confirms, and a confirmed entry is
+ * written into the table (`insertScore`) before the GAME OVER screen. MUTATES `s`.
+ */
+function advanceInitials(s: GameState, input: InputCommand, dt: number, events: GameEvent[]): void {
+  updatePower(s, dt);
+  ageParticles(s, dt);
+  let ini = s.initials ?? createInitialsState();
+  ini.t += dt;
+  let acted = false;
+  if (ini.t >= INITIALS_INPUT_LOCK) {
+    for (const [flag, action] of INITIALS_ACTIONS) {
+      if (input[flag] !== true || ini.done) continue;
+      ini = reduceInitials(ini, action);
+      acted = true;
+      if (action !== "confirm") events.push({ kind: "initialsTick" });
+    }
+  }
+  if (!acted) {
+    ini.idleT += dt;
+    if (ini.idleT >= INITIALS_IDLE_CONFIRM) ini = reduceInitials(ini, "confirm");
+  }
+  if (!ini.done) {
+    s.initials = ini;
+    return;
+  }
+  const entry: HiEntry = { initials: initialsOf(ini), score: s.score };
+  const rank = rankFor(s.hiTable, entry.score);
+  s.hiTable = insertScore(s.hiTable, entry);
+  s.hiScore = Math.max(topScore(s.hiTable), s.score);
+  s.initials = null;
+  s.phase = "gameOver";
+  s.gameOverT = GAME_OVER_TIME;
+  events.push({
+    kind: "hiscoreEntered",
+    entry: { initials: entry.initials, score: entry.score },
+    rank,
+    table: s.hiTable.map(cloneEntry),
+  });
 }
 
 // -- The step entry point ----------------------------------------------------
@@ -304,6 +402,8 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
     if (s.coinT <= 0) {
       startWave(s, 1, events); // -> "night" banner, then "playing"
     }
+  } else if (s.phase === "initials") {
+    advanceInitials(s, input, dt, events);
   } else if (s.phase === "gameOver") {
     // Let the final hit's brownout play out (and power recover toward 1)
     // instead of freezing a mid-flicker power/glitch for the whole game over.
@@ -335,6 +435,7 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
     updateDivers(s, dt, events);
     scheduleFormationFire(s, dt, events);
     resolveCollisions(s, events); // bolts vs enemies, enemy fire vs player
+    maybeEnterInitials(s, events); // a top-3 game over enters the initials entry
     updateDanger(s, dt); // ghost-in-the-glass signal, clamped [0,1]
     updatePower(s, dt); // brownout decay; last-life random dips, clamped [0,1]
     updateInvuln(s, dt);

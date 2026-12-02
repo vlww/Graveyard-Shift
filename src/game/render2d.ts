@@ -26,7 +26,8 @@ import { fitText } from "./textfit";
 import type { TextMeasurer } from "./textfit";
 import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
 import { decayKillFlash, killFlashAlpha, pokeKillFlash } from "./killFlash";
-import { ATTRACT_AWAKE, SHIFT_INTRO, reduceFlashCap } from "../atmosphere/config";
+import { ATTRACT_AWAKE, HISCORE, SHIFT_INTRO, reduceFlashCap } from "../atmosphere/config";
+import { rankFor, topScore } from "./hiscoreTable";
 import {
   HELP_CELL,
   HELP_GLYPHS,
@@ -95,6 +96,8 @@ const TITLE_FONT_FAMILY = '"Creepster", fantasy';
 
 /** The HUD font shorthand (every HUD string is 8px Press Start 2P). */
 const HUD_FONT = `8px ${HUD_FONT_FAMILY}`;
+/** Initials slot letters: 16px Press Start 2P (twice the HUD size, still crisp). */
+const SLOT_FONT = `16px ${HUD_FONT_FAMILY}`;
 
 const titleFonts = new Map<number, string>();
 /** Creepster shorthand for `size` px, built once per size. */
@@ -125,6 +128,16 @@ const hiText = memoLast((n) => pad6(n));
 const attractHiText = memoLast((n) => `HI ${pad6(n)}`);
 const gameOverScoreText = memoLast((n) => `SCORE ${pad6(n)}`);
 const nightText = memoLast((n) => `NIGHT ${n}`);
+const countdownText = memoLast((n) => String(n));
+const RANK_TEXT = ["1ST PLACE", "2ND PLACE", "3RD PLACE"] as const;
+
+/**
+ * HUD "HI" (Requirement 36.11): the top HiScore_Table entry, rising live while
+ * the current game beats it.
+ */
+export function hudHiScore(state: GameState): number {
+  return Math.max(topScore(state.hiTable), state.score);
+}
 
 const popupLabels = new Map<number, string>();
 /** Score-popup label; the set of popup values is small (100, 150, 200, ...). */
@@ -291,6 +304,11 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       if (state.phase === "gameOver" && fontsLoaded) {
         drawGameOver(ctx, state);
       }
+
+      // 7a) NEW HIGH SCORE / ENTER YOUR INITIALS (Requirement 36.8).
+      if (state.phase === "initials" && fontsLoaded) {
+        drawInitials(ctx, state);
+      }
     }
 
     // 7b) HOW TO PLAY (Requirement 30.4-30.5): while help is open the sim is
@@ -350,7 +368,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textBaseline = "top";
     c.fillStyle = COLOR_SCORE;
     c.font = HUD_FONT;
-    c.fillText(attractHiText(state.hiScore), SCREEN_W / 2, 6);
+    c.fillText(attractHiText(hudHiScore(state)), SCREEN_W / 2, 6);
     c.restore();
 
     // Stacked GRAVEYARD / SHIFT title with a vertical gradient + glow. The
@@ -520,6 +538,73 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.fillStyle = "#ffe08a";
     c.font = HUD_FONT;
     c.fillText(gameOverScoreText(state.score), SCREEN_W / 2, SCREEN_H / 2 + 22);
+    c.restore();
+  }
+
+  // -- NEW HIGH SCORE / ENTER YOUR INITIALS (Requirement 36.8) ----------------
+
+  let newHighSize = 0;
+  function drawInitials(c: CanvasRenderingContext2D, state: GameState): void {
+    const H = HISCORE;
+    const ini = state.initials;
+    if (!ini) return;
+    c.save();
+    c.fillStyle = "rgba(4,2,10,0.78)";
+    c.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    c.restore();
+
+    if (newHighSize === 0) {
+      newHighSize = fitText(measurer, "NEW HIGH SCORE", H.entryTitleMaxWidth, TITLE_FONT_FAMILY, H.entryTitleMaxPx);
+    }
+    c.save();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.shadowColor = "rgba(255,40,30,0.7)";
+    c.shadowBlur = 8;
+    c.fillStyle = H.entryTitleColor;
+    c.font = titleFont(newHighSize);
+    c.fillText("NEW HIGH SCORE", SCREEN_W / 2, 52);
+    c.restore();
+
+    c.save();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = HUD_FONT;
+    c.fillStyle = H.entryTextColor;
+    c.fillText(gameOverScoreText(state.score), SCREEN_W / 2, 86);
+    c.fillStyle = H.entryDimColor;
+    const rank = Math.min(2, rankFor(state.hiTable, state.score));
+    c.fillText(RANK_TEXT[rank]!, SCREEN_W / 2, 100);
+    c.fillStyle = H.entryTextColor;
+    c.fillText("ENTER YOUR INITIALS", SCREEN_W / 2, 124);
+
+    // Three 16px letter slots (Press Start 2P draws crisp at multiples of 8).
+    c.font = SLOT_FONT;
+    const gap = 28;
+    const y = 154;
+    const blinkOn = Math.floor(state.time * 3) % 2 === 0;
+    for (let i = 0; i < 3; i++) {
+      const x = SCREEN_W / 2 + (i - 1) * gap;
+      const sel = i === ini.cursor;
+      c.fillStyle = sel ? H.entrySlotColor : H.entryTextColor;
+      const ch = ini.slots[i]!;
+      // A space shows as an empty slot; the underline marks it.
+      if (ch !== " " && (!sel || blinkOn || ini.t < 0.6)) c.fillText(ch, x, y);
+      c.fillRect(x - 8, y + 11, 16, 2);
+    }
+
+    // Controls hint and the idle countdown.
+    c.font = HUD_FONT;
+    c.fillStyle = H.entryDimColor;
+    c.fillText("UP DOWN  LETTER", SCREEN_W / 2, 186);
+    c.fillText("LEFT RIGHT  SLOT", SCREEN_W / 2, 198);
+    c.fillText("FIRE  DONE", SCREEN_W / 2, 210);
+    const left = Math.max(0, Math.ceil(H.idleConfirmSeconds - ini.idleT));
+    if (left <= 10) {
+      c.fillStyle = H.entryTitleColor;
+      c.textAlign = "right";
+      c.fillText(countdownText(left), SCREEN_W - 8, 228);
+    }
     c.restore();
   }
 
@@ -1164,7 +1249,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState): void {
   // HI label + value, centered at top (orange, "012340" styling).
   ctx.textAlign = "center";
   ctx.fillText("HI", SCREEN_W / 2, 6);
-  ctx.fillText(hiText(state.hiScore), SCREEN_W / 2, 16);
+  ctx.fillText(hiText(hudHiScore(state)), SCREEN_W / 2, 16);
 
   // NIGHT n, top-right (mint).
   ctx.textAlign = "right";

@@ -15,6 +15,11 @@ const idle: InputCommand = {
   toggleCamera: false,
   toggleHelp: false,
   closeHelp: false,
+  cycleUp: false,
+  cycleDown: false,
+  slotLeft: false,
+  slotRight: false,
+  confirm: false,
 };
 
 describe("glitchAmount", () => {

@@ -22,6 +22,8 @@ export function ghostTarget(phase: Phase, danger: number): number {
       return GHOST_DANGER_GAIN * d;
     }
     case "gameOver":
+    // The face lingers in the glass while the player writes their initials.
+    case "initials":
       return GHOST_LINGER;
     default:
       return 0;

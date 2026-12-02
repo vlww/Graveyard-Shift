@@ -501,7 +501,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 32.5 Checkpoint - verify night-shift mode
     - With `?hour=3`, confirm the KRAKEN machine shows rolling static lit by one new light, the YOUR SHIFT banner and THEY ARE AWAKE line appear, and creep/figure are worse; confirm exactly one new light was added and the hero screen stays readable, against `docs/reference/03-play-night1-bats.png`; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [-] 33. High-score note and initials entry
+- [x] 33. High-score note and initials entry
   - [ ] 33.1 Implement `src/game/hiscoreTable.ts`
     - `qualifies`, `insertScore` (push, sort descending, slice to 3, normalize initials to 3 allowed chars), `migrateFromLegacy` (seed the top entry from the old single value), and the pure `reduceInitials` reducer; persist the table under `graveyard-shift.hiscores` through try/catch; no DOM import beyond the guarded storage
     - _Requirements: 36.1, 36.2, 36.3, 36.4_

@@ -64,7 +64,9 @@ export type SoundId =
   | "waveStart"
   | "gameOver"
   | "helpClick"
-  | "shiftTone";
+  | "shiftTone"
+  | "newHigh"
+  | "letterTick";
 
 /** Envelope attack time shared by all voices, s (avoids clicks). */
 export const ATTACK = 0.004;
@@ -134,6 +136,14 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Voice[]>> = {
   // under the 3 s intro. A 55 Hz sine for weight, a triangle on A2 that sags
   // flat as it decays, a quiet sawtooth near the fifth entering later (it
   // beats against the sagging A2), and a soft low noise rumble.
+  // NEW HIGH SCORE (Requirement 36.8): a bright rising square fanfare with a
+  // last held note, classic arcade style.
+  newHigh: [
+    ...arpeggio(["E5", "G5", "C6", "E6"], "square", 0.08, 0.12),
+    { type: "tone", wave: "square", freq: noteFreq("G6"), start: 0.32, dur: 0.32, gain: 0.1 },
+  ],
+  // A letter cycles or the slot cursor moves: one tiny square blip.
+  letterTick: [{ type: "tone", wave: "square", freq: noteFreq("A5"), start: 0, dur: 0.035, gain: 0.08 }],
   shiftTone: [
     { type: "tone", wave: "sine", freq: noteFreq("A1"), start: 0, dur: 2.9, gain: 0.34 },
     { type: "tone", wave: "triangle", freq: noteFreq("A2"), freqEnd: noteFreq("A2") * 0.94, start: 0.05, dur: 2.8, gain: 0.26 },
@@ -157,6 +167,12 @@ export function soundForEvent(kind: GameEvent["kind"]): SoundId | null {
       return "helpClick";
     case "shiftBegins":
       return "shiftTone";
+    case "initialsStart":
+      return "newHigh";
+    case "initialsTick":
+      return "letterTick";
+    // The pen scratch plays from src/audio/pen.ts with the note's reveal.
+    case "hiscoreEntered":
     case "explosionFlash":
       return null;
   }

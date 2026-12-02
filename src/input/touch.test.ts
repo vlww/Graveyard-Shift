@@ -167,3 +167,15 @@ describe("createTouch", () => {
     expect(src.poll().moveRight).toBe(false);
   });
 });
+
+describe("initials touch gestures (Requirement 36.9)", () => {
+  it("taps move slots / step the letter, swipes cycle, long presses give nothing", async () => {
+    const { initialsTouchAction } = await import("./touch");
+    expect(initialsTouchAction("left", 0, 0.1)).toBe("slotLeft");
+    expect(initialsTouchAction("right", 3, 0.1)).toBe("slotRight");
+    expect(initialsTouchAction("fire", -2, 0.1)).toBe("cycleUp");
+    expect(initialsTouchAction("left", -60, 0.3)).toBe("cycleUp");
+    expect(initialsTouchAction("right", 60, 0.9)).toBe("cycleDown");
+    expect(initialsTouchAction("fire", 0, 0.8)).toBeNull();
+  });
+});

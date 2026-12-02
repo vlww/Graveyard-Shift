@@ -26,6 +26,19 @@ const CAMERA_CODES = new Set(["KeyC"]);
 const HELP_CODES = new Set(["KeyH", "Slash"]);
 /** Escape closes an open help page. */
 const CLOSE_HELP_CODES = new Set(["Escape"]);
+/**
+ * Initials entry (Requirement 36.9). These edges are produced in every phase,
+ * but the sim reads them only in the "initials" phase, so A/D still move the
+ * player in play: there they are held moveLeft/moveRight, and only the
+ * initials entry treats a fresh A/D press as a letter cycle. D (like W/Up)
+ * steps to the next letter, A (like S/Down) to the previous one; Left/Right
+ * arrows move between slots; a fresh fire press (or Enter) confirms.
+ */
+const CYCLE_UP_CODES = new Set(["ArrowUp", "KeyW", "KeyD"]);
+const CYCLE_DOWN_CODES = new Set(["ArrowDown", "KeyS", "KeyA"]);
+const SLOT_LEFT_CODES = new Set(["ArrowLeft"]);
+const SLOT_RIGHT_CODES = new Set(["ArrowRight"]);
+const CONFIRM_CODES = new Set(["Space", "KeyZ", "KeyX", "Enter", "NumpadEnter"]);
 /** Keys whose default action (page scrolling) must be suppressed (§10). */
 const PREVENT_CODES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"]);
 
@@ -37,6 +50,11 @@ export interface KeyState {
   cameraEdge: boolean;
   helpEdge: boolean;
   closeHelpEdge: boolean;
+  cycleUpEdge: boolean;
+  cycleDownEdge: boolean;
+  slotLeftEdge: boolean;
+  slotRightEdge: boolean;
+  confirmEdge: boolean;
 }
 
 export function createKeyState(): KeyState {
@@ -48,6 +66,11 @@ export function createKeyState(): KeyState {
     cameraEdge: false,
     helpEdge: false,
     closeHelpEdge: false,
+    cycleUpEdge: false,
+    cycleDownEdge: false,
+    slotLeftEdge: false,
+    slotRightEdge: false,
+    confirmEdge: false,
   };
 }
 
@@ -60,6 +83,11 @@ export function createCommand(): InputCommand {
     toggleCamera: false,
     toggleHelp: false,
     closeHelp: false,
+    cycleUp: false,
+    cycleDown: false,
+    slotLeft: false,
+    slotRight: false,
+    confirm: false,
   };
 }
 
@@ -79,6 +107,11 @@ export function applyKey(state: KeyState, code: string, down: boolean, repeat: b
     if (CAMERA_CODES.has(code)) state.cameraEdge = true;
     if (HELP_CODES.has(code)) state.helpEdge = true;
     if (CLOSE_HELP_CODES.has(code)) state.closeHelpEdge = true;
+    if (CYCLE_UP_CODES.has(code)) state.cycleUpEdge = true;
+    if (CYCLE_DOWN_CODES.has(code)) state.cycleDownEdge = true;
+    if (SLOT_LEFT_CODES.has(code)) state.slotLeftEdge = true;
+    if (SLOT_RIGHT_CODES.has(code)) state.slotRightEdge = true;
+    if (CONFIRM_CODES.has(code)) state.confirmEdge = true;
   }
 }
 
@@ -111,6 +144,16 @@ export function consumeEdges(state: KeyState, out: InputCommand): InputCommand {
   out.toggleCamera = state.cameraEdge;
   out.toggleHelp = state.helpEdge;
   out.closeHelp = state.closeHelpEdge;
+  out.cycleUp = state.cycleUpEdge;
+  out.cycleDown = state.cycleDownEdge;
+  out.slotLeft = state.slotLeftEdge;
+  out.slotRight = state.slotRightEdge;
+  out.confirm = state.confirmEdge;
+  state.cycleUpEdge = false;
+  state.cycleDownEdge = false;
+  state.slotLeftEdge = false;
+  state.slotRightEdge = false;
+  state.confirmEdge = false;
   state.coinEdge = false;
   state.cameraEdge = false;
   state.helpEdge = false;

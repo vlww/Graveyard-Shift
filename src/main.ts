@@ -2,7 +2,11 @@ import * as THREE from "three";
 
 import { loadFonts } from "./fonts";
 import { createRenderer2D } from "./game/render2d";
-import { loadHiScore } from "./game/hiscore";
+import { loadHiTable, saveHiTable } from "./game/hiscore";
+import { createInitialsState, topScore } from "./game/hiscoreTable";
+import { createHiscoreNote, type HiscoreNote } from "./scene/hiscoreNote";
+import { createPenScratch } from "./audio/pen";
+import { HISCORE_NOTE } from "./atmosphere/config";
 import { createInitialState } from "./game/state";
 import { step } from "./game/update";
 import { BROWNOUT_TIME, glitchAmount } from "./game/power";
@@ -40,7 +44,7 @@ import { TITLE, getReduceFlashing, onReduceFlashingChange, setReduceFlashing } f
 import { createTitleScreen, type TitleScreen } from "./title";
 import { displayPower } from "./atmosphere/flashing";
 import { HELP } from "./atmosphere/config";
-import { helpPressAmount } from "./scene/cabinetParts";
+import { SCREEN, helpPressAmount } from "./scene/cabinetParts";
 import { simDt } from "./game/help";
 import { createCreepState, stepCreep, type CreepInputs } from "./atmosphere/creep";
 import { TENDRIL_SHADER } from "./atmosphere/config";
@@ -64,7 +68,7 @@ import { createNightMachine, type NightMachine } from "./scene/nightMachine";
 // src/overlay.ts. Sound effects come from src/audio/sfx.ts (Web Audio, no files)
 // and the ambient bed from src/audio/ambient.ts. The §9 atmosphere (dead-screen
 // haunts, moon clouds, EXIT buzz, darker corners) is src/scene/atmosphere.ts.
-const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk"];
+const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk", "Permanent Marker"];
 
 // -- Font loading ------------------------------------------------------------
 
@@ -139,7 +143,10 @@ let nightCheckT = 1;
 
 // -- Game state --------------------------------------------------------------
 
-const state0 = { ...createInitialState(loadHiScore()), nightWindow: night };
+// High scores (Requirement 36.4): the three-entry table from localStorage
+// (migrated from the legacy single value on first load); HUD "HI" = top entry.
+const hiTable0 = loadHiTable();
+const state0 = { ...createInitialState(topScore(hiTable0), undefined, hiTable0), nightWindow: night };
 let state = state0;
 /** Dead-row index the haunts skip while KRAKEN is awake. */
 let krakenSkipIndex = -1;
@@ -206,6 +213,8 @@ let sampler: ScreenSampler | null = null;
 let halo: ScreenHalo | null = null;
 /** Static ghost-face reflection texture for the CRT glass (brief §8). */
 let ghostTex: THREE.Texture | null = null;
+/** The taped high-score note on the bezel (src/scene/hiscoreNote.ts, Requirement 36.5-36.7). */
+let note: HiscoreNote | null = null;
 const cover = sr ? createLoadingCover(document.body) : null;
 cover?.dismissAfterFrames(4);
 
@@ -233,6 +242,13 @@ if (sr) {
   // bezel; a featureless glow in the smoothed screen color, never the image.
   halo = createScreenHalo();
   hero.bezelGroup.add(halo.mesh);
+  // The HiScore_Note: taped to the bezel's upper-right corner, lit by the room.
+  note = createHiscoreNote({
+    table: state.hiTable,
+    fontsReady,
+    maxAnisotropy: sr.renderer.capabilities.getMaxAnisotropy(),
+  });
+  hero.bezelGroup.add(note.group);
   // The CRT shader replaces the cabinet's placeholder screen material. The
   // marquee reflection stays at its faint default (MARQUEE_STRENGTH).
   crt = createCrtMaterial(gameTex);
@@ -297,7 +313,7 @@ if (sr) {
   // DEBUG ONLY (dev builds): expose handles for screenshot-run inspection,
   // e.g. `__gs.renderer.info.render.calls`.
   if (import.meta.env.DEV) {
-    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils, tendrils3d, figure, nightMachine, get state() { return state; } };
+    (window as unknown as { __gs: unknown }).__gs = { renderer: sr.renderer, scene: sr.scene, hero, arcade, room, crt, lights, halo, rig, atmosphere, tendrils, tendrils3d, figure, nightMachine, note, get state() { return state; } };
   }
 }
 
@@ -565,6 +581,60 @@ if (import.meta.env.DEV) {
   };
 }
 
+/** The pen scratch for the note's handwritten reveal (Requirement 36.10). */
+const pen = createPenScratch(audio);
+/** Initials confirmed: save the table, write it onto the note by hand. */
+function onHiscoreEntered(table: GameState["hiTable"], rank: number): void {
+  saveHiTable(table);
+  note?.reveal(table, rank);
+  pen.play(HISCORE_NOTE.revealSeconds);
+}
+
+/**
+ * DEBUG ONLY (dev builds): `__gs.forceInitials(score?)` ends the current game
+ * with a qualifying score and opens the initials entry (camera to play view),
+ * for screenshot checks. Default score 23450.
+ */
+if (import.meta.env.DEV) {
+  const gs = ((window as unknown as { __gs?: Record<string, unknown> }).__gs ??= {});
+  gs.forceInitials = (score?: unknown): void => {
+    const sc = typeof score === "number" && Number.isFinite(score) && score > 0 ? Math.floor(score) : 23450;
+    state = {
+      ...state,
+      phase: "initials",
+      lives: 0,
+      score: sc,
+      hiScore: Math.max(state.hiScore, sc),
+      initials: createInitialsState(),
+      help: false,
+      bolts: [],
+      enemyShots: [],
+    };
+    rig.setView("play");
+    audio.play({ kind: "initialsStart" });
+  };
+  /** Client-space corners of the note's paper and of the screen hole (framing checks). */
+  gs.noteClient = () => {
+    if (!note || !hero) return null;
+    const proj = (x: number, y: number, z: number, obj: THREE.Object3D) => {
+      const v = new THREE.Vector3(x, y, z);
+      obj.localToWorld(v).project(rig.camera);
+      return { x: Math.round(((v.x + 1) / 2) * window.innerWidth), y: Math.round(((1 - v.y) / 2) * window.innerHeight) };
+    };
+    const w = HISCORE_NOTE.width / 2;
+    const h = HISCORE_NOTE.height / 2;
+    const sw = SCREEN.width / 2;
+    const sy = SCREEN.offsetY;
+    const sh = SCREEN.height / 2;
+    return {
+      note: [proj(-w, h, 0, note.group), proj(w, h, 0, note.group), proj(w, -h, 0, note.group), proj(-w, -h, 0, note.group)],
+      hole: [proj(-sw, sy + sh, 0, hero.bezelGroup), proj(sw, sy + sh, 0, hero.bezelGroup), proj(sw, sy - sh, 0, hero.bezelGroup)],
+      table: state.hiTable,
+      revealing: note.revealing,
+    };
+  };
+}
+
 /** Main-side effects of a player hit (the sim already set brownoutT/power). */
 function onPlayerHit(): void {
   r2d.hitFlash(); // before r2d.draw, so the sampler sees the red this frame
@@ -662,8 +732,11 @@ function frame(now: number): void {
     else if (kind === "coin") onCoinInserted();
     else if (kind === "playerHit") onPlayerHit();
     else if (kind === "helpToggle") helpPressT = 0; // press 3 mm; the click plays via audio.play
+    else if (ev.kind === "hiscoreEntered") onHiscoreEntered(ev.table, ev.rank);
   }
   helpPressT += Math.min(Math.max(0, rawDt), 0.25);
+  // The note's handwritten reveal runs on wall-clock time (~30 redraws in 1 s).
+  note?.update(Math.min(Math.max(0, rawDt), 0.1));
   if (debugHit) onPlayerHit();
 
   // The camera stays in the play view through game over and returns to the
@@ -763,7 +836,7 @@ function frame(now: number): void {
       heroFrame.time = time;
       heroFrame.power = shownPower;
       heroFrame.attract = attractUi;
-      const playing = !attractUi && phase !== "gameOver" && !helpOpen;
+      const playing = !attractUi && phase !== "gameOver" && phase !== "initials" && !helpOpen;
       const stickGoal = playing ? (cmd.moveRight ? 1 : 0) - (cmd.moveLeft ? 1 : 0) : 0;
       stick += (stickGoal - stick) * Math.min(1, dt * STICK_RATE);
       heroFrame.joystick = stick;
@@ -818,6 +891,8 @@ function frame(now: number): void {
     // Screen glow: smoothed screen color x smoothed I (includes power and
     // boot), scaled by the view so it shows mainly in the play view (Req 27.7).
     if (halo && lights) halo.setFrame(lights.glowColor, lights.glowIntensity, rig.playProgress);
+    // The note on the bezel picks up the same screen glow (it covers the halo there).
+    if (note && lights) note.setScreenGlow(lights.glowColor, helpOpen ? 0 : lights.glowIntensity);
     // Bloom follows the camera glide: attract 0.55/0.65 -> play 0.6/0.7, threshold 0.9 (Req 27.19-27.20).
     sr.setBloomBlend(rig.playProgress);
     sr.setTime(time);

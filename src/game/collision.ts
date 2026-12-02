@@ -30,7 +30,7 @@ const INVULN_TIME = 2.4;
 /** Hit-brownout flicker duration (seconds); see power/brownout mechanic (§8). */
 const BROWNOUT_TIME = 0.7;
 /** Game-over screen hold (seconds). */
-const GAME_OVER_TIME = 5.0;
+export const GAME_OVER_TIME = 5.0;
 
 // -- Sprite collision sizes (pixels) -----------------------------------------
 //

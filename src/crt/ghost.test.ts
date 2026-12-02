@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { GHOST_DANGER_GAIN, GHOST_LINGER, ghostTarget, smoothGhost } from "./ghost";
 import type { Phase } from "../game/types";
 
-const phases: Phase[] = ["attract", "coinInserted", "night", "playing", "gameOver"];
+const phases: Phase[] = ["attract", "coinInserted", "night", "playing", "gameOver", "initials"];
 
 describe("ghostTarget", () => {
   it("is 0 in attract and coin-inserted", () => {
@@ -19,6 +19,7 @@ describe("ghostTarget", () => {
   it("lingers at a fixed value during game over regardless of danger", () => {
     expect(ghostTarget("gameOver", 0)).toBe(GHOST_LINGER);
     expect(ghostTarget("gameOver", 1)).toBe(GHOST_LINGER);
+    expect(ghostTarget("initials", 1)).toBe(GHOST_LINGER);
     expect(GHOST_LINGER).toBeGreaterThan(0);
   });
   it("always lies in [0, 0.3]", () => {

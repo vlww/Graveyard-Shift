@@ -83,6 +83,10 @@
     "32.2 Write property + edge tests for the night window": {
       "status": "passed",
       "lastRunTimestamp": 1796243857055
+    },
+    "33.2 Write property tests for the high-score table": {
+      "status": "passed",
+      "lastRunTimestamp": 1796245704636
     }
   },
   "executionHistory": {
@@ -1322,6 +1326,11 @@
         "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796245066857
+      },
+      {
+        "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796246549660
       }
     ]
   }

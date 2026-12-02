@@ -206,7 +206,7 @@ try {
       document.fonts.ready,
       new Promise((r) => setTimeout(r, 5000)),
     ]);
-    const fams = ["Creepster", "Press Start 2P", "Space Grotesk"];
+    const fams = ["Creepster", "Press Start 2P", "Space Grotesk", "Permanent Marker"];
     return fams.map((f) => `${f}=${document.fonts.check(`12px "${f}"`)}`).join(" ");
   });
   console.log(`[shot] fonts: ${fontInfo}`);
