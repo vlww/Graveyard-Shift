@@ -20,6 +20,15 @@ behind interfaces and must not block the core, and **correctness property**
 requirements (Requirement 21), which map the eight property-based tests to
 testable statements.
 
+**Post-v1 user-requested changes (Requirements 24–26).** After v1 (tasks 1–19)
+was completed, the user, who is also the author of the design brief, requested
+three changes: a toned-down enemy kill flash (Requirement 24), more visible
+screen glow in the play view (Requirement 25), and a simplified hero control
+panel (Requirement 26). These requirements come directly from the user and
+**override the brief where they conflict** (brief §4 three-button panel,
+§12 light list, and the reference screenshots' three buttons). The superseded
+criteria are kept and annotated with a pointer to the new requirement.
+
 ## Glossary
 
 - **Build_System**: The Vite-based build and dev toolchain that produces the
@@ -52,6 +61,23 @@ testable statements.
 - **Danger**: A value in `[0, 1]` that rises when a diving enemy is near the
   player and drives the ghost-in-the-glass reflection.
 - **Wave**: A single "NIGHT n" round of enemies; `n` is the wave number.
+- **Room_Pulse**: A short red tint and intensity boost of the screen-driven
+  room lights, triggered by enemy `kill` and `skullHit` events and decaying to
+  zero over 0.25 s.
+- **Pulse_Factor**: The Room_Pulse strength in `[0, 1]`; 1 at the trigger and 0
+  from 0.25 s after the latest trigger.
+- **Edge_Lights**: Two small shadowless PointLights just inside the left and
+  right screen edges, 5 cm forward along the screen normal, driven by the
+  screen color and intensity.
+- **Screen_Halo**: An additive plane in the bezel group, slightly larger than
+  the screen opening, that bleeds a blurred copy of the game image just past
+  the opening edge onto the bezel.
+- **Halo_Falloff**: The Screen_Halo weight in `[0, 1]` as a function of
+  distance outside the rounded-rect screen opening.
+- **Play_Progress**: A value in `[0, 1]` exposed by the Camera_Rig; 0 at the
+  attract view, 1 at the play view, continuous during the glide.
+- **Panel_Layout**: The control-panel layout option of the cabinet builder:
+  `"fire-only"` (hero) or `"three-button"` (dead cabinets).
 
 ## Requirements
 
@@ -122,6 +148,8 @@ post-processing stack, so that the CRT glow and dark room read as intended.
    pass.
 3. THE Scene SHALL configure UnrealBloomPass with strength 0.55, radius 0.65, and
    threshold 0.82.
+   > **Modified by Requirement 25.9 (user-approved, post-v1):** these are the
+   > attract-view values; the play view blends to strength 0.7, radius 0.8.
 4. THE Scene SHALL configure the film pass with grain ±0.035 and a vignette that
    darkens the edges to about 45%.
 5. THE Scene SHALL set the background color to `#020104` and FogExp2 to color
@@ -190,10 +218,15 @@ with original art, so that no third-party model or asset is used.
 5. THE Scene SHALL build the control panel group at `(0, 1.065, 0.2875)` rotated
    `+0.545` rad about X, containing a joystick that tilts `±0.38` rad with input
    and three buttons in purple `#8a3cff`, green `#2bff9a`, and orange `#ff7a1a`.
+   > **Modified by Requirement 26 (user-approved, post-v1):** the hero panel now
+   > has only the joystick, one larger green FIRE button, and the 1P start
+   > button. Dead cabinets keep the three-button layout.
 6. WHILE the player is firing, THE Scene SHALL press the green fire button down
    4 mm and light it.
 7. WHILE the game is in attract, THE Scene SHALL pulse the three control-panel
    buttons in sequence.
+   > **Modified by Requirement 26.4:** on the hero the attract pulse cycles the
+   > remaining buttons (green FIRE, then 1P).
 8. THE Scene SHALL build a coin door as a dark brushed-metal 0.20×0.24 box at
    `y = 0.62` with two glowing red "25c" coin slots and a red point light.
 
@@ -237,6 +270,10 @@ that the screen is the primary light source and the room reacts to play.
    0.6×0.2 at intensity 3 aimed down at `(0, 1.0, 1.2)`.
 9. WHEN an enemy is destroyed, THE Renderer_2D SHALL add a brief warm flash to
    the game image so the room pulses.
+   > **Superseded by Requirement 24 (user-approved, post-v1):** the warm
+   > overlay is capped at 8% opacity, and the room pulse now comes from an
+   > explicit red tint of the screen-driven lights (Room_Pulse), not from the
+   > sampled game image.
 
 ### Requirement 10: CRT shader stages
 
@@ -515,6 +552,8 @@ than surface as bugs.
    Google Fonts Creepster, Press Start 2P, and Space Grotesk.
 2. THE Scene SHALL use only the lights listed in the design and keep the shadow
    maps at the listed sizes.
+   > **Modified by Requirement 25.1 (user-approved, post-v1):** the light list
+   > now also includes the two shadowless screen Edge_Lights.
 3. THE Scene SHALL exclude floating dust particles and the volumetric
    light-beam effect from the implementation.
 4. THE Screen_Sampler SHALL reuse a single 8×6 buffer and THE Game_Core SHALL
@@ -524,3 +563,111 @@ than surface as bugs.
    before calling `step`.
 6. THE Game_Core SHALL render no user-supplied text as HTML and SHALL treat the
    stored high score as untrusted, clamping it to a number.
+
+### Requirement 24: Toned-down enemy kill flash and red room pulse (post-v1, user-requested)
+
+**User Story:** As a player, I want enemy kills to give a small red pulse in the
+room instead of flashing the screen, so that the strong flash stays a clear
+signal that I was hit.
+
+> **User-approved change, overrides Requirement 9.9.** The strong red flash,
+> glitch, and brownout stay reserved for player hits (brief §8,
+> Requirement 17.3).
+
+#### Acceptance Criteria
+
+1. WHEN an `explosionFlash` event occurs, THE Renderer_2D SHALL draw a warm
+   overlay on the game image at an opacity of at most 0.08.
+2. WHEN an `explosionFlash` event occurs, THE Renderer_2D SHALL fade the warm
+   overlay to zero opacity within 0.15 seconds.
+3. WHEN a `kill` or `skullHit` event occurs, THE Screen_Lights SHALL set the
+   Pulse_Factor to 1.
+4. THE Screen_Lights SHALL decrease the Pulse_Factor monotonically from 1 to 0
+   over 0.25 seconds after the latest trigger, keeping the Pulse_Factor within
+   `[0, 1]`.
+5. WHILE the Pulse_Factor is positive, THE Screen_Lights SHALL shift the color
+   of the screen RectAreaLight, the screen SpotLight, and the Edge_Lights
+   toward `#ff3b2a` by a fraction `0.25 × Pulse_Factor` of the distance from
+   the smoothed screen color.
+6. WHILE the Pulse_Factor is positive, THE Screen_Lights SHALL multiply the
+   intensity of the screen RectAreaLight, the screen SpotLight, and the
+   Edge_Lights by `1 + 0.15 × Pulse_Factor`.
+7. THE Screen_Lights SHALL apply the Room_Pulse after color sampling and
+   smoothing, independently of the Screen_Sampler output.
+8. THE Screen_Lights SHALL leave the marquee RectAreaLight unaffected by the
+   Room_Pulse.
+9. WHEN a `playerHit` event occurs, THE Renderer_2D SHALL keep the strong red
+   hit flash, and THE Crt_Shader and THE Game_Core SHALL keep the glitch and
+   brownout defined in Requirement 17.3.
+
+### Requirement 25: Screen glow in the play view (post-v1, user-requested)
+
+**User Story:** As a player, I want the screen's light to spill visibly onto the
+bezel, the side-panel inner edges, and the marquee underside in the close-up
+view, so that the machine reads as a glowing tube in a dark room.
+
+> **User-approved change, extends Requirement 23.2 and brief §12 (light list)
+> and Requirement 4.3 (bloom values).**
+
+#### Acceptance Criteria
+
+1. THE Screen_Lights SHALL add two Edge_Lights, one just inside the left edge
+   and one just inside the right edge of the screen, each 5 cm forward of the
+   screen along the world-space screen normal.
+2. THE Screen_Lights SHALL set each Edge_Light color to the screen light color
+   and each Edge_Light intensity to `EDGE_GAIN × I`, where `I` is the smoothed
+   screen intensity and `EDGE_GAIN` is a named constant.
+3. THE Screen_Lights SHALL configure each Edge_Light with a range of 0.8 m and
+   with shadow casting disabled.
+4. IF an Edge_Light intensity computes to a non-finite or negative value, THEN
+   THE Screen_Lights SHALL set that intensity to 0.
+5. THE Scene SHALL add a Screen_Halo plane in the bezel group, just in front of
+   the bezel, larger than the 0.47×0.355 screen opening, rendered with additive
+   blending and depth writes disabled.
+6. THE Screen_Halo SHALL color each point from a low-resolution, linearly
+   filtered copy of the game image sampled at the nearest point of the screen
+   opening, weighted by the Halo_Falloff.
+7. THE Screen_Halo SHALL compute the Halo_Falloff as 0 inside the screen
+   opening, 1 at the opening edge, and decreasing to 0 at the outer edge of the
+   halo plane, keeping every value finite and within `[0, 1]`.
+8. THE Screen_Halo SHALL multiply its output by `power × bootLight`, clamp
+   every `pow` input to a non-negative value, and clamp its output so that no
+   `NaN` reaches the bloom pass.
+9. THE Scene SHALL set the UnrealBloomPass strength to
+   `0.55 + (0.7 − 0.55) × Play_Progress` and radius to
+   `0.65 + (0.8 − 0.65) × Play_Progress`, keeping threshold 0.82.
+10. THE Camera_Rig SHALL expose Play_Progress within `[0, 1]`, equal to 0 at
+    the attract view, 1 at the play view, and changing continuously during the
+    glide between views.
+11. THE Screen_Lights and THE Screen_Halo SHALL reuse their buffers, vectors,
+    and colors across frames, so that the render loop produces no per-frame
+    garbage.
+
+### Requirement 26: Simplified hero control panel (post-v1, user-requested)
+
+**User Story:** As a player, I want the hero machine's panel to show only the
+controls the game uses, so that the joystick and FIRE button are obvious.
+
+> **User-approved change, overrides Requirement 7.5 and 7.7, brief §4, and the
+> three buttons shown in the reference screenshots.**
+
+#### Acceptance Criteria
+
+1. THE Scene SHALL accept a Panel_Layout option in the cabinet builder, using
+   `"fire-only"` for the hero cabinet and `"three-button"` for the dead
+   cabinets.
+2. WHERE the Panel_Layout is `"fire-only"`, THE Scene SHALL build the panel with
+   the joystick on the left, one green `#2bff9a` FIRE button of cap radius
+   0.022 m on the right, and the small 1P start button, and without the purple
+   and orange buttons.
+3. WHERE the Panel_Layout is `"fire-only"`, THE Scene SHALL print MOVE under the
+   joystick and FIRE under the FIRE button, with no label or ring art at the
+   positions of the removed buttons.
+4. WHERE the Panel_Layout is `"fire-only"`, WHILE the game is in attract, THE
+   Scene SHALL pulse the green FIRE button and the 1P start button in an
+   alternating two-slot sequence.
+5. WHERE the Panel_Layout is `"fire-only"`, WHILE the player is firing, THE
+   Scene SHALL press the FIRE button down 4 mm and light it.
+6. WHERE the Panel_Layout is `"three-button"`, THE Scene SHALL build the purple,
+   green, and orange buttons and the 1P start button as defined in
+   Requirement 7.5.

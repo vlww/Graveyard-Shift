@@ -31,6 +31,14 @@
     "7.8 Property test: update stability": {
       "status": "passed",
       "lastRunTimestamp": 1796112466594
+    },
+    "20.2 Write property test for the kill-flash overlay bound": {
+      "status": "passed",
+      "lastRunTimestamp": 1796182434207
+    },
+    "20.5 Write property test for the pulse factor and intensity scale": {
+      "status": "passed",
+      "lastRunTimestamp": 1796182434601
     }
   },
   "executionHistory": {
@@ -807,6 +815,156 @@
         "executionId": "c9e7c4e0-9197-410e-8bfc-83e52bd88f56",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796176614404
+      }
+    ],
+    "20.1 Add the pure kill-flash helper in `src/game/killFlash.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182208864
+      }
+    ],
+    "20.3 Cap the warm overlay in `src/game/render2d.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182208899
+      }
+    ],
+    "20.4 Add the Room_Pulse math in `src/scene/screenLightMath.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182208929
+      }
+    ],
+    "20.6 Add `pulse()` and the red tint to `src/scene/screenLight.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182208955
+      }
+    ],
+    "20.7 Wire kill/skullHit events to the pulse in `src/main.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182208980
+      }
+    ],
+    "20.8 Checkpoint - compare the kill flash and room pulse against reference": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209013
+      }
+    ],
+    "21.1 Add the Edge_Lights to `src/scene/screenLight.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209038
+      }
+    ],
+    "21.3 Add the halo falloff math in `src/crt/haloMath.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209062
+      }
+    ],
+    "21.5 Implement the Screen_Halo in `src/crt/screenHalo.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209085
+      }
+    ],
+    "21.6 Add the bloom blend and Play_Progress": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209112
+      }
+    ],
+    "21.8 Wire the halo, edge lights, and bloom blend into `src/main.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209135
+      }
+    ],
+    "21.9 Checkpoint - compare the play-view glow before/after against reference": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209159
+      }
+    ],
+    "22.1 Add the panel-layout option and pulse order": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209182
+      }
+    ],
+    "22.3 Build the fire-only panel in `src/scene/cabinet.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209204
+      }
+    ],
+    "22.4 Update the hero panel art": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209232
+      }
+    ],
+    "22.5 Pass the layout from `src/scene/arcade.ts`": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209264
+      }
+    ],
+    "22.6 Checkpoint - compare the panel against reference (intended difference)": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209288
+      }
+    ],
+    "23. Final checkpoint - post-v1 changes green": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182209312
+      }
+    ],
+    "20. Tone down the enemy kill flash and add the red room pulse": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182225925
+      },
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182896480
+      }
+    ],
+    "22. Simplify the hero control panel (fire-only layout)": [
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182275101
+      },
+      {
+        "executionId": "351433c7-a17f-4824-9f5f-2af73623df38",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796182896520
       }
     ]
   }

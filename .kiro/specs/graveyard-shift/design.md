@@ -827,6 +827,28 @@ Screen-driven lighting (task 13.4 / checkpoint 13.5):
   The lights smooth at `dt * 10` (~0.1 s), so the hold is not visible, and a
   0.15 s explosion flash still spans several samples (the spot color was seen
   swinging warm, `e0b5ff` -> `f1b0d9`, during play).
+User-approved deviations (post-v1, Requirements 24–26). These come from the
+user, who wrote the brief, and override it:
+
+- **Brief §12 light list extended (Requirement 25.1).** Two shadowless
+  PointLights (Edge_Lights, range 0.8 m) are added just inside the screen's
+  left and right edges. This supersedes the checkpoint 13.5 decision above
+  that "no light is added". No new shadow maps; the listed sizes (moon 2048,
+  screen spot 1024) are unchanged.
+- **Bloom is no longer a single fixed value (Requirement 25.9).** Strength
+  0.55 / radius 0.65 in attract blend to 0.7 / 0.8 in play via Play_Progress.
+  Threshold stays 0.82.
+- **Kill flash capped at 8% (Requirement 24).** The 0.6-alpha warm overlay
+  (Requirement 9.9) is replaced by an 8% overlay; the room pulse is now an
+  explicit red tint of the screen lights. The sampler note above (spot colour
+  swinging warm during a 0.15 s explosion flash) no longer describes the
+  room pulse.
+- **Hero panel has one FIRE button (Requirement 26).** Brief §4 and the
+  reference screenshots show purple / green / orange buttons. The hero now has
+  the joystick, one green FIRE button (cap radius 0.022) and the 1P button;
+  the dead machines keep three buttons. Checkpoint 23.4 compares against
+  `02`/`03` expecting this difference.
+
 ### Cabinet geometry builder (`src/scene/cabinet.ts`)
 
 ```typescript
@@ -876,6 +898,226 @@ END
 
 Four dead machines are built with the same function at `x = ±0.95, ±1.9`,
 slightly yawed, matching the flanking cabinets in `01-attract-row.png`.
+
+## User-requested changes (post-v1)
+
+After v1 (tasks 1–19) was complete, the user, who also wrote the design brief,
+requested three changes. **They come directly from the brief's author and
+override the brief where they conflict** (brief §4 three-button panel, §8 kill
+flash as written in Requirement 9.9, §12 "use only the listed lights", and the
+three buttons visible in `02-play-night1-ghosts.png` /
+`03-play-night1-bats.png`). Requirements 24–26 capture them; tasks 20–24
+implement them.
+
+```mermaid
+graph LR
+  SIM[step events] -->|explosionFlash| R2D[render2d: 8% warm overlay]
+  SIM -->|kill / skullHit| PULSE[lights.pulse]
+  SIM -->|playerHit| HIT[red hit flash + glitch + brownout, unchanged]
+  SAMP[screenColor sample] --> SL[screenLight.update]
+  PULSE --> SL
+  SL --> RECT[screen RectAreaLight]
+  SL --> SPOT[screen SpotLight]
+  SL --> EDGE[Edge_Lights L/R, new]
+  GAME[320x240 game canvas] --> HALOTEX[40x30 halo canvas]
+  HALOTEX --> HALO[screenHalo plane, additive]
+  RIG[camera rig playProgress] --> BLOOM[renderer.setBloomBlend]
+```
+
+### Change A — toned-down kill flash, red room pulse (Requirement 24)
+
+**Components touched:** `src/game/render2d.ts` (`drawExplosionFlash`), new pure
+helper `src/game/killFlash.ts`, `src/scene/screenLightMath.ts` (pulse math),
+`src/scene/screenLight.ts` (`pulse()` + tint in `update`), `src/main.ts`.
+
+The warm overlay stays (it still marks a kill on the image) but is capped at
+8% and fades in 0.15 s. The old overlay (up to 0.6 alpha) was also what made
+the room pulse, through the sampler. At 8% the sampled colour barely moves, so
+the room pulse is added explicitly in the light update instead. Player hits
+keep the strong red wash (`hitFlash`), glitch, shake, and brownout
+(Requirement 17.3); `playerHit` does not call `pulse()`.
+
+```typescript
+// src/game/killFlash.ts (pure, no DOM)
+export const KILL_FLASH_MAX_ALPHA = 0.08;
+export const KILL_FLASH_DURATION = 0.15;          // s
+export function pokeKillFlash(level: number): number;          // -> 1
+export function decayKillFlash(level: number, dt: number): number; // level - dt/0.15, floored at 0
+export function killFlashAlpha(level: number): number;         // clamp(level,0,1) * 0.08, NaN -> 0
+
+// src/scene/screenLightMath.ts (pure)
+export const PULSE_DURATION = 0.25;               // s
+export const PULSE_COLOR_MIX = 0.25;              // toward #ff3b2a
+export const PULSE_INTENSITY_GAIN = 0.15;
+export function pulseFactor(remaining: number): number;        // s = clamp(remaining/0.25,0,1); s*s
+export function tintToward(base: RgbLinear, red: RgbLinear, f: number, out: RgbLinear): RgbLinear;
+export function pulseIntensityScale(f: number): number;        // 1 + 0.15 * clamp(f,0,1)
+
+// src/scene/screenLight.ts
+export interface ScreenLights {
+  // ...existing rectArea, spot, marquee, update
+  edgeLeft: THREE.PointLight; edgeRight: THREE.PointLight;     // Change B
+  pulse(): void;                                               // restart the Room_Pulse
+}
+```
+
+```pascal
+PROCEDURE pulse()
+  pulseRemaining ← PULSE_DURATION          // retrigger restarts, never stacks above 1
+END PROCEDURE
+
+ALGORITHM updateScreenLights(sample, power, bootLight, dt)   // additions in bold order
+BEGIN
+  ... existing smoothing of curColor / curIntensity (unchanged) ...
+  pulseRemaining ← max(0, pulseRemaining - dt)
+  f      ← pulseFactor(pulseRemaining)                        // ∈ [0,1]
+  outCol ← tintToward(curColor, RED_LINEAR, PULSE_COLOR_MIX * f, scratchColor)
+  k      ← pulseIntensityScale(f)                             // ∈ [1, 1.15]
+  rectArea.color ← outCol; rectArea.intensity ← 14 * curIntensity * k
+  spot.color     ← outCol; spot.intensity     ← 30 * curIntensity * k
+  edgeL/R.color  ← outCol; edgeL/R.intensity  ← EDGE_GAIN * curIntensity * k
+  // marquee light untouched by the pulse (Req 24.8)
+END
+```
+
+**Preconditions:** `dt ≥ 0`; `RED_LINEAR` is `#ff3b2a` converted once to linear
+at module load. **Postconditions:** `f ∈ [0,1]`; `f = 0` once 0.25 s have
+passed since the last `pulse()`; the smoothed state (`curColor`,
+`curIntensity`) is never written by the tint, so the pulse cannot accumulate;
+`scratchColor` is reused (no per-frame allocation). Because `curIntensity`
+already includes `power`, the pulse dims with a brownout.
+
+`main.ts`: for each event, `kill` or `skullHit` → `lights.pulse()`;
+`explosionFlash` → `r2d.flash()` (now `pokeKillFlash`).
+
+### Change B — glow in the play view (Requirement 25)
+
+**Components touched:** `src/scene/screenLight.ts` (Edge_Lights), new
+`src/crt/screenHalo.ts` + pure `src/crt/haloMath.ts`, `src/scene/renderer.ts`
+(`setBloomBlend`) + pure `bloomForProgress` in new `src/scene/glowMath.ts`,
+`src/scene/camera.ts` + `src/scene/cameraMath.ts` (`playProgress`),
+`src/main.ts`.
+
+**Edge_Lights.** Two `PointLight`s, `distance 0.8`, `decay 2`,
+`castShadow false`, created once in `createScreenLights` (added at start so the
+material shader variant never changes at runtime). Positions are computed once
+from the static cabinet: screen-local points `(±0.205, 0, 0)` (3 cm inside the
+0.235 half-width) → `screenMesh.localToWorld` → `+ 0.05 × screenNormalWorld()`.
+That puts them 1 cm in front of the bezel plane, 10 cm from the side-panel
+inner faces (`x = ±0.31`) and below the marquee housing, which is where the
+spill is wanted. Colour and intensity come from the same smoothed values as the
+other screen lights: `EDGE_GAIN × I` (default `EDGE_GAIN = 0.5`, a named
+constant tuned at checkpoint 21.6 and recorded in Tuning deviations), NaN/negative
+guarded to 0.
+
+**Screen_Halo** (`src/crt/screenHalo.ts`):
+
+```typescript
+export const HALO_WIDTH = 0.04;        // m past the opening edge (bezel border is 0.065-0.075)
+export const HALO_GAIN = 0.6;          // tuned at checkpoint 21.6
+export const HALO_TEX = { w: 40, h: 30 } as const;
+export interface ScreenHalo {
+  mesh: THREE.Mesh;                    // child of bezelGroup, z just in front of the bezel face
+  refresh(): void;                     // drawImage(game canvas -> 40x30 canvas); needsUpdate
+  setFrame(power: number, bootLight: number): void;
+}
+export function createScreenHalo(gameCanvas: HTMLCanvasElement): ScreenHalo;
+
+// src/crt/haloMath.ts (pure mirror of the GLSL, for tests)
+export function sdRoundRect(px: number, py: number, hx: number, hy: number, r: number): number;
+export function haloFalloff(d: number, width: number): number; // d<=0 -> 0; else (1 - d/width)^2 clamped; NaN -> 0
+export function haloSampleUv(px: number, py: number, out: { u: number; v: number }): { u: number; v: number };
+```
+
+The halo plane is `(0.47 + 2W) × (0.355 + 2W)` and sits 1–2 mm in front of the
+bezel face in `bezelGroup`. `ShaderMaterial` with `AdditiveBlending`,
+`depthWrite: false`, `transparent: true`, `toneMapped: true`.
+
+```pascal
+ALGORITHM haloFragment(p, haloTex, power, bootLight)   // p = plane-local metres
+BEGIN
+  d   ← sdRoundRect(p, halfSize = (0.235, 0.1775), r = 0.02)   // >0 outside the opening
+  w   ← IF d <= 0 THEN 0 ELSE pow(clamp(1 - d / HALO_WIDTH, 0, 1), 2)
+  uv  ← (clamp(p, -halfSize, halfSize) / (2*halfSize)) + 0.5   // nearest opening point
+  col ← texture(haloTex, uv).rgb * w * HALO_GAIN * clamp(power*bootLight, 0, 1)
+  RETURN clamp(col, 0, 4)                                       // finite, no NaN into bloom
+END
+```
+
+The 40×30 halo canvas is drawn from the game canvas by one bilinear
+`drawImage` (the 8× downscale plus linear magnification gives the blur; no
+canvas `filter`). It is a canvas→canvas copy with no `getImageData`, refreshed
+on the same even-frame cadence as the sampler.
+
+**Play_Progress and bloom blend.**
+
+```typescript
+// cameraMath.ts
+export function stepPlayProgress(p: number, view: CameraView, dt: number): number;
+// target = view === "play" ? 1 : 0; p + (target - p) * expLerpFactor(VIEWS[view].lerpRate, dt); clamp [0,1]; NaN -> target
+// camera.ts: CameraRig gains `readonly playProgress: number`; snap() sets it to the target exactly.
+
+// glowMath.ts
+export const BLOOM_ATTRACT = { strength: 0.55, radius: 0.65 } as const;
+export const BLOOM_PLAY    = { strength: 0.7,  radius: 0.8  } as const;
+export function bloomForProgress(p: number, out: { strength: number; radius: number }): typeof out;
+// q = clamp(p,0,1) (NaN -> 0); out = lerp(ATTRACT, PLAY, q)
+
+// renderer.ts: SceneRenderer gains setBloomBlend(p: number): void  // writes bloomPass.strength/radius; threshold stays 0.82
+```
+
+Because Play_Progress uses the same lerp rate as the camera glide, the bloom
+rises as the camera moves in and falls as it leaves, with no step. The `C`
+camera toggle and the game-over return to attract use the same path.
+
+**Not washed out.** The halo is only outside the opening, so the picture itself
+is unchanged; the bloom increase is +0.15 strength with threshold 0.82 kept, so
+only the already-bright CRT and marquee bloom more. Gains are tuned against
+`02`/`03` at checkpoint 21.6 with before/after shots.
+
+### Change C — simplified hero control panel (Requirement 26)
+
+**Components touched:** `src/scene/cabinetParts.ts` (layout constants),
+`src/scene/cabinet.ts` (`CabinetOptions.panelLayout`, button set, panel art,
+pulse order), `src/scene/arcade.ts` (pass the layout when building machines).
+
+```typescript
+export type PanelLayout = "fire-only" | "three-button";
+export interface CabinetOptions { /* ... */ panelLayout?: PanelLayout } // default: hero -> "fire-only", dead -> "three-button"
+export const PANEL_FIRE_ONLY = { fireX: 0.10, capRadius: 0.022, ringRadius: 0.0265 } as const;
+// Cabinet.buttons: { green: ButtonRef; start: ButtonRef; purple?: ButtonRef; orange?: ButtonRef }
+export function pulseOrderFor(layout: PanelLayout): readonly ("purple"|"green"|"orange"|"start")[];
+// "fire-only" -> ["green", "start"]; "three-button" -> ["purple","green","orange","start"]
+```
+
+```pascal
+IF layout = "fire-only" THEN
+  buttons ← { green: makeButton(fireX, rowZ, GREEN, capRadius, ringRadius), start: start1P }
+  art     ← panelArt(joystickRing + "MOVE" under joystick, "FIRE" under fireX, "1P"); nothing at x = 0 / 0.14
+  pulse   ← attractPulse(time, i, 2) over [green, start]       // alternating two slots, 0.32 s each
+ELSE
+  existing three-button panel, art, and 4-slot pulse (unchanged)
+fire press 4 mm + FIRE_LIT_EMISSIVE apply to `buttons.green` in both layouts
+```
+
+The hero and dead cabinets now need two panel-art textures and two button-cap
+geometries (one extra of each, built once).
+**Tuned at checkpoint 22.6:** `fireX` is `0.07` (the old middle-button slot), not
+`0.10`. At 0.10 the button sat close to the orange stripes and the left half of
+the panel looked empty. At 0.07 the FIRE button sits under the screen centre,
+the same place as the green button on the dead machines.
+
+### Additional pure helpers and where they are tested
+
+| Helper | File | Test file |
+|---|---|---|
+| `pokeKillFlash`, `decayKillFlash`, `killFlashAlpha` | `src/game/killFlash.ts` | `killFlash.test.ts` |
+| `pulseFactor`, `tintToward`, `pulseIntensityScale` | `src/scene/screenLightMath.ts` | `screenLightMath.test.ts` |
+| `edgeIntensity` (`EDGE_GAIN × I`, guarded) | `src/scene/screenLightMath.ts` | `screenLightMath.test.ts` |
+| `sdRoundRect`, `haloFalloff`, `haloSampleUv` | `src/crt/haloMath.ts` | `haloMath.test.ts` |
+| `stepPlayProgress` | `src/scene/cameraMath.ts` | `cameraMath.test.ts` |
+| `bloomForProgress` | `src/scene/glowMath.ts` | `glowMath.test.ts` |
+| `pulseOrderFor`, `attractPulse` | `src/scene/cabinetParts.ts` | `cabinetParts.test.ts` |
 
 ## Example Usage
 
@@ -979,10 +1221,52 @@ infinite values in state).
 
 **Validates: Requirements 22.8**
 
+### Property 9: Kill-flash overlay bound
+
+For all `level` and all `dt ≥ 0`, `killFlashAlpha(decayKillFlash(level, dt))` is
+finite and within `[0, 0.08]`, and repeatedly applying `decayKillFlash` with
+total elapsed time `≥ 0.15 s` drives the level (and so the alpha) to 0.
+
+**Validates: Requirements 24.1, 24.2**
+
+### Property 10: Pulse factor decays within 0.25 s and stays in [0, 1]
+
+For all `remaining`, `pulseFactor(remaining) ∈ [0, 1]`; it is 0 for
+`remaining ≤ 0`; and starting from a `pulse()` the factor reaches 0 once
+0.25 s have elapsed. `pulseIntensityScale(f) ∈ [1, 1.15]` for `f ∈ [0, 1]`.
+
+**Validates: Requirements 24.3, 24.4, 24.6**
+
+### Property 11: Edge-light intensity is finite and non-negative
+
+For all `I` (including non-finite or negative), `edgeIntensity(I)` is finite and
+`≥ 0`.
+
+**Validates: Requirements 25.2, 25.4**
+
+### Property 12: Halo falloff in [0, 1], finite, zero inside the opening
+
+For all plane points, `haloFalloff(sdRoundRect(...), HALO_WIDTH)` is finite and
+within `[0, 1]`, equals 0 for any point inside the opening (`d ≤ 0`), and
+decreases monotonically with distance outside the opening.
+
+**Validates: Requirements 25.7, 25.8**
+
+### Property 13: Bloom blend stays between attract and play values
+
+For all `p`, `bloomForProgress(p)` returns `strength ∈ [0.55, 0.7]` and
+`radius ∈ [0.65, 0.8]`; it equals the attract values at `p ≤ 0` and the play
+values at `p ≥ 1`. For all `p`, `view`, `dt ≥ 0`,
+`stepPlayProgress(p, view, dt) ∈ [0, 1]`.
+
+**Validates: Requirements 25.9, 25.10**
+
 Additional **unit tests**: screen-color averaging
 (`srgbToLinear` + largest-channel normalization yields the expected hue for
-known inputs) and the text-fitting helper (returns the maximal fitting size,
-never exceeds `maxWidth`).
+known inputs), the text-fitting helper (returns the maximal fitting size,
+never exceeds `maxWidth`), `tintToward` (moves toward `#ff3b2a` by the given
+fraction and is identity at fraction 0), and `pulseOrderFor` (two-slot order
+for `"fire-only"`, four-slot for `"three-button"`).
 
 ## Error Handling
 
