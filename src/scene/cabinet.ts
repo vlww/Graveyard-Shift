@@ -41,6 +41,7 @@ import {
   LAMINATE,
   MARQUEE,
   PANEL,
+  PANEL_FIRE_ONLY,
   SCREEN,
   SIDE_BEVEL,
   SIDE_INNER_X,
@@ -49,8 +50,10 @@ import {
   T_MOLDING,
   attractPulse,
   joystickTilt,
+  pulseOrderFor,
   screenBulge,
   sideCapUV,
+  type PanelLayout,
 } from "./cabinetParts";
 import { mulberry32 } from "./roomTextures";
 
@@ -88,6 +91,11 @@ export interface CabinetOptions {
   screenTexture?: THREE.Texture;
   /** `renderer.capabilities.getMaxAnisotropy()`; capped at 8. */
   maxAnisotropy?: number;
+  /**
+   * Control-panel buttons (Requirement 26). Default: `"fire-only"` for the
+   * hero (joystick, one FIRE button, 1P), `"three-button"` for dead machines.
+   */
+  panelLayout?: PanelLayout;
 }
 
 export interface ButtonRef {
@@ -137,7 +145,10 @@ export interface Cabinet {
   marqueeBaseEmissive: number;
   /** Pivot at the top of the joystick base; tilt = rotation.z. */
   joystick: THREE.Object3D;
-  buttons: { purple: ButtonRef; green: ButtonRef; orange: ButtonRef; start: ButtonRef };
+  /** Panel layout this cabinet was built with. */
+  panelLayout: PanelLayout;
+  /** `purple` / `orange` exist only on `"three-button"` panels. */
+  buttons: { green: ButtonRef; start: ButtonRef; purple?: ButtonRef; orange?: ButtonRef };
   /** The green fire button (same ref as `buttons.green`). */
   fireButton: ButtonRef;
   coinSlots: CoinSlots;
@@ -453,7 +464,7 @@ const bezelPainter: Painter = (ctx, w, h, withText) => {
 const PANEL_TEX_W = 1024;
 const PANEL_TEX_H = Math.round((PANEL_TEX_W * PANEL.depth) / PANEL.width);
 
-const panelPainter: Painter = (ctx, w, h, withText) => {
+const panelPainter = (layout: PanelLayout): Painter => (ctx, w, h, withText) => {
   // Canvas left = -X, canvas top = back edge (toward the screen).
   const g = ctx.createLinearGradient(0, 0, w, h);
   g.addColorStop(0, "#1b1030");
@@ -487,7 +498,9 @@ const panelPainter: Painter = (ctx, w, h, withText) => {
   ctx.fillStyle = "#a77cff";
   // Labels sit just in front of the ring / button row (refs 02, 03).
   ctx.fillText("MOVE", ux(PANEL.joystickX), vz(0.05));
-  ctx.fillText("FIRE", ux(PANEL.buttonXs[1]), vz(0.057));
+  // Fire-only: FIRE under the single button; nothing where purple/orange were.
+  const fireX = layout === "fire-only" ? PANEL_FIRE_ONLY.fireX : PANEL.buttonXs[1];
+  ctx.fillText("FIRE", ux(fireX), vz(0.057));
   ctx.fillStyle = "#8f63ff";
   ctx.fillText("1P", ux(0.2), vz(-0.075));
 };
@@ -540,6 +553,8 @@ interface Shared {
   stickBallGeom: THREE.SphereGeometry;
   buttonRingGeom: THREE.CylinderGeometry;
   buttonCapGeom: THREE.CylinderGeometry;
+  fireRingGeom: THREE.CylinderGeometry;
+  fireCapGeom: THREE.CylinderGeometry;
   startRingGeom: THREE.CylinderGeometry;
   startCapGeom: THREE.CylinderGeometry;
   doorGeom: RoundedBoxGeometry;
@@ -551,7 +566,8 @@ interface Shared {
   molding: THREE.MeshStandardMaterial;
   bezel: THREE.MeshStandardMaterial;
   tube: THREE.MeshStandardMaterial;
-  panelArt: THREE.MeshStandardMaterial;
+  /** Panel art per layout (one texture each, shared by every machine). */
+  panelArt: Record<PanelLayout, THREE.MeshStandardMaterial>;
   blackPlastic: THREE.MeshStandardMaterial;
   chrome: THREE.MeshStandardMaterial;
   redBall: THREE.MeshPhysicalMaterial;
@@ -701,6 +717,9 @@ function getShared(): Shared {
     stickBallGeom: new THREE.SphereGeometry(0.021, 24, 16),
     buttonRingGeom: new THREE.CylinderGeometry(0.0235, 0.0245, 0.008, 32),
     buttonCapGeom: new THREE.CylinderGeometry(0.0192, 0.0197, 0.012, 32),
+    // Fire-only FIRE button: same profile ratios, cap radius 0.022 (Req 26.2).
+    fireRingGeom: new THREE.CylinderGeometry(PANEL_FIRE_ONLY.ringRadius, PANEL_FIRE_ONLY.ringRadius + 0.001, 0.008, 40),
+    fireCapGeom: new THREE.CylinderGeometry(PANEL_FIRE_ONLY.capRadius, PANEL_FIRE_ONLY.capRadius + 0.0005, 0.012, 40),
     startRingGeom: new THREE.CylinderGeometry(0.0135, 0.014, 0.006, 24),
     startCapGeom: new THREE.CylinderGeometry(0.0105, 0.011, 0.01, 24),
     doorGeom: new RoundedBoxGeometry(COIN_DOOR.width, COIN_DOOR.height, COIN_DOOR.depth, 3, 0.008),
@@ -712,7 +731,10 @@ function getShared(): Shared {
     molding: new THREE.MeshStandardMaterial({ color: T_MOLDING.color, roughness: T_MOLDING.roughness, metalness: 0 }),
     bezel: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: BEZEL.roughness, metalness: 0 }),
     tube: new THREE.MeshStandardMaterial({ color: 0x030305, roughness: 0.9, side: THREE.BackSide }),
-    panelArt: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0 }),
+    panelArt: {
+      "fire-only": new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0 }),
+      "three-button": new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0 }),
+    },
     blackPlastic: new THREE.MeshStandardMaterial({ color: 0x0a090c, roughness: 0.3, metalness: 0 }),
     chrome: new THREE.MeshStandardMaterial({ color: 0xd8d8e0, roughness: 0.2, metalness: 1 }),
     redBall: new THREE.MeshPhysicalMaterial({
@@ -773,12 +795,13 @@ function makeButton(
   z: number,
   color: number,
   baseEmissive: number,
-  start: boolean,
+  kind: "button" | "fire" | "start",
   dead: boolean,
 ): ButtonRef {
   const top = PANEL.thickness;
-  const ringGeom = start ? s.startRingGeom : s.buttonRingGeom;
-  const capGeom = start ? s.startCapGeom : s.buttonCapGeom;
+  const start = kind === "start";
+  const ringGeom = start ? s.startRingGeom : kind === "fire" ? s.fireRingGeom : s.buttonRingGeom;
+  const capGeom = start ? s.startCapGeom : kind === "fire" ? s.fireCapGeom : s.buttonCapGeom;
   const ringH = start ? 0.006 : 0.008;
   const capH = start ? 0.01 : 0.012;
   // Only the hero's buttons cast (they shadow under the screen SpotLight,
@@ -797,6 +820,7 @@ function makeButton(
 export function buildCabinet(opts: CabinetOptions): Cabinet {
   const s = getShared();
   const hero = opts.variant === "hero";
+  const layout: PanelLayout = opts.panelLayout ?? (hero ? "fire-only" : "three-button");
   const aniso = Math.max(1, Math.min(8, opts.maxAnisotropy ?? 4));
   const fonts = opts.fontsReady;
 
@@ -900,10 +924,11 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
   slab.name = "PanelSlab";
   slab.position.y = PANEL.thickness / 2; // sits on the profile edge
   panelGroup.add(slab);
-  if (!s.panelArt.map) {
-    s.panelArt.map = canvasTexture("panel", PANEL_TEX_W, PANEL_TEX_H, panelPainter, fonts, aniso);
+  const panelArt = s.panelArt[layout];
+  if (!panelArt.map) {
+    panelArt.map = canvasTexture(`panel:${layout}`, PANEL_TEX_W, PANEL_TEX_H, panelPainter(layout), fonts, aniso);
   }
-  const art = solid(new THREE.Mesh(s.panelArtGeom, s.panelArt), false, true);
+  const art = solid(new THREE.Mesh(s.panelArtGeom, panelArt), false, true);
   art.name = "PanelArt";
   art.position.y = PANEL.thickness + 0.0006;
   panelGroup.add(art);
@@ -924,13 +949,25 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
 
   const be = hero ? HERO_BUTTON_EMISSIVE : 0;
   const [bx0, bx1, bx2] = PANEL.buttonXs;
-  const buttons = {
-    purple: makeButton(s, panelGroup, bx0, PANEL.rowZ, BUTTON_COLORS.purple, be, false, !hero),
-    green: makeButton(s, panelGroup, bx1, PANEL.rowZ, BUTTON_COLORS.green, be, false, !hero),
-    orange: makeButton(s, panelGroup, bx2, PANEL.rowZ, BUTTON_COLORS.orange, be, false, !hero),
-    start: makeButton(s, panelGroup, PANEL.startButton[0], PANEL.startButton[1], BUTTON_COLORS.start, be * 0.8, true, !hero),
-  };
-  const pulseOrder = [buttons.purple, buttons.green, buttons.orange, buttons.start];
+  const [sx, sz] = PANEL.startButton;
+  const buttons: Cabinet["buttons"] =
+    layout === "fire-only"
+      ? {
+          green: makeButton(s, panelGroup, PANEL_FIRE_ONLY.fireX, PANEL.rowZ, BUTTON_COLORS.green, be, "fire", !hero),
+          start: makeButton(s, panelGroup, sx, sz, BUTTON_COLORS.start, be * 0.8, "start", !hero),
+        }
+      : {
+          purple: makeButton(s, panelGroup, bx0, PANEL.rowZ, BUTTON_COLORS.purple, be, "button", !hero),
+          green: makeButton(s, panelGroup, bx1, PANEL.rowZ, BUTTON_COLORS.green, be, "button", !hero),
+          orange: makeButton(s, panelGroup, bx2, PANEL.rowZ, BUTTON_COLORS.orange, be, "button", !hero),
+          start: makeButton(s, panelGroup, sx, sz, BUTTON_COLORS.start, be * 0.8, "start", !hero),
+        };
+  // Attract pulse: FIRE then 1P on fire-only panels, four slots otherwise.
+  const pulseOrder: ButtonRef[] = [];
+  for (const name of pulseOrderFor(layout)) {
+    const b = buttons[name];
+    if (b) pulseOrder.push(b);
+  }
 
   // -- Coin door, slots, returns, kick plate
   const doorZ = COIN_DOOR.frontZ + COIN_DOOR.depth / 2;
@@ -1032,6 +1069,7 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
 
   return {
     variant: opts.variant,
+    panelLayout: layout,
     group,
     bezelGroup,
     panelGroup,

@@ -79,6 +79,26 @@ export const PANEL = {
   startButton: [0.25, -0.055] as const,
 } as const;
 
+/**
+ * Control-panel button layout (Requirement 26). The hero uses `"fire-only"`
+ * (joystick, one larger green FIRE button, 1P start); dead machines keep the
+ * original `"three-button"` panel (purple, green, orange, 1P start).
+ */
+export type PanelLayout = "fire-only" | "three-button";
+
+/** Fire-only layout: FIRE button x, cap radius, and ring radius (m). */
+export const PANEL_FIRE_ONLY = { fireX: 0.07, capRadius: 0.022, ringRadius: 0.0265 } as const;
+
+export type PanelButtonName = "purple" | "green" | "orange" | "start";
+
+const PULSE_FIRE_ONLY: readonly PanelButtonName[] = ["green", "start"];
+const PULSE_THREE_BUTTON: readonly PanelButtonName[] = ["purple", "green", "orange", "start"];
+
+/** Attract-pulse order for a layout: two slots for fire-only, four otherwise. */
+export function pulseOrderFor(layout: PanelLayout): readonly PanelButtonName[] {
+  return layout === "fire-only" ? PULSE_FIRE_ONLY : PULSE_THREE_BUTTON;
+}
+
 export const JOYSTICK_MAX_TILT = 0.38;
 export const FIRE_PRESS_DEPTH = 0.004;
 

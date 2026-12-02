@@ -6,8 +6,10 @@ import {
   PANEL,
   SCREEN,
   SIDE_PROFILE,
+  PANEL_FIRE_ONLY,
   attractPulse,
   joystickTilt,
+  pulseOrderFor,
   screenBulge,
   sideCapUV,
 } from "./cabinetParts";
@@ -115,5 +117,18 @@ describe("joystickTilt", () => {
     expect(joystickTilt(5)).toBeCloseTo(-0.38, 10);
     expect(Math.abs(joystickTilt(0))).toBe(0);
     expect(Math.abs(joystickTilt(Number.NaN))).toBe(0);
+  });
+});
+
+describe("panel layout (Requirement 26)", () => {
+  it("fire-only pulses FIRE then 1P in two slots", () => {
+    expect(pulseOrderFor("fire-only")).toEqual(["green", "start"]);
+  });
+  it("three-button keeps the four-slot order", () => {
+    expect(pulseOrderFor("three-button")).toEqual(["purple", "green", "orange", "start"]);
+  });
+  it("fire-only FIRE cap is 0.022 m and fits inside its ring", () => {
+    expect(PANEL_FIRE_ONLY.capRadius).toBe(0.022);
+    expect(PANEL_FIRE_ONLY.ringRadius).toBeGreaterThan(PANEL_FIRE_ONLY.capRadius);
   });
 });

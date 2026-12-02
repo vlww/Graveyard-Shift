@@ -145,6 +145,8 @@ export function buildArcade(opts: ArcadeOptions): Arcade {
   const dead: DeadMachine[] = DEAD_MACHINES.map((spec, i) => {
     const cabinet = buildCabinet({
       variant: "dead",
+      // Dead machines keep the original three-button panel (Req 26.6).
+      panelLayout: "three-button",
       marqueeText: spec.title,
       marqueeSubText: spec.sub,
       marqueeColors: spec.marquee,
