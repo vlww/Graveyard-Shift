@@ -415,6 +415,11 @@ export const NIGHT_MACHINE = {
   rollSpeed: 0.11,
   /** Height of the dark blanking bar that rolls with the picture, px of noiseH. */
   rollBarPx: 14,
+  /** Darkness (alpha) of that blanking bar. */
+  rollBarAlpha: 0.85,
+  /** Marquee color spill inside KRAKEN's CRT material (faint; its marquee is mostly dead). */
+  crtMarqueeColor: 0xff6a4a,
+  crtMarqueeStrength: 0.02,
   /** CRT uPower for the static at full brightness (kept below the hero's 1). */
   staticPower: 0.34,
   /** Small CRT glitch (tearing) while broken; surges add to it. */
@@ -689,6 +694,8 @@ export const HISCORE_NOTE = {
   jitterBaseline: 2.2,
   /** Screen bounce into the paper's emissive per unit of screen intensity (see hiscoreNote.setScreenGlow). */
   screenBounce: 0.07,
+  /** Screen intensity above this adds no more bounce (keeps the paper from glowing white). */
+  screenBounceMaxIntensity: 8,
   /** Handwritten reveal of a new entry, s, and the texture redraw rate during it, 1/s. */
   revealSeconds: 1.0,
   revealFps: 30,

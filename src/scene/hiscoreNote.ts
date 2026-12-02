@@ -505,7 +505,7 @@ export function createHiscoreNote(opts: HiscoreNoteOptions): HiscoreNote {
   );
 
   function setScreenGlow(color: { r: number; g: number; b: number }, intensity: number): void {
-    const k = Number.isFinite(intensity) && intensity > 0 ? Math.min(intensity, 8) * N.screenBounce : 0;
+    const k = Number.isFinite(intensity) && intensity > 0 ? Math.min(intensity, N.screenBounceMaxIntensity) * N.screenBounce : 0;
     const f = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * k : 0);
     paperMat.emissive.setRGB(f(color.r), f(color.g), f(color.b));
     tapeMat.emissive.setRGB(f(color.r), f(color.g), f(color.b));

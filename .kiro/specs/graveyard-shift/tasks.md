@@ -545,7 +545,7 @@ night machine) must preserve the original look and never outshine it.
   - [ ] 35.4 Checkpoint - verify demo params
     - Confirm each parameter forces its state and invalid values are ignored; run `npx vitest run` and `npm run build`; ask the user if it does not match
 
-- [-] 36. Final checkpoint - feature brief 2 §1–§8 green and within budget
+- [x] 36. Final checkpoint - feature brief 2 §1–§8 green and within budget
   - Ensure all unit and property tests pass (`npx vitest run`) and the static build succeeds (`npm run build`)
   - Confirm exactly one new light was added across tasks 25–35 (the Night_Machine RectAreaLight), no new shadow casters, no per-frame garbage in the new update paths, and no NaN black holes or noise tiling
   - Confirm every letter of "GRAVEYARD SHIFT" and the on-screen game stay readable and no brighter or hazier than `docs/reference/01-attract-row.png`, `02-play-night1-ghosts.png`, `03-play-night1-bats.png`, and `04-attract-title.png`

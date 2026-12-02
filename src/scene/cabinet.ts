@@ -1046,7 +1046,9 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
   let helpButton: HelpButtonRef | null = null;
   if (hero && layout === "fire-only") {
     const top = PANEL.thickness;
-    const ring = solid(new THREE.Mesh(s.helpRingGeom, s.blackPlastic));
+    // castShadow false: brief 2 adds no shadow casters (Requirement 39.1); a
+    // 14 mm button's shadow is invisible from either camera anyway.
+    const ring = solid(new THREE.Mesh(s.helpRingGeom, s.blackPlastic), false);
     ring.name = "HelpButtonRing";
     ring.position.set(HELP_BUTTON.x, top + 0.0035, HELP_BUTTON.z);
     panelGroup.add(ring);
@@ -1062,7 +1064,7 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
       emissiveMap: decalTex,
       emissiveIntensity: HELP.idleEmissive,
     });
-    const cap = solid(new THREE.Mesh(s.helpCapGeom, [material, decalMaterial, material]));
+    const cap = solid(new THREE.Mesh(s.helpCapGeom, [material, decalMaterial, material]), false);
     cap.name = "HelpButton";
     const restY = top + 0.0055 + 0.002;
     cap.position.set(HELP_BUTTON.x, restY, HELP_BUTTON.z);

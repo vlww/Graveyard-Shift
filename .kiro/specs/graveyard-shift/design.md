@@ -1795,7 +1795,7 @@ non-positional; the figure breath plays close and slightly left.
 ```typescript
 export interface DemoParams { hour?: number; creep?: number; figure?: 0|1|2; skipTitle: boolean }
 export function parseDemoParams(search: string): DemoParams;
-//   hour: integer in [0,23] else undefined; creep: finite in [0,1] else undefined (clamped);
+//   hour: integer in [0,23] else undefined; creep: finite in [0,1] else undefined (out-of-range ignored, not clamped);
 //   figure: 0|1|2 else undefined; skipTitle: "1" -> true; every invalid value ignored
 ```
 
@@ -2273,3 +2273,62 @@ No UI framework, no CSS framework, no server runtime. Three.js addons
 (`EffectComposer`, `RenderPass`, `UnrealBloomPass`, `OutputPass`,
 `RectAreaLightUniformsLib`) ship with the pinned `three` package and inherit its
 exact version.
+
+## Feature brief 2 — final status
+
+Checked at task 36 (uncommitted tree on top of the §0–§8 work).
+
+**Deviations from the brief, and why**
+
+- Figure `moonDim` is capped at `FIGURE.cloudMax = 0.35`, so cloud cover never
+  fully hides the figure. The silhouette stays readable as a warning.
+- The hiscore note picks up a faint screen-bounce glow
+  (`HISCORE_NOTE.screenBounce`, input capped at `screenBounceMaxIntensity`).
+  Without it the note reads as black paper whenever the moon is dim.
+- The note carries a scribbled-out 4th entry. It is decoration only and never a
+  real score.
+- The help button sits at `HELP_BUTTON.z = -0.078` and the hero FIRE button at
+  `PANEL_FIRE_ONLY.fireX = 0.07`, to clear the 1P button and the stripe decal.
+- Creep inputs use the kill count (`creepInputs.kills`).
+- Demo params: an invalid or out-of-range `?creep` is ignored, not clamped
+  (the interface comment above is corrected).
+- The figure render module is `src/scene/figureSprite.ts`.
+- The top-left "Graveyard Shift · Kiroween" label is restored.
+- The touch camera toggle was removed together with its chip.
+- The help button ring and cap had been built with `solid()`, which defaults to
+  `castShadow = true`. Both now pass `false`, so brief 2 adds no shadow casters
+  (Requirement 39.1).
+- Four stray literals moved into `src/atmosphere/config.ts`:
+  `NIGHT_MACHINE.rollBarAlpha`, `crtMarqueeColor`, `crtMarqueeStrength`, and
+  `HISCORE_NOTE.screenBounceMaxIntensity`.
+
+**Budget (1280x800, headless SwiftShader, `renderer.info` per frame)**
+
+The "156–244 calls" baseline cited in task 36 is not recorded anywhere in this
+document or in git history. The baseline below was measured at `58d3672`
+(end of §0, before §1–§8).
+
+| | Baseline 58d3672 | Now, day (`?hour=12`) | Now, night (`?hour=3`) |
+|---|---|---|---|
+| Lights | 9 | 9 | 10 (+`NightMachineLight`, RectAreaLight, no shadow) |
+| Shadow-caster meshes | 36 | 36 | 36 |
+| Attract calls / triangles | 234 / 24,885 | 242 / 25,531 | 242 / 25,531 |
+| Play calls / triangles | 136–145 / 12.3k–16.1k | 143–152 / 13.0k–16.8k | 143–152 / 13.0k–16.8k |
+| Attract, full creep | n/a | 249–250 / 49.6k | n/a |
+
+The lights are ExitLight, Moonlight (shadow), Ambient, CoinSlotLight,
+ScreenRectLight, ScreenSpot (shadow), ScreenEdgeLightL/R (the approved edge
+lights) and MarqueeLight, plus NightMachineLight at night. Brief 2 adds about
++7 to +8 draw calls and about +650 triangles. Full-creep tendril tubes add about
+24k triangles and +8 calls on top of that.
+
+**Known mismatches and unverifiable items**
+
+- Attract framing is tighter than `docs/reference/01-attract-row.png`, and the
+  right-side floor is darker. The baseline capture is identical, so this
+  predates brief 2.
+- Frame time on a real mid-range laptop GPU was not measured. Headless
+  SwiftShader cannot give meaningful timings.
+- Audio (synthesized ambience and SFX) was not checked by ear. Only its unit and
+  property tests ran.
+- Touch input on a real device was not tested.

@@ -114,7 +114,12 @@ export function createNightMachine(opts: NightMachineOptions): NightMachine {
   noiseTex.magFilter = THREE.LinearFilter;
   noiseTex.generateMipmaps = false;
 
-  const crt = createCrtMaterial(noiseTex, { width: W, height: H, marqueeColor: 0xff6a4a, marqueeStrength: 0.02 });
+  const crt = createCrtMaterial(noiseTex, {
+    width: W,
+    height: H,
+    marqueeColor: NM.crtMarqueeColor,
+    marqueeStrength: NM.crtMarqueeStrength,
+  });
   crt.name = "NightMachineCrt";
   crt.setGhost(ghostTexture, 0);
   crt.setFrame(0, 0, 0, BOOT_DONE);
@@ -149,6 +154,7 @@ export function createNightMachine(opts: NightMachineOptions): NightMachine {
     return l;
   }
 
+  const barFill = `rgba(0,0,0,${NM.rollBarAlpha})`;
   /** Blit the next noise frame at the roll offset, with the blanking bar. */
   function paintCanvas(roll: number): void {
     if (!ctx) return;
@@ -159,7 +165,7 @@ export function createNightMachine(opts: NightMachineOptions): NightMachine {
     const src = frames[frameIdx]!;
     ctx.drawImage(src, 0, off);
     ctx.drawImage(src, 0, off - H);
-    ctx.fillStyle = "rgba(0,0,0,0.85)";
+    ctx.fillStyle = barFill;
     ctx.fillRect(0, off - NM.rollBarPx, W, NM.rollBarPx);
     noiseTex.needsUpdate = true;
   }
