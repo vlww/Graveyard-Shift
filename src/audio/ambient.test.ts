@@ -16,16 +16,21 @@ interface FakeNode {
 }
 
 function param() {
-  return {
+  const p = {
     value: 0,
+    targets: [] as { v: number; t: number; tau: number }[],
+    setTargetAtTime(v: number, t: number, tau: number) {
+      p.targets.push({ v, t, tau });
+    },
     setValueAtTime() {},
     linearRampToValueAtTime() {},
     exponentialRampToValueAtTime() {},
     cancelScheduledValues() {},
   };
+  return p;
 }
 
-function fakeContext() {
+function fakeContext(withVerb = false) {
   const nodes: FakeNode[] = [];
   const make = (kind: string, extra: Record<string, unknown> = {}): FakeNode => {
     const n: FakeNode = {
@@ -67,6 +72,9 @@ function fakeContext() {
       const data = new Float32Array(len);
       return { duration: len / rate, sampleRate: rate, getChannelData: () => data };
     },
+    ...(withVerb
+      ? { createConvolver: () => make("convolver", { buffer: null, normalize: false }) }
+      : {}),
   };
   return { ctx, nodes };
 }
@@ -160,5 +168,67 @@ describe("createAmbient", () => {
     const osc = nodes.filter((n) => n.kind === "osc");
     for (const o of osc) expect(o.stopped.length).toBe(1);
     expect(() => amb.stop()).not.toThrow();
+  });
+
+  it("routes drone and wind through viewGain (after the fade-in bus) with a send into the reverb", () => {
+    const { ctx, nodes } = fakeContext(true);
+    const engine = createAudioEngine(() => ctx as unknown as AudioContext);
+    engine.start();
+    const amb = createAmbient(engine, { seed: 3, ...fakeTimers() });
+    amb.setView(0); // wide, before start: applied at build time
+    amb.start();
+    const vg = amb.viewGain as unknown as FakeNode;
+    const vs = amb.viewSend as unknown as FakeNode;
+    expect(vg.outs).toContain(engine.master);
+    expect(vg.outs).toContain(vs);
+    const reverb = engine.positional!.reverbInput;
+    expect(reverb).toBe(engine.positional!.convolver);
+    expect(vs.outs).toEqual([reverb]);
+    expect((vg.gain as { value: number }).value).toBeCloseTo(0.58);
+    expect((vs.gain as { value: number }).value).toBeCloseTo(0.22);
+    // The fade-in bus is a separate gain feeding only viewGain.
+    const bus = nodes.find((n) => n.kind === "gain" && n.outs.length === 1 && n.outs[0] === vg)!;
+    expect(bus).toBeDefined();
+    expect(bus).not.toBe(vg);
+    // Drone oscillators and the wind bandpass reach the bus via their gains.
+    const droneGain = nodes.find(
+      (n) => n.kind === "osc" && (n.frequency as { value: number }).value === 55,
+    )!.outs[0] as FakeNode;
+    expect(droneGain.outs).toEqual([bus]);
+    const wind = nodes.find((n) => n.kind === "bufferSource")!;
+    expect(((wind.outs[0] as FakeNode).outs[0] as FakeNode).outs).toEqual([bus]);
+    // Unchanged value: no ramp. Changed: one setTargetAtTime per param.
+    const gp = vg.gain as ReturnType<typeof param>;
+    const sp = vs.gain as ReturnType<typeof param>;
+    amb.setView(0);
+    amb.setView(0.00001);
+    expect(gp.targets).toHaveLength(0);
+    expect(sp.targets).toHaveLength(0);
+    amb.setView(1);
+    expect(gp.targets).toEqual([{ v: 1, t: 1, tau: 0.05 }]);
+    expect(sp.targets).toHaveLength(1);
+    expect(sp.targets[0]!.v).toBeCloseTo(0.12);
+    amb.setView(Number.NaN); // play-view values: unchanged, no ramp
+    expect(gp.targets).toHaveLength(1);
+    expect(amb.view).toEqual({ gain: 1, send: expect.closeTo(0.12) });
+  });
+
+  it("setView never throws without an AudioContext or a reverb", () => {
+    const none = createAmbient(createAudioEngine(() => null));
+    expect(() => {
+      none.setView(0.3);
+      none.start();
+      none.setView(Number.POSITIVE_INFINITY);
+    }).not.toThrow();
+    const { ctx } = fakeContext(false);
+    const engine = createAudioEngine(() => ctx as unknown as AudioContext);
+    engine.start();
+    const amb = createAmbient(engine, { seed: 1, ...fakeTimers() });
+    amb.start();
+    expect(amb.viewSend).toBeNull();
+    expect(() => amb.setView(0)).not.toThrow();
+    amb.stop();
+    expect(amb.viewGain).toBeNull();
+    expect(() => amb.setView(1)).not.toThrow();
   });
 });

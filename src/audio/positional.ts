@@ -10,7 +10,9 @@
 //   roomIn -> dry Gain (1 - wet) ----------------------+-> master -> 3.8 kHz lowpass
 //   roomIn -> Convolver (generated 2.8 s IR) -> wet Gain -+   -> compressor -> out
 //
-// The drone and wind connect straight into `master` (non-positional, dry).
+// The drone and wind connect straight into `master` (non-positional, dry),
+// plus a small view-dependent send into `reverbInput` (the Convolver itself,
+// so it shares the wet gain; polish brief 3 §8).
 // The AudioListener follows the camera every frame through its AudioParams
 // (positionX...upZ) or, on older engines, setPosition / setOrientation. The wet
 // mix follows the camera rig's playProgress.
@@ -37,6 +39,8 @@ export interface Positional {
   readonly heroPanner: PannerNode | null;
   /** Reverb parts (null when convolvers are unsupported). */
   readonly convolver: ConvolverNode | null;
+  /** Direct reverb send input (the convolver; its output passes the wet gain). Null without convolvers. */
+  readonly reverbInput: AudioNode | null;
   readonly dry: GainNode | null;
   readonly wet: GainNode | null;
   /** Current wet level. */
@@ -199,6 +203,7 @@ export function createPositional(c: AudioContext, master: AudioNode, seed = 0x51
     roomInput,
     heroPanner,
     convolver,
+    reverbInput: convolver,
     dry,
     wet,
     get wetLevel() {

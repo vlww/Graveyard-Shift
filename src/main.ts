@@ -649,6 +649,14 @@ if (import.meta.env.DEV) {
       listener: { ...p.listener },
       playProgress: rig.playProgress,
       hiss: { running: nightHiss.running, level: nightHiss.level, at: krakenScreen.toArray() },
+      // Ambient view blend (Requirement 53): targets and current AudioParam values.
+      ambient: {
+        running: ambient.running,
+        target: { gain: ambient.view.gain, send: ambient.view.send },
+        viewGain: ambient.viewGain?.gain.value ?? null,
+        viewSend: ambient.viewSend?.gain.value ?? null,
+        sendToReverb: !!p.reverbInput && !!ambient.viewSend,
+      },
     };
   };
 }
@@ -1081,6 +1089,8 @@ function frame(now: number): void {
     // reverb wet mix blends wide 0.35 -> play 0.15 with the glide.
     rig.camera.updateMatrixWorld();
     audio.updateListener(rig.camera.matrixWorld.elements, rig.playProgress);
+    // Ambient hum (polish brief 3 §8): quieter and a bit wetter in the wide view.
+    ambient.setView(rig.playProgress);
     // The figure (Requirement 34): after the atmosphere (this frame's moon
     // factor) and the camera (the billboard faces its final yaw).
     figureInputs.power = shownPower;

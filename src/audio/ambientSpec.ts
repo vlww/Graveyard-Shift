@@ -64,6 +64,30 @@ export const FADE_IN = 2;
 /** Seconds for the ambient bed to fade out on stop. */
 export const FADE_OUT = 0.25;
 
+// -- View blend (polish brief 3 §8, Requirement 53) --------------------------
+/**
+ * The drone and wind follow the camera: quieter and a bit wetter in the wide
+ * view. `wideGain` is the Ambient_View_Gain at playProgress 0 (play view = 1);
+ * `sendWide` / `sendPlay` are the reverb send levels; `rampTau` is the
+ * setTargetAtTime constant, s.
+ */
+export const AMBIENT_VIEW = { wideGain: 0.58, sendPlay: 0.12, sendWide: 0.22, rampTau: 0.05 } as const;
+
+/**
+ * Ambient view gain and reverb send for a camera blend `playProgress` in
+ * [0, 1] (0 = wide, 1 = play). Clamped; non-finite input gives the play-view
+ * values. Writes into and returns `out` (no allocation).
+ */
+export function ambientViewMix(
+  playProgress: number,
+  out: { gain: number; send: number },
+): { gain: number; send: number } {
+  const p = Number.isFinite(playProgress) ? Math.min(1, Math.max(0, playProgress)) : 1;
+  out.gain = AMBIENT_VIEW.wideGain + (1 - AMBIENT_VIEW.wideGain) * p;
+  out.send = AMBIENT_VIEW.sendWide + (AMBIENT_VIEW.sendPlay - AMBIENT_VIEW.sendWide) * p;
+  return out;
+}
+
 // -- Helpers -----------------------------------------------------------------
 
 /** Mulberry32: a tiny seedable PRNG returning floats in [0, 1). */

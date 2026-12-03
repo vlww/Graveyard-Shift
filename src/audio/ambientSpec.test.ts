@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
+  AMBIENT_VIEW,
+  ambientViewMix,
   CREAK_GLIDE,
   DRONE,
   creakDuration,
@@ -67,6 +69,47 @@ describe("ambientSpec", () => {
           g.every((x) => x.freq > 0)
         );
       }),
+    );
+  });
+
+  it("view mix: wide 0.58 / send 0.22, play 1 / send 0.12, NaN -> play", () => {
+    const o = { gain: 0, send: 0 };
+    expect(ambientViewMix(0, o)).toBe(o);
+    expect(o).toEqual({ gain: 0.58, send: 0.22 });
+    expect(ambientViewMix(1, o)).toEqual({ gain: 1, send: 0.12 });
+    expect(ambientViewMix(Number.NaN, o)).toEqual({ gain: 1, send: 0.12 });
+    expect(AMBIENT_VIEW.wideGain).toBeGreaterThanOrEqual(0.55);
+    expect(AMBIENT_VIEW.wideGain).toBeLessThanOrEqual(0.6);
+  });
+
+  // Property 49: Ambient view mix is bounded, monotone, and smooth
+  // **Validates: Requirements 53.2, 53.3, 53.4, 53.5**
+  it("property 49: view mix is bounded, monotone, and smooth", () => {
+    const o = { gain: 0, send: 0 };
+    const anyP = fc.oneof(
+      fc.double({ noDefaultInfinity: false }),
+      fc.constantFrom(Number.NaN, Infinity, -Infinity),
+    );
+    fc.assert(
+      fc.property(anyP, (p) => {
+        ambientViewMix(p, o);
+        if (!Number.isFinite(o.gain) || !Number.isFinite(o.send)) return false;
+        if (o.gain < 0.58 || o.gain > 1 || o.send < 0.12 - 1e-12 || o.send > 0.22) return false;
+        if (!Number.isFinite(p)) return o.gain === 1 && Math.abs(o.send - 0.12) < 1e-12;
+        return true;
+      }),
+      { numRuns: 200 },
+    );
+    const unit = fc.double({ min: 0, max: 1, noNaN: true });
+    fc.assert(
+      fc.property(unit, unit, (a, b) => {
+        const p1 = Math.min(a, b);
+        const p2 = Math.max(a, b);
+        const { gain: g1, send: s1 } = ambientViewMix(p1, o);
+        const { gain: g2, send: s2 } = ambientViewMix(p2, o);
+        return g1 <= g2 && s1 >= s2 && Math.abs(g2 - g1) <= 0.42 * (p2 - p1) + 1e-12;
+      }),
+      { numRuns: 200 },
     );
   });
 

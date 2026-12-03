@@ -6,14 +6,26 @@
 // PannerNode at one of the room positions in POSITIONAL_AUDIO.creakPositions
 // (`engine.connectAt`); the drone and wind stay non-positional on the bus.
 //
-// Everything feeds one bus GainNode that connects into the engine's master via
-// `engine.connectAmbient`, so the cabinet's 3.8 kHz lowpass and compressor
-// apply. Parameters live in the pure `ambientSpec.ts`. If there is no
+// The drone and wind feed one bus GainNode (level + the 2 s fade-in), then the
+// view gain (polish brief 3 §8, Requirement 53), which connects into the
+// engine's master via `engine.connectAmbient`, so the cabinet's 3.8 kHz
+// lowpass and compressor apply:
+//
+//   drone + wind -> bus (fade-in, level) -> viewGain -> master
+//                                           viewGain -> viewSend -> reverb input
+//
+// `setView(playProgress)` (once per frame) blends viewGain wide 0.58 -> play 1
+// and viewSend wide 0.22 -> play 0.12 with setTargetAtTime, only when a value
+// moves by more than 1e-4. The send enters the Convolver directly, so it also
+// passes the room wet gain (wide 0.35 -> play 0.15). Creaks stay positional
+// and skip the view gain. Parameters live in the pure `ambientSpec.ts`. If there is no
 // AudioContext, start/stop/setLevel are no-ops. Nothing here throws.
 import { POSITIONAL_AUDIO } from "../atmosphere/config";
 import type { AudioEngine } from "./sfx";
 import {
   AMBIENT_NOISE_SECONDS,
+  AMBIENT_VIEW,
+  ambientViewMix,
   CREAK,
   DRONE,
   FADE_IN,
@@ -33,7 +45,14 @@ export interface Ambient {
   stop(): void;
   /** Overall ambient level, 0..1 (default 1). */
   setLevel(level: number): void;
+  /** Camera blend (0 = wide, 1 = play); call once per frame. Allocation-free, never throws. */
+  setView(playProgress: number): void;
   readonly running: boolean;
+  /** Target view gain / reverb send last computed by `setView` (inspection). */
+  readonly view: Readonly<{ gain: number; send: number }>;
+  /** The view gain and reverb send nodes (null when not running / unsupported). */
+  readonly viewGain: GainNode | null;
+  readonly viewSend: GainNode | null;
 }
 
 export interface AmbientOptions {
@@ -61,6 +80,13 @@ export function createAmbient(engine: AudioEngine, opts: AmbientOptions = {}): A
   let nodes: AudioNode[] = [];
   let timer: unknown = null;
   const glide: { time: number; freq: number }[] = [];
+  /** Target view mix (play view until the first setView). */
+  const view = ambientViewMix(1, { gain: 0, send: 0 });
+  let viewGain: GainNode | null = null;
+  let viewSend: GainNode | null = null;
+  /** Values last scheduled on the view nodes. */
+  let appliedGain = view.gain;
+  let appliedSend = view.send;
 
   function noiseBuffer(c: AudioContext): AudioBuffer {
     if (noise && noise.sampleRate === c.sampleRate) return noise;
@@ -201,21 +227,46 @@ export function createAmbient(engine: AudioEngine, opts: AmbientOptions = {}): A
     sources = [];
     nodes = [];
     bus = null;
+    viewGain = null;
+    viewSend = null;
   }
 
   return {
     get running() {
       return running;
     },
+    view,
+    get viewGain() {
+      return viewGain;
+    },
+    get viewSend() {
+      return viewSend;
+    },
     start(): void {
       if (running) return;
       try {
         const c = engine.context;
         if (!c || c.state === "closed") return;
+        const vg = c.createGain();
+        vg.gain.value = view.gain;
+        if (!engine.connectAmbient(vg)) return;
         const b = c.createGain();
-        if (!engine.connectAmbient(b)) return;
+        b.connect(vg);
         ctx = c;
         bus = b;
+        viewGain = vg;
+        nodes.push(vg);
+        appliedGain = view.gain;
+        const rin = engine.positional?.reverbInput ?? null;
+        if (rin) {
+          const vs = c.createGain();
+          vs.gain.value = view.send;
+          vg.connect(vs);
+          vs.connect(rin);
+          viewSend = vs;
+          nodes.push(vs);
+          appliedSend = view.send;
+        }
         const t = c.currentTime;
         b.gain.setValueAtTime(0, t);
         b.gain.linearRampToValueAtTime(level, t + FADE_IN);
@@ -250,6 +301,24 @@ export function createAmbient(engine: AudioEngine, opts: AmbientOptions = {}): A
         b.gain.setValueAtTime(b.gain.value, t);
         b.gain.linearRampToValueAtTime(0, t + FADE_OUT);
         teardown(t + FADE_OUT + 0.05);
+      } catch {
+        // Never throw.
+      }
+    },
+    setView(playProgress: number): void {
+      ambientViewMix(playProgress, view);
+      try {
+        const c = ctx;
+        if (!running || !c) return;
+        const t = c.currentTime;
+        if (viewGain && Math.abs(view.gain - appliedGain) > 1e-4) {
+          viewGain.gain.setTargetAtTime(view.gain, t, AMBIENT_VIEW.rampTau);
+          appliedGain = view.gain;
+        }
+        if (viewSend && Math.abs(view.send - appliedSend) > 1e-4) {
+          viewSend.gain.setTargetAtTime(view.send, t, AMBIENT_VIEW.rampTau);
+          appliedSend = view.send;
+        }
       } catch {
         // Never throw.
       }

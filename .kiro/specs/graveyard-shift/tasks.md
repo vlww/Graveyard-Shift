@@ -680,7 +680,7 @@ slogan, which are now intentionally gone.
   - [ ] 42.5 Checkpoint - step back and return
     - Run `npx vitest run` and `npm run build`; during a game click the room to step back (the game keeps running), click the machine to return, click the screen (nothing), and in attract click the machine (coin) and the room (nothing); confirm the pointer cursor over the machine in the Wide_View, against `docs/reference/01-attract-row.png`; commit the section; ask the user if it does not match
 
-- [-] 43. Typing initials (brief §7)
+- [x] 43. Typing initials (brief §7)
   - [ ] 43.1 Add the typing reducer and the wider character set
     - In `src/game/hiscoreTable.ts` set `ALLOWED_INITIALS` to A–Z, 0–9, space, "?"; add `reduceInitialsKey` per the design; delete `reduceInitials` and its callers
     - _Requirements: 52.1, 52.2, 52.3, 52.4, 52.5, 52.6, 52.7, 52.8_
@@ -698,7 +698,7 @@ slogan, which are now intentionally gone.
   - [ ] 43.5 Checkpoint - initials entry
     - Run `npx vitest run` and `npm run build`; reach a high score (lower the table with `?resetScores=1` after task 46 or seed it in the console) and type letters and digits, Backspace, Space, arrows, and Enter; confirm Enter submits only on slot 3 and that A, D, C, H, and F type instead of acting; commit the section; ask the user if it does not match
 
-- [ ] 44. Ambient hum follows the camera (brief §8)
+- [-] 44. Ambient hum follows the camera (brief §8)
   - [ ] 44.1 Add the pure view mix
     - Add `AMBIENT_VIEW` and `ambientViewMix` to `src/audio/ambientSpec.ts`
     - _Requirements: 53.2, 53.3, 53.5_
