@@ -29,6 +29,7 @@ function idleInput(): InputCommand {
     toggleHelp: false,
     closeHelp: false,
     openHelpWarning: false,
+    toggleFlash: false,
     cycleUp: false,
     cycleDown: false,
     slotLeft: false,
@@ -120,6 +121,7 @@ const inputArb: fc.Arbitrary<InputCommand> = fc.record({
   // The Deterrent_Counter's edge (Requirement 49.7): reachable states include
   // help opened with the warning.
   openHelpWarning: rareArb,
+  toggleFlash: rareArb,
   // Initials edges (read only in the "initials" phase). Confirm is rare so
   // the entry screen survives long enough to be exercised.
   cycleUp: fc.boolean(),
@@ -135,6 +137,7 @@ const noToggleInputArb: fc.Arbitrary<InputCommand> = inputArb.map((i) => ({
   toggleHelp: false,
   closeHelp: false,
   openHelpWarning: false,
+  toggleFlash: false,
 }));
 
 /** A dt strictly in (0, 0.05]. */

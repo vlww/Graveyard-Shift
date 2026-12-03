@@ -30,13 +30,16 @@ import { ATTRACT_AWAKE, HISCORE, SHIFT_INTRO, reduceFlashCap } from "../atmosphe
 import { rankFor, topScore } from "./hiscoreTable";
 import {
   HELP_CELL,
+  HELP_FONT_FAMILY,
   HELP_GLYPHS,
-  HELP_POINT_TABLE,
-  HELP_ROWS,
-  HELP_TITLE,
+  HELP_MAX_WIDTH,
+  HELP_TITLE_TEXT,
   HELP_WARNING,
+  helpLayout,
   helpWarningVisible,
   rowCells,
+  type HelpLayout,
+  type HelpRow,
   type HelpSegment,
 } from "./helpPage";
 
@@ -105,6 +108,14 @@ const TITLE_FONT_FAMILY = '"Creepster", fantasy';
 const HUD_FONT = `8px ${HUD_FONT_FAMILY}`;
 /** Initials slot letters: 16px Press Start 2P (twice the HUD size, still crisp). */
 const SLOT_FONT = `16px ${HUD_FONT_FAMILY}`;
+/** How to Play body font: 10px Press Start 2P (Requirement 50.3). */
+const HELP_FONT = `${HELP_CELL}px ${HELP_FONT_FAMILY}`;
+/**
+ * Help-page point table at the 10 px body size, centered as one block:
+ * a 12 px icon column, 10 px space, and the 9-cell "= nnn PTS" label.
+ */
+const HELP_TABLE_TEXT_X = SCREEN_W / 2 - Math.round((12 + 10 + 9 * HELP_CELL) / 2) + 22;
+const HELP_TABLE_ICON_RIGHT = HELP_TABLE_TEXT_X - 10;
 
 const titleFonts = new Map<number, string>();
 /** Creepster shorthand for `size` px, built once per size. */
@@ -322,7 +333,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     //     frozen; the paused frame stays faintly visible behind the page. The
     //     flash overlays are skipped (their levels hold and resume on close).
     if (state.help) {
-      if (fontsLoaded) drawHelpPage(ctx, spriteCache, state.helpWarning, clock);
+      if (fontsLoaded) drawHelpPage(ctx, spriteCache, state.helpWarning, reduceFlashing, clock);
       return;
     }
 
@@ -615,9 +626,19 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.restore();
   }
 
-  // -- HOW TO PLAY (help page) -----------------------------------------------
+  // -- HOW TO PLAY (help page, Requirement 50) -------------------------------
+
   let helpTitleSize = 0;
-  function drawHelpPage(c: CanvasRenderingContext2D, cache: SpriteCache, warning: boolean, clock: number): void {
+  /** The four possible layouts ({warning, reduceFlashing}), built once each. */
+  const helpLayouts: Array<HelpLayout | null> = [null, null, null, null];
+
+  function drawHelpPage(
+    c: CanvasRenderingContext2D,
+    cache: SpriteCache,
+    warning: boolean,
+    flashOn: boolean,
+    clock: number,
+  ): void {
     // Dim the frozen frame so the page reads, but keep the sky's color so the
     // CRT still lights the room.
     c.save();
@@ -629,43 +650,51 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.strokeRect(6.5, 6.5, SCREEN_W - 13, SCREEN_H - 13);
     c.restore();
 
-    if (helpTitleSize === 0) {
-      helpTitleSize = fitText(measurer, HELP_TITLE.text, HELP_TITLE.maxWidth, TITLE_FONT_FAMILY, HELP_TITLE.maxPx);
+    const li = (warning ? 2 : 0) + (flashOn ? 1 : 0);
+    let layout = helpLayouts[li];
+    if (!layout) {
+      layout = helpLayout({ warning, reduceFlashing: flashOn });
+      helpLayouts[li] = layout;
     }
-    drawTitleWord(c, HELP_TITLE.text, SCREEN_W / 2, HELP_TITLE.y + (warning ? HELP_WARNING.titleShift : 0), helpTitleSize);
-    // "PLAY WITH YOUR KEYBOARD!" above the title, blinking on the render clock.
-    if (warning && helpWarningVisible(clock)) {
+
+    if (helpTitleSize === 0) {
+      helpTitleSize = fitText(measurer, HELP_TITLE_TEXT, HELP_MAX_WIDTH, TITLE_FONT_FAMILY, layout.title.px);
+    }
+    drawTitleWord(c, HELP_TITLE_TEXT, SCREEN_W / 2, layout.title.y, helpTitleSize);
+
+    // "PLAY WITH YOUR KEYBOARD!" above the title, blinking on the render clock
+    // (state.time is frozen while help is open).
+    if (layout.warning && helpWarningVisible(clock)) {
       c.save();
-      c.font = HUD_FONT;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillStyle = HELP_WARNING.color;
       c.shadowColor = HELP_WARNING.color;
       c.shadowBlur = 4;
-      c.fillText(HELP_WARNING.text, SCREEN_W / 2, HELP_WARNING.y);
+      drawHelpRow(c, layout.warning);
       c.restore();
     }
 
-    drawPointTable(c, cache, HELP_POINT_TABLE.y0, HELP_POINT_TABLE.rowH);
+    drawPointTable(c, cache, layout.pointTable.y0, layout.pointTable.rowH, HELP_FONT, HELP_TABLE_ICON_RIGHT, HELP_TABLE_TEXT_X);
 
+    for (let r = 0; r < layout.rows.length; r++) drawHelpRow(c, layout.rows[r]!);
+  }
+
+  /** One body row, centered horizontally; glyph cells drawn as pixel art. */
+  function drawHelpRow(c: CanvasRenderingContext2D, row: HelpRow): void {
     c.save();
-    c.font = HUD_FONT;
+    c.font = HELP_FONT;
     c.textAlign = "left";
     c.textBaseline = "middle";
-    for (let r = 0; r < HELP_ROWS.length; r++) {
-      const row = HELP_ROWS[r]!;
-      let x = Math.round(SCREEN_W / 2 - (rowCells(row) * HELP_CELL) / 2);
-      for (let i = 0; i < row.segments.length; i++) {
-        const seg = row.segments[i]!;
-        if ("text" in seg) {
-          c.fillStyle = seg.color;
-          c.fillText(seg.text, x, row.y);
-          x += seg.text.length * HELP_CELL;
-        } else {
-          // Pixel-art glyph in one cell; ink rows 0-6 centered on the row.
-          c.drawImage(glyphCanvas(seg), x, Math.round(row.y - 3.5));
-          x += HELP_CELL;
-        }
+    let x = Math.round(SCREEN_W / 2 - (rowCells(row) * HELP_CELL) / 2);
+    for (let i = 0; i < row.segments.length; i++) {
+      const seg = row.segments[i]!;
+      if ("text" in seg) {
+        c.fillStyle = seg.color;
+        c.fillText(seg.text, x, row.y);
+        x += seg.text.length * HELP_CELL;
+      } else {
+        // Pixel-art glyph in one cell; 7 ink rows scaled by HELP_CELL / 8,
+        // centered on the row like the font's own ink.
+        c.drawImage(glyphCanvas(seg), x, Math.round(row.y - GLYPH_INK / 2));
+        x += HELP_CELL;
       }
     }
     c.restore();
@@ -1387,17 +1416,17 @@ function drawPointTable(
   cache: SpriteCache,
   y0 = 130,
   rowH = 16,
+  font = HUD_FONT,
+  // Column anchors: icon on the left of center, text to its right.
+  iconRight = SCREEN_W / 2 - 24, // right edge of the icon column
+  textX = SCREEN_W / 2 - 14, // left edge of the "= nnn PTS" text
 ): void {
   const rows = POINT_ROWS;
-
-  // Column anchors: icon on the left of center, text to its right.
-  const iconRight = SCREEN_W / 2 - 24; // right edge of the icon column
-  const textX = SCREEN_W / 2 - 14; // left edge of the "= nnn PTS" text
 
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = HUD_FONT;
+  ctx.font = font;
   ctx.fillStyle = "#e8e2c8";
 
   for (let i = 0; i < rows.length; i++) {
@@ -1415,6 +1444,11 @@ function drawPointTable(
 
 // -- Help-page pixel glyphs -------------------------------------------------
 
+/** Glyph scale: the 7x7 masks are designed in an 8 px cell (Requirement 50.3). */
+const GLYPH_SCALE = HELP_CELL / 8;
+/** Ink height of a scaled glyph, px. */
+const GLYPH_INK = 7 * GLYPH_SCALE;
+
 /** One small raster per glyph segment (built on first use, then reused). */
 const glyphCanvases = new WeakMap<HelpSegment, HTMLCanvasElement>();
 function glyphCanvas(seg: HelpSegment & { glyph: keyof typeof HELP_GLYPHS }): HTMLCanvasElement {
@@ -1426,7 +1460,9 @@ function glyphCanvas(seg: HelpSegment & { glyph: keyof typeof HELP_GLYPHS }): HT
     g.fillStyle = seg.color;
     for (let y = 0; y < mask.length; y++) {
       const row = mask[y]!;
-      for (let x = 0; x < row.length; x++) if (row[x] === "#") g.fillRect(x, y, 1, 1);
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === "#") g.fillRect(x * GLYPH_SCALE, y * GLYPH_SCALE, GLYPH_SCALE, GLYPH_SCALE);
+      }
     }
     glyphCanvases.set(seg, cv);
   }

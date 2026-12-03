@@ -807,6 +807,10 @@ function frame(now: number): void {
     if (controlsEnabled) cmd.openHelpWarning = true;
   }
   if (cmd.toggleCamera) rig.toggleView();
+  // F toggles Reduce_Flashing and saves it (Requirement 50.4); during
+  // Initials_Entry F is a letter, not a control. The How to Play page reads
+  // the new value on the next frame through r2d.setReduceFlashing.
+  if (cmd.toggleFlash && state.phase !== "initials") setReduceFlashing(!getReduceFlashing());
 
   // Night window: re-checked once per second (wall clock).
   nightCheckT -= Math.min(Math.max(0, rawDt), 0.25);

@@ -86,6 +86,7 @@ export function createInputSource(
       cmd.toggleHelp = a.toggleHelp || b.toggleHelp;
       cmd.closeHelp = a.closeHelp || b.closeHelp;
       cmd.openHelpWarning = a.openHelpWarning || b.openHelpWarning;
+      cmd.toggleFlash = a.toggleFlash || b.toggleFlash;
       cmd.cycleUp = a.cycleUp || b.cycleUp;
       cmd.cycleDown = a.cycleDown || b.cycleDown;
       cmd.slotLeft = a.slotLeft || b.slotLeft;

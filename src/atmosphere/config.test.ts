@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 
 import {
   FLASH_CAP,
   REDUCE_FLASHING_KEY,
+  getReduceFlashing,
   parseStoredFlag,
+  setReduceFlashing,
   readStoredFlag,
   reduceFlashCap,
   writeStoredFlag,
@@ -82,5 +84,29 @@ describe("Reduce_Flashing persistence", () => {
     expect(readStoredFlag(throwing, REDUCE_FLASHING_KEY, true)).toBe(true);
     expect(readStoredFlag(throwing, REDUCE_FLASHING_KEY, false)).toBe(false);
     expect(() => writeStoredFlag(throwing, REDUCE_FLASHING_KEY, true)).not.toThrow();
+  });
+  describe("F key toggle (Requirement 50.4)", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    it("toggling saves each new value to localStorage", () => {
+      const s = mem();
+      vi.stubGlobal("localStorage", s);
+      const before = getReduceFlashing();
+      setReduceFlashing(!getReduceFlashing());
+      expect(getReduceFlashing()).toBe(!before);
+      expect(s.data.get(REDUCE_FLASHING_KEY)).toBe(before ? "0" : "1");
+      setReduceFlashing(!getReduceFlashing());
+      expect(getReduceFlashing()).toBe(before);
+      expect(s.data.get(REDUCE_FLASHING_KEY)).toBe(before ? "1" : "0");
+    });
+    it("still toggles in memory when the storage throws", () => {
+      vi.stubGlobal("localStorage", throwing);
+      const before = getReduceFlashing();
+      expect(() => setReduceFlashing(!before)).not.toThrow();
+      expect(getReduceFlashing()).toBe(!before);
+      setReduceFlashing(before);
+      expect(getReduceFlashing()).toBe(before);
+    });
   });
 });

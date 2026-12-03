@@ -31,7 +31,8 @@ describe("softKnee", () => {
         expect(Number.isFinite(ka)).toBe(true);
         expect(ka).toBeGreaterThanOrEqual(0);
         expect(ka).toBeLessThan(KNEE_CEILING);
-        if (Number.isFinite(a) && a >= 0 && a <= KNEE) expect(ka).toBe(a);
+        // softKnee maps -0 to +0; compare by value so a -0 input is not a ±0 mismatch.
+        if (Number.isFinite(a) && a >= 0 && a <= KNEE) expect(ka === a).toBe(true);
         if (Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b >= a) {
           expect(softKnee(b)).toBeGreaterThanOrEqual(ka);
         }

@@ -298,6 +298,11 @@ export interface InputCommand {
    */
   openHelpWarning: boolean;
   /**
+   * Edge: F (Requirement 50.4). main.ts toggles Reduce_Flashing on it outside
+   * Initials_Entry; the sim ignores it.
+   */
+  toggleFlash: boolean;
+  /**
    * Edges for the initials entry (Requirement 36.9), produced in every phase
    * but read by the sim only while `phase === "initials"`, so they never
    * change gameplay elsewhere. Keyboard: ArrowUp/KeyW/KeyD -> cycleUp,

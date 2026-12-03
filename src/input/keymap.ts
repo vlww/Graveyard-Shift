@@ -24,6 +24,8 @@ const COIN_CODES = new Set(["Enter", "NumpadEnter", "Space", "Digit1", "Numpad1"
 const CAMERA_CODES = new Set(["KeyC"]);
 /** H and "?" (Shift+Slash; the code is Slash) toggle help (Requirement 30). */
 const HELP_CODES = new Set(["KeyH", "Slash"]);
+/** F toggles Reduce_Flashing (Requirement 50.4). */
+const FLASH_CODES = new Set(["KeyF"]);
 /** Escape closes an open help page. */
 const CLOSE_HELP_CODES = new Set(["Escape"]);
 /**
@@ -50,6 +52,7 @@ export interface KeyState {
   cameraEdge: boolean;
   helpEdge: boolean;
   closeHelpEdge: boolean;
+  flashEdge: boolean;
   cycleUpEdge: boolean;
   cycleDownEdge: boolean;
   slotLeftEdge: boolean;
@@ -66,6 +69,7 @@ export function createKeyState(): KeyState {
     cameraEdge: false,
     helpEdge: false,
     closeHelpEdge: false,
+    flashEdge: false,
     cycleUpEdge: false,
     cycleDownEdge: false,
     slotLeftEdge: false,
@@ -84,6 +88,7 @@ export function createCommand(): InputCommand {
     toggleHelp: false,
     closeHelp: false,
     openHelpWarning: false,
+    toggleFlash: false,
     cycleUp: false,
     cycleDown: false,
     slotLeft: false,
@@ -108,6 +113,7 @@ export function applyKey(state: KeyState, code: string, down: boolean, repeat: b
     if (CAMERA_CODES.has(code)) state.cameraEdge = true;
     if (HELP_CODES.has(code)) state.helpEdge = true;
     if (CLOSE_HELP_CODES.has(code)) state.closeHelpEdge = true;
+    if (FLASH_CODES.has(code)) state.flashEdge = true;
     if (CYCLE_UP_CODES.has(code)) state.cycleUpEdge = true;
     if (CYCLE_DOWN_CODES.has(code)) state.cycleDownEdge = true;
     if (SLOT_LEFT_CODES.has(code)) state.slotLeftEdge = true;
@@ -147,6 +153,7 @@ export function consumeEdges(state: KeyState, out: InputCommand): InputCommand {
   out.closeHelp = state.closeHelpEdge;
   // Set by main.ts from the Deterrent_Counter after the poll; never from keys.
   out.openHelpWarning = false;
+  out.toggleFlash = state.flashEdge;
   out.cycleUp = state.cycleUpEdge;
   out.cycleDown = state.cycleDownEdge;
   out.slotLeft = state.slotLeftEdge;
@@ -161,5 +168,6 @@ export function consumeEdges(state: KeyState, out: InputCommand): InputCommand {
   state.cameraEdge = false;
   state.helpEdge = false;
   state.closeHelpEdge = false;
+  state.flashEdge = false;
   return out;
 }

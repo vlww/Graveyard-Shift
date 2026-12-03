@@ -14,7 +14,7 @@ export const KNEE_CEILING = 1.25;
 function guard(x: number): number {
   return Number.isFinite(x) && x > 0 ? x : 0;
 }
-/** Soft-knee compressed value of `x`; finite, >= 0, below `ceiling` when `ceiling > knee`. */
+/** Soft-knee compressed value of `x`; finite, >= 0 (-0 becomes +0), below `ceiling` when `ceiling > knee`. */
 export function softKnee(x: number, knee: number = KNEE, ceiling: number = KNEE_CEILING): number {
   const v = guard(x);
   if (v <= knee) return v;

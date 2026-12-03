@@ -65,6 +65,22 @@ describe("keymap reducer", () => {
     expect(consumeEdges(s, out).toggleCamera).toBe(false);
   });
 
+  it("reports toggleFlash for exactly one poll per fresh press of F (Requirement 50.4)", () => {
+    const s = createKeyState();
+    const out = createCommand();
+    applyKey(s, "KeyF", true, false);
+    expect(consumeEdges(s, out).toggleFlash).toBe(true);
+    expect(consumeEdges(s, out).toggleFlash).toBe(false);
+    applyKey(s, "KeyF", true, true); // auto-repeat while held
+    expect(consumeEdges(s, out).toggleFlash).toBe(false);
+    applyKey(s, "KeyF", false, false);
+    applyKey(s, "KeyF", true, false);
+    expect(consumeEdges(s, out).toggleFlash).toBe(true);
+    for (const code of ["KeyC", "KeyH", "Space", "Enter"]) {
+      applyKey(s, code, true, false);
+      expect(consumeEdges(s, out).toggleFlash).toBe(false);
+    }
+  });
   it("ignores auto-repeat keydowns for edges", () => {
     const s = createKeyState();
     applyKey(s, "Enter", true, false);

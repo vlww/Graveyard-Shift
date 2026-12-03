@@ -623,7 +623,7 @@ slogan, which are now intentionally gone.
   - [ ] 39.6 Checkpoint - panel from both camera views
     - Run `npx vitest run` and `npm run build`; screenshot the panel in the Play_View and the Wide_View and confirm nothing overlaps or touches, the HELP label has at least 1 cm of panel before the nearest stripe, and the bezel shows only its frame lines; compare against `docs/reference/02-play-night1-ghosts.png`, `docs/reference/03-play-night1-bats.png`, and `docs/reference/01-attract-row.png`; commit the section; ask the user if it does not match
 
-- [-] 40. Clicking the joystick and FIRE button (brief §4)
+- [x] 40. Clicking the joystick and FIRE button (brief §4)
   - [ ] 40.1 Add the pure deterrent counter and the wiggle curve
     - Create `src/input/deterrent.ts` (`DETERRENT`, `createDeterrent`, `registerClick` per the design pseudocode); add `STICK_WIGGLE` and `stickWiggle` to `src/scene/cabinetParts.ts`
     - _Requirements: 49.3, 49.6, 49.8_
@@ -647,7 +647,7 @@ slogan, which are now intentionally gone.
   - [ ] 40.7 Checkpoint - deterrent
     - Run `npx vitest run` and `npm run build`; in the Play_View click the joystick and FIRE: each click presses or wiggles and buzzes without moving or firing, and the third click within 8 s opens How to Play with "PLAY WITH YOUR KEYBOARD!" (the warning row is drawn in task 41); commit the section; ask the user if it does not match
 
-- [ ] 41. How to Play screen (brief §5)
+- [-] 41. How to Play screen (brief §5)
   - [ ] 41.1 Rewrite the help page layout
     - In `src/game/helpPage.ts` set the 10 px cell, 296 px width, 37 px title; replace the rows with the controls, point table, diving, flash, and return groups of Requirement 50.1; remove the two old lines; add `helpLayout({ warning, reduceFlashing })` with the centered block and `splitToFit`
     - _Requirements: 50.1, 50.2, 50.3, 50.5, 50.6, 50.7_

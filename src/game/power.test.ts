@@ -16,6 +16,7 @@ const idle: InputCommand = {
   toggleHelp: false,
   closeHelp: false,
   openHelpWarning: false,
+  toggleFlash: false,
   cycleUp: false,
   cycleDown: false,
   slotLeft: false,
