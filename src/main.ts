@@ -22,6 +22,8 @@ import {
   showWebGLUnavailable,
   type SceneRenderer,
 } from "./scene/renderer";
+import { shouldShowFallback } from "./scene/fallbackRule";
+import { showFallback } from "./scene/fallback";
 import { buildArcade } from "./scene/arcade";
 import { buildCabinet } from "./scene/cabinet";
 import { buildRoom } from "./scene/room";
@@ -211,8 +213,21 @@ if (debugCamFixed) {
   rig.setFixed(true);
   applyDebugCamOverride(rig.camera);
 }
+// Fallback_Rule (Requirement 57.11-57.15): checked once at start, not on
+// resize. "webgl" shows the Fallback_Screen with no way in; "small" shows it
+// with "Play anyway", and the scene and loop start only after that click
+// (this page load only, nothing stored).
+const fallbackKind = shouldShowFallback({
+  webgl: isWebGLAvailable(),
+  width: window.innerWidth,
+  height: window.innerHeight,
+  coarsePointer: window.matchMedia?.("(pointer: coarse)").matches ?? false,
+});
+if (fallbackKind === "small") {
+  await new Promise<void>((resolve) => showFallback(host, "small", resolve));
+}
 function startScene(): SceneRenderer | null {
-  if (!isWebGLAvailable()) {
+  if (fallbackKind === "webgl") {
     showWebGLUnavailable(host);
     return null;
   }

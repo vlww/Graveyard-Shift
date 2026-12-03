@@ -805,36 +805,36 @@ slogan, which are now intentionally gone.
 
 ## Deployment and judging readiness
 
-- [ ] 49. Deployment and judging readiness (Requirement 57)
-  - [ ] 49.1 Split three into a vendor chunk and tidy the repository
-    - In `vite.config.ts` export `vendorChunk(id)` (`"three"` for ids containing `/node_modules/three/`, else `undefined`), wire it as `build.rollupOptions.output.manualChunks`, and set `build.chunkSizeWarningLimit: 800` with a comment that it exists only for the `three` chunk; keep `base: "./"`
+- [x] 49. Deployment and judging readiness (Requirement 57)
+  - [x] 49.1 Split three into a vendor chunk and tidy the repository
+    - In `vite.config.ts` export `vendorChunk(id)` (`"three"` for ids containing `/node_modules/three/`, else `undefined`), wire it as `build.rollupOptions.output.manualChunks`, and set `build.chunkSizeWarningLimit: 900` with a comment that it exists only for the `three` chunk; keep `base: "./"`
     - Add `.env` and `.env.*` to `.gitignore`; confirm no pattern matches `.kiro/`
     - _Requirements: 57.1, 57.2, 57.3, 57.5, 57.6_
-  - [ ] 49.2 Add the pure fallback rule
+  - [x] 49.2 Add the pure fallback rule
     - Create `src/scene/fallbackRule.ts` with `FallbackKind`, the threshold constants, and `shouldShowFallback({ webgl, width, height, coarsePointer })` per the design pseudocode; no DOM or Three.js imports
     - _Requirements: 57.11, 57.12_
-  - [ ] 49.3 Write the property test for the fallback rule
+  - [x] 49.3 Write the property test for the fallback rule
     - **Property 55: The fallback rule matches its thresholds**
     - In `src/scene/fallbackRule.test.ts`; generators include `NaN`, `±Infinity`, 0, and negatives; at least 100 runs; add the four example cases from the design
     - **Validates: Requirements 57.11, 57.12**
-  - [ ] 49.4 Build the Fallback_Screen and wire it into start-up
+  - [x] 49.4 Build the Fallback_Screen and wire it into start-up
     - Create `src/scene/fallback.ts` `showFallback(host, kind, onPlayAnyway?)` with the Creepster title, Press Start 2P line, Space Grotesk detail, CSS-only dark arcade backdrop, and a "Play anyway" button only for `"small"`
     - Make `showWebGLUnavailable` in `src/scene/renderer.ts` delegate to `showFallback(host, "webgl")`; in `src/main.ts` compute the kind once before `startScene()` and, for `"small"`, start the scene and loop only after "Play anyway"
     - _Requirements: 57.13, 57.14, 57.15_
-  - [ ] 49.5 Write unit tests for the Fallback_Screen
+  - [x] 49.5 Write unit tests for the Fallback_Screen
     - In `src/scene/fallback.test.ts` (jsdom): both kinds show the title and desktop-and-keyboard message; the button exists only for `"small"`; one click calls `onPlayAnyway` once
     - _Requirements: 57.13, 57.14, 57.15_
-  - [ ] 49.6 Add the favicon, meta tags, and Open Graph image
+  - [x] 49.6 Add the favicon, meta tags, and Open Graph image
     - Create an original `public/favicon.svg` (glowing ghost); add the Page_Head tags from the design table to `index.html` with `/favicon.svg` and `/og-image.png`
-    - Capture `public/og-image.png` with `npm run shot -- --size 1200x630 --skipTitle --wait 2500 --keys c --wait 2500 --out public/og-image` and confirm it is 1200×630
+    - Capture `public/og-image.png` of the wide attract row (`npm run shot -- --size 1200x630 --url "/?creep=0.3" --skipTitle --wait 5000`, then compress) and confirm it is 1200×630
     - _Requirements: 57.7, 57.8, 57.9, 57.10_
-  - [ ] 49.7 Rewrite the README
+  - [x] 49.7 Rewrite the README
     - Rewrite `README.md` with the sections and order from the design, including the screenshots, the six features, the deploy note on absolute `og:image`, every Demo_Param under "Recording / demo tips", and "How Kiro was used" (mention `.kiro/hooks/` only if it exists)
     - _Requirements: 57.16, 57.17, 57.18, 57.19_
-  - [ ] 49.8 Write the deployment audit tests
+  - [x] 49.8 Write the deployment audit tests
     - In `src/deploy.test.ts` with `?raw` imports: `index.html` has every Page_Head tag and the 1200/630 image size; `.gitignore` ignores `.env` and `.env.*` and has no `.kiro` pattern; `README.md` has the required headings in order and names the six features and the three briefs; `vendorChunk` maps three core and addon ids to `"three"` and `src/` ids to `undefined`
     - _Requirements: 57.2, 57.5, 57.6, 57.7, 57.8, 57.16, 57.17, 57.18, 57.19_
-  - [ ] 49.9 Checkpoint - clean-clone and judging check
+  - [x] 49.9 Checkpoint - clean-clone and judging check
     - In a fresh clone run `npm ci`, `npx tsc --noEmit`, `npx vitest run`, `npm run build` (no chunk-size warning; entry chunk under 500 kB), and `npm audit --omit=dev` (no high or critical)
     - Run `npm run shot -- --preview --skipTitle --wait 2500 --out shots/preview` and check `dist/index.html` uses `./` URLs for the favicon and `og-image.png`; check the Fallback_Screen at 390×844 and the game after "Play anyway"
     - Confirm `git ls-files .kiro` lists the specs and steering, grep tracked files for key and token patterns, add a short "Deployment — final status" note to the design, commit, and ask the user if questions arise

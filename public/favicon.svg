@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Graveyard Shift favicon: original glowing ghost on a dark rounded tile. -->
+  <defs>
+    <radialGradient id="tube" cx="50%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#123a22"/>
+      <stop offset="1" stop-color="#020104"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6fff8"/>
+      <stop offset="1" stop-color="#9eeabd"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <path id="g" d="M32 9c-11 0-19 8.5-19 19.5V55l6.3-5.2 6.4 5.2 6.3-5.2 6.3 5.2 6.4-5.2L51 55V28.5C51 17.5 43 9 32 9z"/>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tube)"/>
+  <use href="#g" fill="#5dff9e" filter="url(#glow)" opacity="0.85"/>
+  <use href="#g" fill="url(#body)"/>
+  <ellipse cx="25" cy="29" rx="4.2" ry="6" fill="#12081c"/>
+  <ellipse cx="39" cy="29" rx="4.2" ry="6" fill="#12081c"/>
+  <ellipse cx="32" cy="41" rx="3" ry="3.6" fill="#12081c"/>
+</svg>

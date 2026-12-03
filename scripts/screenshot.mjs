@@ -22,6 +22,8 @@
 //                      it the page opens on the title, and the FIRST Enter
 //                      only begins the shift (no coin); a coin then needs a
 //                      second Enter after the ~1.6 s transition.
+//   --noWebgl          Launch Chromium with WebGL disabled, to check the
+//                      "webgl" Fallback_Screen (Requirement 57.15).
 //
 // Actions (run in the order given, after the page has loaded + fonts settled):
 //   --wait <ms>        Sleep.
@@ -62,6 +64,7 @@ let hardTimeout = 60000;
 let urlPath = "/";
 let usePreview = false;
 let skipTitle = false;
+let noWebgl = false;
 const actions = [];
 
 for (let i = 0; i < argv.length; i++) {
@@ -86,6 +89,9 @@ for (let i = 0; i < argv.length; i++) {
       break;
     case "--skipTitle":
       skipTitle = true;
+      break;
+    case "--noWebgl":
+      noWebgl = true;
       break;
     case "--url":
       urlPath = next();
@@ -174,13 +180,15 @@ try {
 
   browser = await chromium.launch({
     headless: true,
-    args: [
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
-      "--ignore-gpu-blocklist",
-      "--enable-webgl",
-    ],
+    args: noWebgl
+      ? ["--disable-webgl", "--disable-webgl2", "--disable-3d-apis"]
+      : [
+          "--use-gl=angle",
+          "--use-angle=swiftshader",
+          "--enable-unsafe-swiftshader",
+          "--ignore-gpu-blocklist",
+          "--enable-webgl",
+        ],
   });
   const page = await browser.newPage({ viewport: { width, height } });
 

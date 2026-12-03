@@ -16,3 +16,6 @@ yarn-error.log*
 pnpm-debug.log*
 # Headless screenshots
 shots/
+# Local environment / secrets
+.env
+.env.*

@@ -1,0 +1,119 @@
+/* Fallback_Screen (Requirement 57.13-57.15, src/scene/fallback.ts). CSS only:
+   dark arcade backdrop with a faint green tube glow and scanlines, a floating
+   CSS-drawn ghost, the Creepster title with the Title_Screen gradient. */
+.gs-fb {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vh, 26px);
+  box-sizing: border-box;
+  padding: 28px 22px;
+  overflow-y: auto;
+  text-align: center;
+  color: #e6e0f2;
+  font: 400 16px/1.55 "Space Grotesk", system-ui, sans-serif;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.28) 2px 3px),
+    radial-gradient(ellipse 70% 48% at 50% 38%, rgba(70, 255, 150, 0.13), rgba(70, 255, 150, 0) 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, #0b0712 0%, #020104 70%);
+}
+.gs-fb-ghostwrap {
+  filter: drop-shadow(0 0 10px rgba(150, 255, 190, 0.75)) drop-shadow(0 0 28px rgba(80, 255, 150, 0.35));
+  animation: gs-fb-float 3.2s ease-in-out infinite alternate;
+}
+.gs-fb-ghost {
+  position: relative;
+  width: 64px;
+  height: 76px;
+  border-radius: 32px 32px 0 0;
+  background: linear-gradient(180deg, #f4fff7 0%, #c4f7d6 55%, #8fe3b0 100%);
+  /* Scalloped hem: transparent half-circles along the bottom edge. */
+  -webkit-mask: radial-gradient(circle 8px at 50% 100%, transparent 97%, #000 100%) 0 0 / 16px 100% repeat-x;
+  mask: radial-gradient(circle 8px at 50% 100%, transparent 97%, #000 100%) 0 0 / 16px 100% repeat-x;
+}
+/* Eyes and a small "o" mouth. */
+.gs-fb-ghost::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 6px 9px at 22px 30px, #12081c 96%, transparent 100%),
+    radial-gradient(ellipse 6px 9px at 42px 30px, #12081c 96%, transparent 100%),
+    radial-gradient(ellipse 4px 5px at 32px 48px, #12081c 94%, transparent 100%);
+}
+@keyframes gs-fb-float {
+  from {
+    transform: translateY(-5px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(5px) rotate(3deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-fb-ghostwrap {
+    animation: none;
+  }
+}
+.gs-fb-title {
+  margin: 0;
+  font: 400 clamp(46px, 12vw, 128px) / 0.9 "Creepster", cursive;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #ffe08a 10%, #ff7a1a 52%, #c2240c 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 16px rgba(255, 122, 26, 0.4));
+}
+.gs-fb-word {
+  display: inline-block;
+  padding: 0 0.12em;
+}
+.gs-fb-kicker {
+  margin: 0;
+  font: 400 clamp(10px, 2.4vw, 13px) / 1.8 "Press Start 2P", monospace;
+  color: #ff6a1a;
+  letter-spacing: 0.06em;
+}
+.gs-fb-line {
+  margin: 0;
+  max-width: 30em;
+  font: 400 clamp(11px, 2.8vw, 15px) / 1.9 "Press Start 2P", monospace;
+  color: #a8ffc8;
+  text-shadow: 0 0 8px rgba(110, 255, 170, 0.55);
+}
+.gs-fb-detail {
+  margin: 0;
+  max-width: 32em;
+  color: #b9b0d0;
+}
+.gs-fb-err {
+  margin: 0;
+  max-width: 40em;
+  color: #7d7398;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.gs-fb-play {
+  margin-top: 4px;
+  padding: 14px 26px;
+  font: 700 17px/1 "Space Grotesk", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  color: #ffd27a;
+  background: rgba(255, 140, 30, 0.08);
+  border: 2px solid #ff9a2a;
+  border-radius: 8px;
+  box-shadow: 0 0 14px rgba(255, 140, 30, 0.35), inset 0 0 10px rgba(255, 140, 30, 0.15);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gs-fb-play:hover {
+  background: rgba(255, 140, 30, 0.16);
+}
+.gs-fb-play:focus-visible {
+  outline: 3px solid #a8ffc8;
+  outline-offset: 4px;
+}

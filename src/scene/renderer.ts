@@ -28,6 +28,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { BLOOM_THRESHOLD, bloomForProgress } from "./glowMath";
+import { showFallback } from "./fallback";
 
 // -- Configuration (brief §2) -----------------------------------------------
 
@@ -132,43 +133,9 @@ export function isWebGLAvailable(): boolean {
   }
 }
 
-/** Replace the container's contents with a readable "no WebGL" message. */
+/** Replace the container's contents with the "webgl" Fallback_Screen (Requirement 57.15). */
 export function showWebGLUnavailable(container: HTMLElement, detail?: string): void {
-  const box = document.createElement("div");
-  box.setAttribute("role", "alert");
-  box.style.cssText = [
-    "position:absolute",
-    "inset:0",
-    "display:flex",
-    "flex-direction:column",
-    "align-items:center",
-    "justify-content:center",
-    "gap:18px",
-    "padding:24px",
-    "box-sizing:border-box",
-    "background:#020104",
-    "color:#e8e0ff",
-    "text-align:center",
-    "font:16px/1.6 'Space Grotesk',system-ui,sans-serif",
-  ].join(";");
-  const title = document.createElement("h1");
-  title.textContent = "THE TUBE WON'T LIGHT";
-  title.style.cssText =
-    "margin:0;font:20px/1.4 'Press Start 2P',monospace;color:#ff6a1a;letter-spacing:0.05em";
-  const msg = document.createElement("p");
-  msg.style.cssText = "margin:0;max-width:34em";
-  msg.textContent =
-    "Graveyard Shift needs WebGL 2, and this browser or device could not start it. " +
-    "Try a current version of Chrome, Firefox, Edge or Safari, and make sure " +
-    "hardware acceleration is enabled.";
-  box.append(title, msg);
-  if (detail) {
-    const d = document.createElement("p");
-    d.style.cssText = "margin:0;color:#8a7fb0;font-size:12px";
-    d.textContent = detail;
-    box.append(d);
-  }
-  container.replaceChildren(box);
+  showFallback(container, "webgl", undefined, detail);
 }
 
 // -- Loading cover -----------------------------------------------------------

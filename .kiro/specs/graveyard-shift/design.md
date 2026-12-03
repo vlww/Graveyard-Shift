@@ -3422,9 +3422,9 @@ build, preview, share a link, and read the README without surprises.
 **Build (`vite.config.ts`).** `build.rollupOptions.output.manualChunks(id)`
 returns `"three"` for any id containing `/node_modules/three/` (core and
 `examples/jsm` addons) and `undefined` otherwise, so the app code lands in the
-entry chunk and three in one cacheable vendor chunk. three r187 minified is a
-single module of roughly 650–700 kB that cannot be split further, so
-`build.chunkSizeWarningLimit` is raised to 800 (kB) with a comment saying it
+entry chunk and three in one cacheable vendor chunk. three r187 minified (core
+plus the jsm addons we import) is one chunk of about 845 kB that cannot be
+split further, so `build.chunkSizeWarningLimit` is raised to 900 (kB) with a comment saying it
 exists only for the `three` chunk; the entry chunk must stay under 500 kB. The
 `manualChunks` function is exported as `vendorChunk` so a test can call it.
 `base: "./"` stays. `npm audit --omit=dev` covers only `three`; the checkpoint
@@ -3443,16 +3443,20 @@ records its result.
 | title | `Graveyard Shift` |
 | description | one sentence: retro arcade shooter on a haunted CRT cabinet in an abandoned arcade |
 | theme-color | `#020104` (the page background) |
-| Open Graph | `og:title`, `og:description`, `og:type=website`, `og:image=/og-image.png`, `og:image:width=1200`, `og:image:height=630` |
-| Twitter | `twitter:card=summary_large_image`, `twitter:title`, `twitter:description`, `twitter:image=/og-image.png` |
+| Open Graph | `og:title`, `og:description`, `og:type=website`, `og:image=./og-image.png`, `og:image:width=1200`, `og:image:height=630` |
+| Twitter | `twitter:card=summary_large_image`, `twitter:title`, `twitter:description`, `twitter:image=./og-image.png` |
 
-Files in `public/` are referenced root-absolute in the source HTML; with
-`base: "./"` Vite rewrites them to `./favicon.svg` and `./og-image.png` in
-`dist/index.html`, so the build works at a GitHub Pages subpath and a Vercel
+The favicon `<link>` is root-absolute in the source HTML and Vite (with
+`base: "./"`) rewrites it to `./favicon.svg`; Vite 5 does not rewrite `<meta
+content>`, so the image tags use `./og-image.png` directly. Both are relative
+in `dist/index.html`, so the build works at a GitHub Pages subpath and a Vercel
 root. Link scrapers need absolute image URLs, so the README says to replace
 `og:image`/`twitter:image` with `https://<host>/<path>/og-image.png` (and add
-`og:url`) at deploy. `public/og-image.png` is a 1200×630 room-view capture:
-`npm run shot -- --size 1200x630 --skipTitle --wait 2500 --keys c --wait 2500 --out public/og-image`.
+`og:url`) at deploy. `public/og-image.png` is a 1200×630 room-view capture of the wide attract
+row (the `--skipTitle` start view; `c` would switch to the close view):
+`npm run shot -- --size 1200x630 --url "/?creep=0.3" --skipTitle --wait 5000 --out shots/og-d`,
+then compressed to about 650 kB (grain smoothed only in the near-black
+areas, low 2 bits of each channel dropped).
 
 **Fallback rule (`src/scene/fallbackRule.ts`, pure, no DOM or Three.js).**
 ```pascal
@@ -3502,3 +3506,18 @@ fast-check property tests), and MIT license (Victor Lehr, 2026).
 Vite `?raw` imports and `vite.config.ts` by import: head tags present,
 `.env` ignored and `.kiro` not ignored, README headings present, and
 `vendorChunk` maps three ids to `"three"` and `src/` ids to `undefined`.
+
+**Deployment — final status (task 49.9).** In a copy of the tracked and new
+files (no `node_modules`, `dist`, `shots`): `npm ci` and `npm run build` exit 0
+with no warnings; the entry chunk is 191 kB (73 kB gzip) and the `three` chunk
+843 kB (253 kB gzip). `npx tsc --noEmit` is clean and `npx vitest run` passes
+535 tests in 63 files. `npm audit --omit=dev` reports 0 vulnerabilities (the
+full audit lists advisories only in dev tooling: vite/esbuild dev server,
+vitest, playwright). `dist/index.html` uses `./favicon.svg` and
+`./og-image.png`; `npm run shot -- --preview` renders the attract row. The
+Fallback_Screen was checked at 390×844 ("small", Play anyway leads to the
+Title_Screen) and with WebGL disabled (`--noWebgl` in `scripts/screenshot.mjs`;
+"webgl", no button); 1280×800 shows no fallback. `.kiro/` (specs, steering,
+`steering/settings`) is tracked and matched by no ignore rule; there is no
+`.kiro/hooks/`. The tracked-file grep for key and token patterns found only the
+pattern list in this section.
