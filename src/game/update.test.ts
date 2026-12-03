@@ -11,7 +11,7 @@ import fc from "fast-check";
 import { step, COIN_DELAY, BANNER_TIME, SHIFT_INTRO_TIME, INITIALS_INPUT_LOCK } from "./update";
 import { createInitialState } from "./state";
 import { waveClearBonus } from "./scoring";
-import { helpRequested, simDt, toggleHelp } from "./help";
+import { helpRequested, openHelpWithWarning, simDt, toggleHelp } from "./help";
 import type { GameState, InputCommand } from "./types";
 
 // -- Helpers -----------------------------------------------------------------
@@ -28,6 +28,7 @@ function idleInput(): InputCommand {
     toggleCamera: false,
     toggleHelp: false,
     closeHelp: false,
+    openHelpWarning: false,
     cycleUp: false,
     cycleDown: false,
     slotLeft: false,
@@ -116,6 +117,9 @@ const inputArb: fc.Arbitrary<InputCommand> = fc.record({
   toggleCamera: fc.boolean(),
   toggleHelp: rareArb,
   closeHelp: rareArb,
+  // The Deterrent_Counter's edge (Requirement 49.7): reachable states include
+  // help opened with the warning.
+  openHelpWarning: rareArb,
   // Initials edges (read only in the "initials" phase). Confirm is rare so
   // the entry screen survives long enough to be exercised.
   cycleUp: fc.boolean(),
@@ -125,11 +129,12 @@ const inputArb: fc.Arbitrary<InputCommand> = fc.record({
   confirm: rareArb,
 });
 
-/** An InputCommand that never toggles or closes help. */
+/** An InputCommand that never opens, toggles, or closes help. */
 const noToggleInputArb: fc.Arbitrary<InputCommand> = inputArb.map((i) => ({
   ...i,
   toggleHelp: false,
   closeHelp: false,
+  openHelpWarning: false,
 }));
 
 /** A dt strictly in (0, 0.05]. */
@@ -458,9 +463,12 @@ describe("step — Property 25: help pause freezes the simulation (Validates: Re
     fc.assert(
       fc.property(
         reachableArb,
+        fc.boolean(),
         fc.array(fc.tuple(noToggleInputArb, dtArb), { minLength: 1, maxLength: 40 }),
-        (base, frozenSeq) => {
-          const paused = base.help ? base : toggleHelp(base);
+        (base, warn, frozenSeq) => {
+          // Paused by either opener; `helpWarning ⇒ help` holds by construction.
+          const paused = base.help ? base : warn ? openHelpWithWarning(base) : toggleHelp(base);
+          expect(!paused.helpWarning || paused.help).toBe(true);
           const before = JSON.stringify(paused);
           let s = paused;
           for (const [input, dt] of frozenSeq) {
@@ -493,7 +501,11 @@ describe("step — Property 25: help pause freezes the simulation (Validates: Re
 describe("step — Property 26: toggling help twice is identity (Validates: Requirements 30.9)", () => {
   it("toggleHelp(toggleHelp(s)) is deep-equal to s", () => {
     fc.assert(
-      fc.property(reachableArb, (s) => {
+      // States showing the Help_Warning are excluded: closing clears it
+      // (Requirement 49.9, Property 40). Every other reachable state, paused
+      // or not, round-trips; `helpWarning ⇒ help` holds for all of them.
+      fc.property(reachableArb.filter((s) => !s.helpWarning), (s) => {
+        expect(!s.helpWarning || s.help).toBe(true);
         expect(toggleHelp(toggleHelp(s))).toEqual(s);
       }),
       { numRuns: 150 },
@@ -523,6 +535,64 @@ describe("step — Property 26: toggling help twice is identity (Validates: Requ
           const resumed = step(p, close, resumeDt);
           expect(resumed.events[0]).toEqual({ kind: "helpToggle", open: false });
           expect(resumed.state).toEqual(step(s, resumeInput, resumeDt).state);
+        },
+      ),
+      { numRuns: 150 },
+    );
+  });
+});
+
+describe("step — Property 40: help with warning opens the pause and closes cleanly (Validates: Requirements 49.7, 49.9)", () => {
+  it("openHelpWarning on a closed page sets help and helpWarning and changes nothing else", () => {
+    fc.assert(
+      fc.property(reachableArb.filter((s) => !s.help), noToggleInputArb, dtArb, (s, input, dt) => {
+        const r = step(s, { ...input, openHelpWarning: true }, dt);
+        expect(r.events).toEqual([{ kind: "helpToggle", open: true }]);
+        expect(r.state.help).toBe(true);
+        expect(r.state.helpWarning).toBe(true);
+        // Every other field (score, lives, positions, timers, rng, time) is unchanged.
+        expect({ ...r.state, help: s.help, helpWarning: s.helpWarning }).toEqual(s);
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it("closing help always clears the warning; a frozen page ignores the edge", () => {
+    fc.assert(
+      fc.property(
+        reachableArb,
+        fc.boolean(),
+        fc.array(fc.tuple(noToggleInputArb, dtArb), { maxLength: 20 }),
+        fc.constantFrom<"toggle" | "escape">("toggle", "escape"),
+        dtArb,
+        (base, warn, frozenSeq, how, dt) => {
+          let p = base.help ? base : warn ? openHelpWithWarning(base) : toggleHelp(base);
+          for (const [input, d] of frozenSeq) p = step(p, { ...input, openHelpWarning: true }, d).state;
+          expect(p.help).toBe(true);
+          const close = how === "toggle" ? { toggleHelp: true } : { closeHelp: true };
+          const r = step(p, { ...idleInput(), ...close }, dt);
+          expect(r.events[0]).toEqual({ kind: "helpToggle", open: false });
+          expect(r.state.help).toBe(false);
+          expect(r.state.helpWarning).toBe(false);
+          expect(toggleHelp(p).helpWarning).toBe(false);
+        },
+      ),
+      { numRuns: 150 },
+    );
+  });
+
+  it("helpWarning ⇒ help holds after every step", () => {
+    fc.assert(
+      fc.property(
+        seedArb,
+        fc.constantFrom<"attract" | StartKind>("attract", "play", "initials", "lastLife"),
+        fc.array(fc.tuple(inputArb, dtArb), { minLength: 1, maxLength: 80 }),
+        (seed, from, seq) => {
+          let s = from === "attract" ? createInitialState(12340, seed) : freshStart(seed, from);
+          for (const [input, dt] of seq) {
+            s = step(s, input, dt).state;
+            expect(!s.helpWarning || s.help).toBe(true);
+          }
         },
       ),
       { numRuns: 150 },

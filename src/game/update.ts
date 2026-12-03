@@ -42,7 +42,7 @@ import { updatePower } from "./power";
 import { buildFormation } from "./waves";
 import { waveClearBonus } from "./scoring";
 import { createInitialState } from "./state";
-import { helpRequested, toggleHelp } from "./help";
+import { helpRequested, openHelpWithWarning, toggleHelp } from "./help";
 import { HISCORE, SHIFT_INTRO } from "../atmosphere/config";
 import {
   createInitialsState,
@@ -167,6 +167,7 @@ function cloneState(state: GameState): GameState {
     rng: cloneRng(state.rng),
     time: state.time,
     help: state.help,
+    helpWarning: state.helpWarning,
     nightWindow: state.nightWindow,
     shiftIntroT: state.shiftIntroT,
     hiTable: state.hiTable.map(cloneEntry),
@@ -382,7 +383,12 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
   //    returned as-is (no time, timers, spawns, or collisions), so closing help
   //    resumes exactly where it paused. The frame that closes help simulates
   //    normally from the paused state.
-  if (helpRequested(state, input)) {
+  //    The Deterrent_Counter's edge (Requirement 49.7) opens help with the
+  //    warning; it is checked first and ignored while help is already open.
+  if (input.openHelpWarning === true && !state.help) {
+    state = openHelpWithWarning(state);
+    events.push({ kind: "helpToggle", open: true });
+  } else if (helpRequested(state, input)) {
     state = toggleHelp(state);
     events.push({ kind: "helpToggle", open: state.help });
   }

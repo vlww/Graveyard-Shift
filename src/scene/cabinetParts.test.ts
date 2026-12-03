@@ -22,6 +22,8 @@ import {
   pulseOrderFor,
   screenBulge,
   sideCapUV,
+  STICK_WIGGLE,
+  stickWiggle,
 } from "./cabinetParts";
 
 describe("side profile (brief §4)", () => {
@@ -241,5 +243,31 @@ describe("help button (Requirement 30.1)", () => {
     expect(helpEmissive(false, true, 0.6, c)).toBeCloseTo(1.45, 6);
     expect(helpEmissive(false, true, 1.8, c)).toBeCloseTo(0.75, 6);
     expect(Number.isFinite(helpEmissive(false, true, Number.NaN, c))).toBe(true);
+  });
+});
+
+describe("Property 38: joystick wiggle is bounded and settles (Validates: Requirements 49.3)", () => {
+  it("is finite, at most 0.15 rad, and 0 before the click, from 0.4 s on, and for non-finite t", () => {
+    const tArb = fc.oneof(
+      fc.double({ min: -2, max: 2 }),
+      fc.double({ min: 0, max: 0.4, noNaN: true }),
+      fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0.4, -0, 0),
+    );
+    fc.assert(
+      fc.property(tArb, (t) => {
+        const w = stickWiggle(t);
+        expect(Number.isFinite(w)).toBe(true);
+        expect(Math.abs(w)).toBeLessThanOrEqual(0.15);
+        if (!Number.isFinite(t) || t < 0 || t >= 0.4) expect(w).toBe(0);
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it("actually wiggles inside the window and fades toward rest", () => {
+    expect(STICK_WIGGLE.seconds).toBeLessThanOrEqual(0.4);
+    const quarter = 1 / (4 * STICK_WIGGLE.hz);
+    expect(stickWiggle(quarter)).toBeGreaterThan(0.08);
+    expect(Math.abs(stickWiggle(quarter + 2 / STICK_WIGGLE.hz))).toBeLessThan(stickWiggle(quarter));
   });
 });

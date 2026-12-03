@@ -37,6 +37,27 @@ const RED = "#ff6a4a";
 /** Title (Creepster) center and size cap; the size is fitted to `titleMaxWidth`. */
 export const HELP_TITLE = { text: "HOW TO PLAY", y: 25, maxPx: 30, maxWidth: 260 } as const;
 
+/**
+ * Help_Warning (polish brief 3 §4, Requirement 49.7): when help was opened by
+ * clicks on the painted controls, a blinking red Press Start 2P line sits at
+ * the top and the title moves down `titleShift` px to make room. It blinks
+ * `blinkHz` times per second from the render clock (the sim is paused).
+ * 24 cells: 192 px at 8 px, 240 px at 10 px, inside the 296 px limit.
+ */
+export const HELP_WARNING = {
+  text: "PLAY WITH YOUR KEYBOARD!",
+  y: 14,
+  color: "#ff2a2a",
+  titleShift: 8,
+  blinkHz: 2,
+} as const;
+
+/** True while the warning is in the visible half of its blink at render clock `clock` (s). */
+export function helpWarningVisible(clock: number): boolean {
+  if (!Number.isFinite(clock)) return true;
+  return Math.floor(clock * HELP_WARNING.blinkHz * 2) % 2 === 0;
+}
+
 /** The point-table block (sprites + "= nnn PTS"): first row center and pitch. */
 export const HELP_POINT_TABLE = { y0: 79, rowH: 15 } as const;
 

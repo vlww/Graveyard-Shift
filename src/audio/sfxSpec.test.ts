@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { GameEvent } from "../game/types";
-import { MASTER, SOUNDS, noteFreq, soundDuration, soundForEvent, type ToneVoice } from "./sfxSpec";
+import { DENIED, MASTER, SOUNDS, noteFreq, soundDuration, soundForEvent, type ToneVoice } from "./sfxSpec";
 
 const ALL_KINDS: GameEvent["kind"][] = [
   "coin", "shoot", "kill", "skullHit", "playerHit", "waveStart", "gameOver", "explosionFlash", "helpToggle",
@@ -127,5 +127,21 @@ describe("sound shapes (brief §11)", () => {
     for (const v of t) expect(v.freq).toBeLessThan(200);
     expect(soundDuration("shiftTone")).toBeGreaterThan(2);
     expect(soundDuration("shiftTone")).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("DENIED buzz (Requirement 49.4)", () => {
+  it("is short, low, and at a finite modest gain", () => {
+    expect(DENIED.seconds).toBeGreaterThan(0);
+    expect(DENIED.seconds).toBeLessThanOrEqual(0.25);
+    expect(DENIED.freqs.length).toBeGreaterThan(0);
+    for (const f of DENIED.freqs) {
+      expect(f).toBeGreaterThan(40);
+      expect(f).toBeLessThan(200);
+    }
+    expect(DENIED.lowpassHz).toBeLessThanOrEqual(1000);
+    expect(Number.isFinite(DENIED.gain)).toBe(true);
+    expect(DENIED.gain).toBeGreaterThan(0);
+    expect(DENIED.gain).toBeLessThanOrEqual(0.3);
   });
 });

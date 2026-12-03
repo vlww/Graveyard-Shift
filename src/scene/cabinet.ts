@@ -113,6 +113,8 @@ export interface CabinetOptions {
 export interface ButtonRef {
   /** The cap mesh; it moves down when pressed. */
   mesh: THREE.Mesh;
+  /** The black bezel ring around the cap (static). */
+  ring: THREE.Mesh;
   material: THREE.MeshPhysicalMaterial;
   /** Cap rest height in panel-local y. */
   restY: number;
@@ -150,6 +152,24 @@ export interface CabinetFrame {
   helpOpen?: boolean;
   /** Help-button press travel in [0, 1] (1 = pressed the full 3 mm). Hero only. */
   helpPress?: number;
+  /**
+   * Extra joystick tilt in rad from a click on the painted stick
+   * (`stickWiggle`, Requirement 49.3), added after `joystick`. Default 0.
+   */
+  stickWiggle?: number;
+  /**
+   * FIRE press travel in [0, 1] from a click on the button (Requirement 49.2);
+   * moves the cap down without lighting it. Default 0.
+   */
+  firePress?: number;
+}
+
+/** Raycast targets for the hero's painted controls (Requirement 49.1). */
+export interface ControlTargets {
+  /** Joystick ball, shaft, and base disc. */
+  stick: THREE.Object3D[];
+  /** FIRE cap and its bezel ring. */
+  fire: THREE.Object3D[];
 }
 
 /** The amber "?" help button (hero fire-only panel only, Requirement 30.1). */
@@ -186,6 +206,8 @@ export interface Cabinet {
   fireButton: ButtonRef;
   /** The amber "?" help button; null on dead machines and three-button panels. */
   helpButton: HelpButtonRef | null;
+  /** Click targets for the joystick and FIRE button; hero only (null on dead machines). */
+  controlTargets: ControlTargets | null;
   coinSlots: CoinSlots;
   /** World-space screen normal from the bezel group's world matrix, normalized. */
   screenNormalWorld(target?: THREE.Vector3): THREE.Vector3;
@@ -876,7 +898,7 @@ function makeButton(
   const restY = top + capH / 2 + (start ? 0.001 : 0.002);
   cap.position.set(x, restY, z);
   parent.add(cap);
-  return { mesh: cap, material, restY, baseEmissive };
+  return { mesh: cap, ring, material, restY, baseEmissive };
 }
 
 export function buildCabinet(opts: CabinetOptions): Cabinet {
@@ -1131,6 +1153,9 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
     firePressed = pressed;
     fireButton.mesh.position.y = fireButton.restY - (pressed ? FIRE_PRESS_DEPTH : 0);
   };
+  const controlTargets: ControlTargets | null = hero
+    ? { stick: [ball, shaft, stickBase], fire: [fireButton.mesh, fireButton.ring] }
+    : null;
 
   const screenNormalWorld = (target = new THREE.Vector3()): THREE.Vector3 => {
     bezelGroup.updateWorldMatrix(true, false);
@@ -1145,6 +1170,13 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
     const power = Number.isFinite(f.power) ? Math.max(0, Math.min(1, f.power)) : 1;
     setJoystick(f.joystick);
     setFirePressed(f.firePressed);
+    // Click reactions on the painted controls (Requirement 49.2-49.3).
+    const wiggle = f.stickWiggle;
+    if (wiggle !== undefined && Number.isFinite(wiggle) && wiggle !== 0) joystick.rotation.z += wiggle;
+    const fp = f.firePress;
+    if (!firePressed && fp !== undefined && Number.isFinite(fp) && fp > 0) {
+      fireButton.mesh.position.y = fireButton.restY - FIRE_PRESS_DEPTH * Math.min(1, fp);
+    }
     // The hero marquee's emissive is owned by ScreenLights (screenLight.ts),
     // which applies flicker x power to the face and its light together.
     if (!hero) {
@@ -1184,6 +1216,7 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
     buttons,
     fireButton,
     helpButton,
+    controlTargets,
     coinSlots: {
       materials: coinMaterials,
       light: coinLight,

@@ -207,6 +207,12 @@ export interface GameState {
    */
   help: boolean;
   /**
+   * Help_Warning (polish brief 3 §4, Requirement 49.7, 49.9): help was opened
+   * by the Deterrent_Counter, so the page shows a blinking red "PLAY WITH YOUR
+   * KEYBOARD!". Invariant: `helpWarning` implies `help`; closing help clears it.
+   */
+  helpWarning: boolean;
+  /**
    * Night window (feature brief 2 §5, Requirement 35.6), set by the main loop
    * from `src/atmosphere/nightWindow.ts` (the sim never reads the clock). A
    * game whose first wave starts while this is true shows the
@@ -286,6 +292,11 @@ export interface InputCommand {
   toggleHelp: boolean;
   /** Edge: Escape. Closes help when it is open; ignored otherwise. */
   closeHelp: boolean;
+  /**
+   * Edge from the Deterrent_Counter (Requirement 49.7): open help with the
+   * Help_Warning set. Ignored while help is already open.
+   */
+  openHelpWarning: boolean;
   /**
    * Edges for the initials entry (Requirement 36.9), produced in every phase
    * but read by the sim only while `phase === "initials"`, so they never

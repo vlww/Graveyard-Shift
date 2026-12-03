@@ -195,6 +195,38 @@ describe("createKeyboardMouse", () => {
     expect(src.help.hover).toBe(false);
     src.dispose();
   });
+
+  it("a mouse click on the painted controls reacts but never coins, moves, or fires (Requirement 49.5)", () => {
+    const t = new EventTarget();
+    const src = createKeyboardMouse(t);
+    // Joystick on the left third, FIRE on the right third.
+    src.help.control = (ndc) => (ndc.x < -0.33 ? "stick" : ndc.x > 0.33 ? "fire" : null);
+    const hits: string[] = [];
+    src.help.onControl = (hit) => hits.push(hit);
+    const w = (globalThis as { innerWidth?: number }).innerWidth ?? 1;
+    const h = (globalThis as { innerHeight?: number }).innerHeight ?? 1;
+    for (const x of [0, w]) {
+      fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "mouse", clientX: x, clientY: h / 2 });
+      const c = src.poll();
+      expect(c.insertCoin).toBe(false);
+      expect(c.fire).toBe(false);
+      expect(c.moveLeft || c.moveRight).toBe(false);
+      expect(c.openHelpWarning).toBe(false);
+    }
+    expect(hits).toEqual(["stick", "fire"]);
+    // A miss still coins; a touch on a control keeps tap-to-coin.
+    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "mouse", clientX: w / 2, clientY: h / 2 });
+    expect(src.poll().insertCoin).toBe(true);
+    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "touch", clientX: 0, clientY: h / 2 });
+    expect(src.poll().insertCoin).toBe(true);
+    expect(hits).toEqual(["stick", "fire"]);
+    // Hover over a control.
+    fire(t, "pointermove", { pointerType: "mouse", clientX: 0, clientY: h / 2 });
+    expect(src.help.controlHover).toBe(true);
+    fire(t, "pointermove", { pointerType: "mouse", clientX: w / 2, clientY: h / 2 });
+    expect(src.help.controlHover).toBe(false);
+    src.dispose();
+  });
 });
 
 describe("initials-entry edges (Requirement 36.9)", () => {

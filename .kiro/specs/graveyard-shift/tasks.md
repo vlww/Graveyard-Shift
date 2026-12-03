@@ -604,7 +604,7 @@ slogan, which are now intentionally gone.
   - [ ] 38.3 Checkpoint - no HTML chrome
     - Run `npx vitest run` and `npm run build`; confirm in both camera views that no top-left label or bottom-right hint shows, against `docs/reference/01-attract-row.png` and `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
 
-- [-] 39. Control panel layout and bezel (brief §3)
+- [x] 39. Control panel layout and bezel (brief §3)
   - [ ] 39.1 Update the panel constants and clearance helpers
     - In `src/scene/cabinetParts.ts` set `HELP_BUTTON` to `(0.25, −0.055)`, `PANEL_FIRE_ONLY.fireX` to 0.035, add `PANEL_STRIPES` with the fire-only `heroShiftU`, `stripeXAt`, and `panelClearances`; make `pulseOrderFor("fire-only")` return `["green"]`
     - _Requirements: 47.2, 47.3, 47.4, 47.5, 47.6, 47.8, 47.9_
@@ -623,7 +623,7 @@ slogan, which are now intentionally gone.
   - [ ] 39.6 Checkpoint - panel from both camera views
     - Run `npx vitest run` and `npm run build`; screenshot the panel in the Play_View and the Wide_View and confirm nothing overlaps or touches, the HELP label has at least 1 cm of panel before the nearest stripe, and the bezel shows only its frame lines; compare against `docs/reference/02-play-night1-ghosts.png`, `docs/reference/03-play-night1-bats.png`, and `docs/reference/01-attract-row.png`; commit the section; ask the user if it does not match
 
-- [ ] 40. Clicking the joystick and FIRE button (brief §4)
+- [-] 40. Clicking the joystick and FIRE button (brief §4)
   - [ ] 40.1 Add the pure deterrent counter and the wiggle curve
     - Create `src/input/deterrent.ts` (`DETERRENT`, `createDeterrent`, `registerClick` per the design pseudocode); add `STICK_WIGGLE` and `stickWiggle` to `src/scene/cabinetParts.ts`
     - _Requirements: 49.3, 49.6, 49.8_

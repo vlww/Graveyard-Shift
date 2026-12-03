@@ -83,6 +83,7 @@ export function createCommand(): InputCommand {
     toggleCamera: false,
     toggleHelp: false,
     closeHelp: false,
+    openHelpWarning: false,
     cycleUp: false,
     cycleDown: false,
     slotLeft: false,
@@ -144,6 +145,8 @@ export function consumeEdges(state: KeyState, out: InputCommand): InputCommand {
   out.toggleCamera = state.cameraEdge;
   out.toggleHelp = state.helpEdge;
   out.closeHelp = state.closeHelpEdge;
+  // Set by main.ts from the Deterrent_Counter after the poll; never from keys.
+  out.openHelpWarning = false;
   out.cycleUp = state.cycleUpEdge;
   out.cycleDown = state.cycleDownEdge;
   out.slotLeft = state.slotLeftEdge;

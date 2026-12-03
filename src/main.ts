@@ -43,7 +43,8 @@ import { TITLE, getReduceFlashing, onReduceFlashingChange, setReduceFlashing } f
 import { createTitleScreen, type TitleScreen } from "./title";
 import { displayPower } from "./atmosphere/flashing";
 import { HELP } from "./atmosphere/config";
-import { SCREEN, helpPressAmount } from "./scene/cabinetParts";
+import { FIRE_CLICK_SECONDS, SCREEN, helpPressAmount, stickWiggle } from "./scene/cabinetParts";
+import { createDeterrent, registerClick } from "./input/deterrent";
 import { simDt } from "./game/help";
 import { createCreepState, stepCreep, type CreepInputs } from "./atmosphere/creep";
 import { TENDRIL_SHADER } from "./atmosphere/config";
@@ -364,6 +365,8 @@ const heroFrame: CabinetFrame = {
   helpHover: false,
   helpOpen: false,
   helpPress: 0,
+  stickWiggle: 0,
+  firePress: 0,
 };
 /** Rendered-frame counter (drives the every-2nd-frame screen sampling). */
 let frameNo = 0;
@@ -400,6 +403,49 @@ if (hero) {
       return helpHits.length > 0;
     };
   }
+}
+
+// -- Painted controls (polish brief 3 §4, Requirement 49) ----------------------
+//
+// In the Play_View outside attract, a mouse/pen click on the hero joystick
+// (ball, shaft, base) or FIRE (cap, ring) presses or wiggles it, buzzes, and
+// feeds the Deterrent_Counter; the input layer then latches nothing, so the
+// click never coins, moves, or fires. The third counted click within 8 s opens
+// How to Play with the Help_Warning (`cmd.openHelpWarning` on the next step).
+// The raycast reuses the help button's Raycaster / Vector2 / hit array.
+/** True while clicks on the painted controls are handled (set each frame). */
+let controlsEnabled = false;
+const deterrent = createDeterrent();
+/** Wall-clock seconds since the last joystick / FIRE click (drive the wiggle and press). */
+let stickClickT = Number.POSITIVE_INFINITY;
+let fireClickT = Number.POSITIVE_INFINITY;
+/** The Deterrent_Counter signaled; the next sim step opens help with the warning. */
+let deterrentPending = false;
+const controlTargets = hero ? (hero as Cabinet).controlTargets : null;
+if (controlTargets) {
+  /** Nearest hit distance against `targets`, or +Infinity. Reuses `helpHits`. */
+  const nearest = (targets: THREE.Object3D[]): number => {
+    helpHits.length = 0;
+    helpRay.intersectObjects(targets, false, helpHits);
+    return helpHits.length > 0 ? helpHits[0]!.distance : Number.POSITIVE_INFINITY;
+  };
+  input.help.control = (ndc) => {
+    if (!controlsEnabled) return null;
+    helpNdc.set(ndc.x, ndc.y);
+    helpRay.setFromCamera(helpNdc, rig.camera);
+    const ds = nearest(controlTargets.stick);
+    const df = nearest(controlTargets.fire);
+    helpHits.length = 0;
+    if (ds === Number.POSITIVE_INFINITY && df === Number.POSITIVE_INFINITY) return null;
+    return ds <= df ? "stick" : "fire";
+  };
+  input.help.onControl = (hit) => {
+    if (hit === "stick") stickClickT = 0;
+    else fireClickT = 0;
+    audio.denied();
+    // Held at zero while help is open (Requirement 49.8).
+    if (registerClick(deterrent, performance.now() / 1000, state.help)) deterrentPending = true;
+  };
 }
 /** Seconds since the last help press (wall clock); drives the 3 mm press. */
 let helpPressT = Number.POSITIVE_INFINITY;
@@ -501,6 +547,19 @@ if (import.meta.env.DEV) {
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   };
   gs.helpHover = (): boolean => input.help.hover;
+  /** Client-space centers of the hero joystick ball and FIRE cap (deterrent checks). */
+  const clientOf = (o: THREE.Object3D | undefined): { x: number; y: number } | null => {
+    if (!o) return null;
+    const v = new THREE.Vector3();
+    o.getWorldPosition(v).project(rig.camera);
+    return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+  };
+  gs.joystickClient = () => clientOf(hero?.controlTargets?.stick[0]);
+  gs.fireClient = () => clientOf(hero?.controlTargets?.fire[0]);
+  gs.controlHover = (): boolean => input.help.controlHover;
+  /** The 320x240 game canvas (pixel checks of what the CRT shows). */
+  gs.gameCanvas = r2d.canvas;
+  gs.cursor = (): string => document.body.style.cursor;
   /** `__gs.forceTwitch(i, hold?)`: twitch dead joystick i now (hold = stay tilted until __gs.atmosphere.release()). */
   gs.forceTwitch = (i: unknown, hold?: unknown): void => {
     if (typeof i === "number") atmosphere?.forceTwitch(i, hold === true);
@@ -734,10 +793,18 @@ function frame(now: number): void {
     cmd.closeHelp = false;
   }
   helpEnabled = !title || title.done;
+  controlsEnabled =
+    helpEnabled && rig.view === "play" && state.phase !== "attract" && state.phase !== "coinInserted";
   const hoverHelp = helpEnabled && input.help.hover;
-  if (hoverHelp !== helpCursor) {
-    helpCursor = hoverHelp;
-    document.body.style.cursor = hoverHelp ? "pointer" : "";
+  const hoverControl = controlsEnabled && input.help.controlHover;
+  const pointerCursor = hoverHelp || hoverControl;
+  if (pointerCursor !== helpCursor) {
+    helpCursor = pointerCursor;
+    document.body.style.cursor = pointerCursor ? "pointer" : "";
+  }
+  if (deterrentPending) {
+    deterrentPending = false;
+    if (controlsEnabled) cmd.openHelpWarning = true;
   }
   if (cmd.toggleCamera) rig.toggleView();
 
@@ -781,6 +848,8 @@ function frame(now: number): void {
     else if (ev.kind === "hiscoreEntered") onHiscoreEntered(ev.table, ev.rank);
   }
   helpPressT += Math.min(Math.max(0, rawDt), 0.25);
+  stickClickT += Math.min(Math.max(0, rawDt), 0.25);
+  fireClickT += Math.min(Math.max(0, rawDt), 0.25);
   // The note's handwritten reveal runs on wall-clock time (~30 redraws in 1 s).
   note?.update(Math.min(Math.max(0, rawDt), 0.1));
   if (debugHit) onPlayerHit();
@@ -796,7 +865,7 @@ function frame(now: number): void {
   }
   const attractUi = phase === "attract" || phase === "coinInserted";
 
-  r2d.draw(state);
+  r2d.draw(state, now / 1000);
   gameTex.needsUpdate = true;
 
   if (sr) {
@@ -891,6 +960,8 @@ function frame(now: number): void {
       heroFrame.helpHover = hoverHelp;
       heroFrame.helpOpen = helpOpen;
       heroFrame.helpPress = helpPressAmount(helpPressT, HELP.pressSeconds, HELP.pressDownShare);
+      heroFrame.stickWiggle = stickWiggle(stickClickT);
+      heroFrame.firePress = helpPressAmount(fireClickT, FIRE_CLICK_SECONDS, HELP.pressDownShare);
       hero.setFrame(heroFrame);
     }
     atmosphere?.update(dt, time);

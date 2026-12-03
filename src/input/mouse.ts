@@ -16,8 +16,18 @@
 // (`HelpPointer.test`, a raycast against the 3D help button in NDC). A primary
 // pointerdown over the button latches a help-toggle edge INSTEAD of a coin; a
 // pointermove updates `HelpPointer.hover` (the scene shows a pointer cursor).
+//
+// Painted-controls gate (polish brief 3 §4, Requirement 49): the scene also
+// registers `HelpPointer.control`, a raycast against the hero joystick and
+// FIRE button that returns null outside the Play_View or in attract. A mouse
+// or pen pointerdown on a control calls `onControl` (press, buzz, deterrent)
+// and latches NOTHING, so the click never inserts a coin, moves, or fires.
+// Touch keeps tap-to-coin. `controlHover` drives the pointer cursor.
 import type { Vec2 } from "../game/types";
 import { requestCoin, requestHelp, type KeyState } from "./keymap";
+
+/** Which painted control a pointer is over. */
+export type ControlHit = "stick" | "fire" | null;
 
 /** Shared help-button hit-test slot (set by the scene once the button exists). */
 export interface HelpPointer {
@@ -25,10 +35,16 @@ export interface HelpPointer {
   test: ((ndc: Vec2) => boolean) | null;
   /** Last pointermove result (mouse/pen only). */
   hover: boolean;
+  /** NDC -> the painted control under the pointer, or null (also when clicks on them are off). */
+  control: ((ndc: Vec2) => ControlHit) | null;
+  /** Last pointermove result for `control` (mouse/pen only). */
+  controlHover: boolean;
+  /** Called on a mouse/pen primary press over a control (instead of a coin). */
+  onControl: ((hit: "stick" | "fire") => void) | null;
 }
 
 export function createHelpPointer(): HelpPointer {
-  return { test: null, hover: false };
+  return { test: null, hover: false, control: null, controlHover: false, onControl: null };
 }
 
 /** True when the pointer at client (x, y) is over the help button. Writes `scratch`. */
@@ -99,15 +115,30 @@ export function attachMouse(
     const p = e as unknown as PointerLike;
     if (p.pointerType === "touch") return;
     normalizePointer(p.clientX, p.clientY, w, h, pos);
-    if (help) help.hover = !isUiTarget(p.target) && help.test !== null && help.test(pos);
+    if (help) {
+      const ui = isUiTarget(p.target);
+      help.hover = !ui && help.test !== null && help.test(pos);
+      help.controlHover = !ui && !help.hover && help.control !== null && help.control(pos) !== null;
+    }
   };
   const onDown = (e: Event): void => {
     const p = e as unknown as PointerLike;
     if (p.button !== 0 || p.isPrimary === false) return;
     if (isUiTarget(p.target)) return;
     // Over the help button: toggle help, never insert a coin.
-    if (overHelp(help, p.clientX, p.clientY, scratch)) requestHelp(state);
-    else requestCoin(state);
+    if (overHelp(help, p.clientX, p.clientY, scratch)) {
+      requestHelp(state);
+      return;
+    }
+    // Over the joystick or FIRE (mouse/pen): react, never insert a coin.
+    if (help && help.control && p.pointerType !== "touch") {
+      const hit = help.control(normalizePointer(p.clientX, p.clientY, w, h, scratch));
+      if (hit !== null) {
+        help.onControl?.(hit);
+        return;
+      }
+    }
+    requestCoin(state);
   };
   const win = typeof window !== "undefined" ? window : undefined;
 

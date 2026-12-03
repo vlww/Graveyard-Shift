@@ -34,6 +34,8 @@ import {
   HELP_POINT_TABLE,
   HELP_ROWS,
   HELP_TITLE,
+  HELP_WARNING,
+  helpWarningVisible,
   rowCells,
   type HelpSegment,
 } from "./helpPage";
@@ -43,7 +45,12 @@ import {
 export interface Renderer2D {
   readonly canvas: HTMLCanvasElement; // 320x240
   readonly ctx: CanvasRenderingContext2D;
-  draw(state: GameState): void;
+  /**
+   * Draw one frame. `clock` is a render clock in seconds (wall time) for
+   * effects that must animate while the sim is paused, e.g. the Help_Warning
+   * blink (Requirement 49.7). Defaults to 0.
+   */
+  draw(state: GameState, clock?: number): void;
   /**
    * Poke a brief, faint warm full-screen flash. The main loop calls this when
    * it sees an `explosionFlash` event from the sim, since this layer only
@@ -247,7 +254,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
   // gradient per object per frame was the main per-frame garbage here).
   const fx = createFxSprites();
 
-  function draw(state: GameState): void {
+  function draw(state: GameState, clock = 0): void {
     // Advance the renderer-local flash decay from the sim-time delta. First
     // frame seeds `lastTime`; thereafter the kill flash fades to 0 within
     // 0.15 s of a poke (killFlash.ts). Clamp dt so a tab-restore gap can't produce a huge
@@ -315,7 +322,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     //     frozen; the paused frame stays faintly visible behind the page. The
     //     flash overlays are skipped (their levels hold and resume on close).
     if (state.help) {
-      if (fontsLoaded) drawHelpPage(ctx, spriteCache);
+      if (fontsLoaded) drawHelpPage(ctx, spriteCache, state.helpWarning, clock);
       return;
     }
 
@@ -610,7 +617,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
 
   // -- HOW TO PLAY (help page) -----------------------------------------------
   let helpTitleSize = 0;
-  function drawHelpPage(c: CanvasRenderingContext2D, cache: SpriteCache): void {
+  function drawHelpPage(c: CanvasRenderingContext2D, cache: SpriteCache, warning: boolean, clock: number): void {
     // Dim the frozen frame so the page reads, but keep the sky's color so the
     // CRT still lights the room.
     c.save();
@@ -625,7 +632,19 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     if (helpTitleSize === 0) {
       helpTitleSize = fitText(measurer, HELP_TITLE.text, HELP_TITLE.maxWidth, TITLE_FONT_FAMILY, HELP_TITLE.maxPx);
     }
-    drawTitleWord(c, HELP_TITLE.text, SCREEN_W / 2, HELP_TITLE.y, helpTitleSize);
+    drawTitleWord(c, HELP_TITLE.text, SCREEN_W / 2, HELP_TITLE.y + (warning ? HELP_WARNING.titleShift : 0), helpTitleSize);
+    // "PLAY WITH YOUR KEYBOARD!" above the title, blinking on the render clock.
+    if (warning && helpWarningVisible(clock)) {
+      c.save();
+      c.font = HUD_FONT;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = HELP_WARNING.color;
+      c.shadowColor = HELP_WARNING.color;
+      c.shadowBlur = 4;
+      c.fillText(HELP_WARNING.text, SCREEN_W / 2, HELP_WARNING.y);
+      c.restore();
+    }
 
     drawPointTable(c, cache, HELP_POINT_TABLE.y0, HELP_POINT_TABLE.rowH);
 

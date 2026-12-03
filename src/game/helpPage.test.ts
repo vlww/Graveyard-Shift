@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HELP_CELL, HELP_GLYPHS, HELP_MAX_WIDTH, HELP_POINT_TABLE, HELP_ROWS, HELP_TITLE, rowCells, rowText } from "./helpPage";
+import { HELP_WARNING, helpWarningVisible, HELP_CELL, HELP_GLYPHS, HELP_MAX_WIDTH, HELP_POINT_TABLE, HELP_ROWS, HELP_TITLE, rowCells, rowText } from "./helpPage";
 
 describe("HOW TO PLAY page (Requirement 30.5)", () => {
   it("carries the brief's lines, in order", () => {
@@ -37,5 +37,26 @@ describe("HOW TO PLAY page (Requirement 30.5)", () => {
     for (const row of HELP_ROWS) {
       for (const seg of row.segments) if ("text" in seg) expect(seg.text).toMatch(/^[\x20-\x7e]*$/);
     }
+  });
+});
+
+describe("Help_Warning (Requirement 49.7)", () => {
+  it("reads PLAY WITH YOUR KEYBOARD! in ASCII and fits 296 px at the 8 and 10 px cells", () => {
+    expect(HELP_WARNING.text).toBe("PLAY WITH YOUR KEYBOARD!");
+    expect(HELP_WARNING.text).toMatch(/^[\x20-\x7e]*$/);
+    expect(HELP_WARNING.text.length * HELP_CELL).toBeLessThanOrEqual(296);
+    expect(HELP_WARNING.text.length * 10).toBeLessThanOrEqual(296);
+  });
+  it("sits above the shifted title and clear of the first row", () => {
+    const titleY = HELP_TITLE.y + HELP_WARNING.titleShift;
+    expect(HELP_WARNING.y + HELP_CELL / 2).toBeLessThanOrEqual(titleY - HELP_TITLE.maxPx / 2 + 4);
+    expect(HELP_WARNING.y - HELP_CELL / 2).toBeGreaterThanOrEqual(8);
+    expect(titleY + HELP_TITLE.maxPx / 2).toBeLessThan(Math.min(...HELP_ROWS.map((r) => r.y)) - 4);
+  });
+  it("blinks on the render clock", () => {
+    expect(helpWarningVisible(0)).toBe(true);
+    expect(helpWarningVisible(0.3)).toBe(false);
+    expect(helpWarningVisible(0.5)).toBe(true);
+    expect(helpWarningVisible(Number.NaN)).toBe(true);
   });
 });

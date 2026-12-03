@@ -12,9 +12,21 @@
 
 import type { GameState, InputCommand } from "./types";
 
-/** Flip the help flag. Changes nothing else, so applying it twice is identity. */
+/**
+ * Flip the help flag. Closing also clears the Help_Warning (Requirement 49.9);
+ * opening leaves it false. Nothing else changes, so for every state without
+ * the warning applying it twice is identity.
+ */
 export function toggleHelp(state: GameState): GameState {
-  return { ...state, help: !state.help };
+  return state.help ? { ...state, help: false, helpWarning: false } : { ...state, help: true };
+}
+
+/**
+ * Open help with the Help_Warning set (the Deterrent_Counter fired,
+ * Requirement 49.7). Pauses the sim exactly as `toggleHelp` opening does.
+ */
+export function openHelpWithWarning(state: GameState): GameState {
+  return { ...state, help: true, helpWarning: true };
 }
 
 /**

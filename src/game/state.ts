@@ -71,6 +71,7 @@ export function createInitialState(
     rng: seedRng(seed),
     time: 0,
     help: false,
+    helpWarning: false,
     nightWindow: false,
     shiftIntroT: 0,
     hiTable: hiTable.map((e) => ({ initials: e.initials, score: e.score })),

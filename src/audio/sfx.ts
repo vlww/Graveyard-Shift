@@ -21,6 +21,7 @@ import type { GameEvent } from "../game/types";
 import { createPositional, type Positional } from "./positional";
 import {
   ATTACK,
+  DENIED,
   ENV_FLOOR,
   MASTER,
   SOUNDS,
@@ -35,6 +36,8 @@ export interface AudioEngine {
   start(): void;
   /** Play the sound for a game event (silent events are ignored). */
   play(event: GameEvent): void;
+  /** The short low "denied" buzz for clicks on the painted controls (`DENIED`, Requirement 49.4). */
+  denied(): void;
   /** Connect an external source (e.g. the ambient bed) into the master chain. Returns false before start(). */
   connectAmbient(node: AudioNode): boolean;
   /** Connect a source to the hero speaker's panner (game sounds). Returns false before start(). */
@@ -204,6 +207,37 @@ export function createAudioEngine(
           const v = voices[i]!;
           if (v.type === "tone") tone(c, out, v, t);
           else if (noise) noiseBurst(c, out, noise, v, t);
+        }
+      } catch {
+        // Never let audio break the game loop.
+      }
+    },
+
+    denied(): void {
+      const c = ctx;
+      const out = positional?.heroInput ?? master;
+      if (!c || !out || c.state === "closed") return;
+      try {
+        // Two detuned squares into one lowpass and one envelope; every node
+        // is disconnected when the last oscillator ends.
+        const t0 = c.currentTime;
+        const lp = c.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = DENIED.lowpassHz;
+        const g = c.createGain();
+        envelope(g, t0, DENIED.seconds, DENIED.gain);
+        lp.connect(g);
+        g.connect(out);
+        const n = DENIED.freqs.length;
+        for (let i = 0; i < n; i++) {
+          const osc = c.createOscillator();
+          osc.type = DENIED.type;
+          osc.frequency.setValueAtTime(DENIED.freqs[i]!, t0);
+          osc.connect(lp);
+          if (i === n - 1) disconnectOnEnd(osc, lp, g);
+          else disconnectOnEnd(osc);
+          osc.start(t0);
+          osc.stop(t0 + DENIED.seconds + STOP_PAD);
         }
       } catch {
         // Never let audio break the game loop.

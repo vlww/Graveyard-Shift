@@ -99,6 +99,14 @@
     "37.4 Update the neon-flicker property test": {
       "status": "passed",
       "lastRunTimestamp": 1796273548288
+    },
+    "40.2 Write property tests for the deterrent and the wiggle": {
+      "status": "passed",
+      "lastRunTimestamp": 1796275050155
+    },
+    "40.4 Write property tests for the warning": {
+      "status": "passed",
+      "lastRunTimestamp": 1796275050793
     }
   },
   "executionHistory": {
@@ -1765,6 +1773,18 @@
         "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796274313457
+      },
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796274786077
+      }
+    ],
+    "40. Clicking the joystick and FIRE button (brief §4)": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796274786582
       }
     ]
   }

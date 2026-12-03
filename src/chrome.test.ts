@@ -3,15 +3,16 @@
 // Title_Screen is dismissed, the page holds no visible HTML text. The page is
 // built from index.html's real <body> markup plus the real Title_Screen and
 // loading cover, the only text-bearing DOM the game creates during a normal run.
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_TRANSITION_SECONDS } from "./atmosphere/titleNeon";
 import { createLoadingCover } from "./scene/renderer";
 import { createTitleScreen } from "./title";
+// Read sources through Vite's ?raw imports (as noSlogan.test.ts does) so the
+// test needs no Node APIs or Node type declarations.
+import indexHtml from "../index.html?raw";
+import mainSource from "./main.ts?raw";
 
-const root = resolve(__dirname, "..");
-const read = (p: string): string => readFileSync(resolve(root, p), "utf8");
+const overlayModules = import.meta.glob("./overlay.ts");
 
 /** Text nodes the user could see: not in script/style, not under a hidden element. */
 function visibleText(doc: Document): string[] {
@@ -48,18 +49,18 @@ afterEach(() => {
 
 describe("No on-screen HTML chrome (Requirement 46)", () => {
   it("omits the label, the help marker, src/overlay.ts and their styles (46.1)", () => {
-    expect(existsSync(resolve(root, "src/overlay.ts"))).toBe(false);
-    const html = read("index.html");
+    expect(Object.keys(overlayModules)).toEqual([]);
+    const html = indexHtml;
     expect(html).not.toMatch(/gs-label|gs-help-hint/);
     expect(html).not.toMatch(/Kiroween|H · help/);
-    const main = read("src/main.ts");
+    const main = mainSource;
     expect(main).not.toMatch(/createOverlay|["']\.\/overlay["']/);
   });
 
   it("shows no visible HTML text once the Title_Screen is dismissed (46.2)", () => {
     vi.useFakeTimers();
     // index.html's real body markup (the module script carries no text).
-    const page = new DOMParser().parseFromString(read("index.html"), "text/html");
+    const page = new DOMParser().parseFromString(indexHtml, "text/html");
     document.body.innerHTML = page.body.innerHTML;
     expect(visibleText(document)).toEqual([]);
 

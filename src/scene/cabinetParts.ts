@@ -316,6 +316,26 @@ export function helpEmissive(
 export const JOYSTICK_MAX_TILT = 0.38;
 export const FIRE_PRESS_DEPTH = 0.004;
 
+/**
+ * Joystick wiggle on a click (polish brief 3 §4, Requirement 49.3): a damped
+ * 9 Hz shake of at most 0.12 rad that is back at rest after 0.4 s.
+ */
+export const STICK_WIGGLE = { amplitude: 0.12, hz: 9, seconds: 0.4 } as const;
+/** A click on the FIRE button presses it the full 4 mm and releases it over this time, s (Requirement 49.2). */
+export const FIRE_CLICK_SECONDS = 0.12;
+
+/**
+ * Extra joystick tilt (rad) `t` seconds after a click:
+ * `amplitude * sin(2π hz t) * (1 - t/seconds)^2`, and 0 for `t < 0`,
+ * `t >= seconds`, or non-finite `t`.
+ */
+export function stickWiggle(t: number): number {
+  const W = STICK_WIGGLE;
+  if (!Number.isFinite(t) || t < 0 || t >= W.seconds) return 0;
+  const k = 1 - t / W.seconds;
+  return W.amplitude * Math.sin(2 * Math.PI * W.hz * t) * k * k;
+}
+
 export const BUTTON_COLORS = {
   purple: 0x8a3cff,
   green: 0x2bff9a,

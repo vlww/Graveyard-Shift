@@ -152,6 +152,20 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Voice[]>> = {
   ],
 };
 
+/**
+ * The "denied" buzz for clicks on the painted joystick and FIRE button
+ * (polish brief 3 §4, Requirement 49.4): two detuned low square waves (they
+ * beat at 6 Hz) through a 600 Hz lowpass, 0.18 s. Played by `audio.denied()`,
+ * not by a game event, since the click never reaches the sim.
+ */
+export const DENIED = {
+  freqs: [98, 104],
+  type: "square",
+  lowpassHz: 600,
+  seconds: 0.18,
+  gain: 0.12,
+} as const;
+
 /** Which sound a game event plays; null for silent events (explosionFlash). */
 export function soundForEvent(kind: GameEvent["kind"]): SoundId | null {
   switch (kind) {
