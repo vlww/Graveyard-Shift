@@ -15,7 +15,8 @@
  *   panels in black laminate, so no gaps show from any angle; plus the front
  *   lip and underside panel of the control-panel nose;
  * - marquee, bezel group (bezel, recessed tube, bulged screen), control panel
- *   group (slab, art, joystick, buttons, 1P start), coin door + kick plate.
+ *   group (slab, art, joystick, buttons; 1P start on dead machines, amber "?"
+ *   help button on the hero), coin door + kick plate.
  *
  * Later tasks drive the live parts through `setFrame()` (one call per frame,
  * allocation-free) or the raw handles: joystick tilt ±0.38 rad (task 14), the
@@ -39,11 +40,16 @@ import {
   COIN_DOOR,
   FIRE_PRESS_DEPTH,
   HELP_BUTTON,
+  JOYSTICK_RING,
   LAMINATE,
   MARQUEE,
   MARQUEE_GLOW,
   PANEL,
   PANEL_FIRE_ONLY,
+  PANEL_LABELS,
+  PANEL_STRIPES,
+  PANEL_TEX_H,
+  PANEL_TEX_W,
   SCREEN,
   SIDE_BEVEL,
   SIDE_INNER_X,
@@ -52,10 +58,12 @@ import {
   T_MOLDING,
   attractPulse,
   helpEmissive,
+  helpLabelZ,
   joystickTilt,
   pulseOrderFor,
   screenBulge,
   sideCapUV,
+  stripeUAt,
   type PanelLayout,
 } from "./cabinetParts";
 import { mulberry32 } from "./roomTextures";
@@ -169,8 +177,11 @@ export interface Cabinet {
   joystick: THREE.Object3D;
   /** Panel layout this cabinet was built with. */
   panelLayout: PanelLayout;
-  /** `purple` / `orange` exist only on `"three-button"` panels. */
-  buttons: { green: ButtonRef; start: ButtonRef; purple?: ButtonRef; orange?: ButtonRef };
+  /**
+   * `purple`, `orange`, and the 1P `start` exist only on `"three-button"`
+   * panels (the hero's 1P button was removed, Requirement 47.1).
+   */
+  buttons: { green: ButtonRef; start?: ButtonRef; purple?: ButtonRef; orange?: ButtonRef };
   /** The green fire button (same ref as `buttons.green`). */
   fireButton: ButtonRef;
   /** The amber "?" help button; null on dead machines and three-button panels. */
@@ -210,7 +221,6 @@ export const HERO_SIDE_ART: SideArtColors = {
 
 const TITLE_FONT = '"Creepster", fantasy';
 const PIXEL_FONT = '"Press Start 2P", monospace';
-const SANS_FONT = '"Space Grotesk", sans-serif';
 
 const HERO_BUTTON_EMISSIVE = 0.22;
 const FIRE_LIT_EMISSIVE = 2.4;
@@ -453,7 +463,8 @@ function marqueePainter(text: string, sub: string, c: MarqueeColors): Painter {
 const BEZEL_TEX_W = 1024;
 const BEZEL_TEX_H = Math.round((BEZEL_TEX_W * BEZEL.height) / BEZEL.width);
 
-const bezelPainter: Painter = (ctx, w, h, withText) => {
+/** Bezel art: the orange and purple frame lines only (the slogan line was removed, Requirement 48). */
+const bezelPainter: Painter = (ctx, w, h) => {
   ctx.fillStyle = "#08070b";
   ctx.fillRect(0, 0, w, h);
   const ppm = w / BEZEL.width;
@@ -470,32 +481,7 @@ const bezelPainter: Painter = (ctx, w, h, withText) => {
   ctx.lineWidth = 3;
   roundRectPath(ctx, hx - 30, hy - 30, hw + 60, hh + 60, 20);
   ctx.stroke();
-  if (!withText) return;
-  const bottom = hy + hh + 30;
-  const ty = bottom + (h - bottom) * 0.52;
-  const px = Math.round((h - bottom) * 0.32);
-  ctx.font = `600 ${px}px ${SANS_FONT}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  const parts: ReadonlyArray<[string, string]> = [
-    ["ONE COIN", "#6466ff"],
-    ["  ·  ", "#8a3cff"],
-    ["THREE LIVES", "#5250d8"],
-    ["  ·  ", "#8a3cff"],
-    ["NO ESCAPE", "#4a3fb8"],
-  ];
-  let total = 0;
-  for (const [t] of parts) total += ctx.measureText(t).width;
-  let x = (w - total) / 2;
-  for (const [t, col] of parts) {
-    ctx.fillStyle = col;
-    ctx.fillText(t, x, ty);
-    x += ctx.measureText(t).width;
-  }
 };
-
-const PANEL_TEX_W = 1024;
-const PANEL_TEX_H = Math.round((PANEL_TEX_W * PANEL.depth) / PANEL.width);
 
 const panelPainter = (layout: PanelLayout): Painter => (ctx, w, h, withText) => {
   // Canvas left = -X, canvas top = back edge (toward the screen).
@@ -506,41 +492,44 @@ const panelPainter = (layout: PanelLayout): Painter => (ctx, w, h, withText) => 
   ctx.fillRect(0, 0, w, h);
   const ux = (x: number): number => ((x + PANEL.width / 2) / PANEL.width) * w;
   const vz = (z: number): number => ((z + PANEL.depth / 2) / PANEL.depth) * h;
-  // Orange stripes on the right, rising toward the back.
+  // Orange stripes on the right, rising toward the back (shifted left with
+  // FIRE on the hero, Requirement 47.4).
+  const st = PANEL_STRIPES;
   ctx.strokeStyle = "#ff6a1a";
-  ctx.lineWidth = w * 0.017;
-  for (let i = 0; i < 3; i++) {
-    const u0 = 0.695 + i * 0.035;
+  ctx.lineWidth = w * st.widthU;
+  for (let i = 0; i < st.count; i++) {
     ctx.beginPath();
-    ctx.moveTo((u0 - 0.004) * w, h * 1.04);
-    ctx.lineTo((u0 + 0.094) * w, -h * 0.04);
+    ctx.moveTo(stripeUAt(i, st.vFront, layout) * w, h * st.vFront);
+    ctx.lineTo(stripeUAt(i, st.vBack, layout) * w, h * st.vBack);
     ctx.stroke();
   }
   // Mint ring around the joystick.
   ctx.strokeStyle = "rgba(158,255,201,0.55)";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = JOYSTICK_RING.stroke * (w / PANEL.width);
   ctx.beginPath();
-  ctx.arc(ux(PANEL.joystickX), vz(PANEL.rowZ), 0.046 * (w / PANEL.width), 0, Math.PI * 2);
+  ctx.arc(ux(PANEL.joystickX), vz(PANEL.rowZ), JOYSTICK_RING.radius * (w / PANEL.width), 0, Math.PI * 2);
   ctx.stroke();
   addGrain(ctx, w, h, 0x9a7e, 5);
   if (!withText) return;
-  const px = Math.round(h * 0.075);
+  const px = Math.round(h * PANEL_LABELS.fontFrac);
   ctx.font = `${px}px ${PIXEL_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#a77cff";
   // Labels sit just in front of the ring / button row (refs 02, 03).
-  ctx.fillText("MOVE", ux(PANEL.joystickX), vz(0.05));
+  ctx.fillText("MOVE", ux(PANEL.joystickX), vz(PANEL_LABELS.moveZ));
   // Fire-only: FIRE under the single button; nothing where purple/orange were.
   const fireX = layout === "fire-only" ? PANEL_FIRE_ONLY.fireX : PANEL.buttonXs[1];
-  ctx.fillText("FIRE", ux(fireX), vz(0.057));
-  ctx.fillStyle = "#8f63ff";
-  ctx.fillText("1P", ux(0.2), vz(-0.075));
+  ctx.fillText("FIRE", ux(fireX), vz(PANEL_LABELS.fireZ));
   if (layout === "fire-only") {
-    // Printed "HELP" just in front of the amber "?" button (Requirement 30.1).
-    ctx.font = `${Math.round(h * 0.062)}px ${PIXEL_FONT}`;
+    // Printed "HELP" just in front of the amber "?" button (Requirement 47.5).
+    ctx.font = `${Math.round(h * PANEL_LABELS.helpFontFrac)}px ${PIXEL_FONT}`;
     ctx.fillStyle = "#d8962a";
-    ctx.fillText("HELP", ux(HELP_BUTTON.x), vz(HELP_BUTTON.z + HELP_BUTTON.ringRadius + 0.0085));
+    ctx.fillText("HELP", ux(HELP_BUTTON.x), vz(helpLabelZ()));
+  } else {
+    // Dead machines keep their 1P start button and its label.
+    ctx.fillStyle = "#8f63ff";
+    ctx.fillText("1P", ux(0.2), vz(-0.075));
   }
 };
 
@@ -961,7 +950,8 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
   bezelGroup.rotation.x = BEZEL.rotationX;
   group.add(bezelGroup);
   if (!s.bezel.map) {
-    s.bezel.map = canvasTexture("bezel", BEZEL_TEX_W, BEZEL_TEX_H, bezelPainter, fonts, aniso);
+    // No text on the bezel any more, so it never needs the font repaint.
+    s.bezel.map = canvasTexture("bezel", BEZEL_TEX_W, BEZEL_TEX_H, bezelPainter, new Promise<never>(() => {}), aniso);
   }
   const bezel = solid(new THREE.Mesh(s.bezelGeom, s.bezel));
   bezel.name = "Bezel";
@@ -1026,8 +1016,8 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
   const buttons: Cabinet["buttons"] =
     layout === "fire-only"
       ? {
+          // No 1P start button: the help button takes its spot (Requirement 47.1).
           green: makeButton(s, panelGroup, PANEL_FIRE_ONLY.fireX, PANEL.rowZ, BUTTON_COLORS.green, be, "fire", !hero),
-          start: makeButton(s, panelGroup, sx, sz, BUTTON_COLORS.start, be * 0.8, "start", !hero),
         }
       : {
           purple: makeButton(s, panelGroup, bx0, PANEL.rowZ, BUTTON_COLORS.purple, be, "button", !hero),
@@ -1035,14 +1025,15 @@ export function buildCabinet(opts: CabinetOptions): Cabinet {
           orange: makeButton(s, panelGroup, bx2, PANEL.rowZ, BUTTON_COLORS.orange, be, "button", !hero),
           start: makeButton(s, panelGroup, sx, sz, BUTTON_COLORS.start, be * 0.8, "start", !hero),
         };
-  // Attract pulse: FIRE then 1P on fire-only panels, four slots otherwise.
+  // Attract pulse: FIRE alone on fire-only panels, four slots otherwise.
   const pulseOrder: ButtonRef[] = [];
   for (const name of pulseOrderFor(layout)) {
     const b = buttons[name];
     if (b) pulseOrder.push(b);
   }
 
-  // Amber "?" help button (Requirement 30.1): hero fire-only panel only.
+  // Amber "?" help button (Requirements 30.1, 47.2): hero fire-only panel only,
+  // at the former 1P start position.
   let helpButton: HelpButtonRef | null = null;
   if (hero && layout === "fire-only") {
     const top = PANEL.thickness;

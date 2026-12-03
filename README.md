@@ -35,8 +35,8 @@ The **Reduce flashing** setting (saved in your browser, and on by default when
 your system asks for reduced motion) softens flicker, brownouts and flashes.
 
 The cabinet's control panel mirrors these controls: a joystick (MOVE), a single
-green FIRE button and a 1P start button. The joystick tilts and the FIRE button
-presses in as you play. Help pauses the game.
+green FIRE button and an amber "?" HELP button. The joystick tilts and the FIRE
+button presses in as you play. Help pauses the game.
 
 ## The arcade
 - **High scores** are a handwritten note taped to the bezel. A top-3 score asks

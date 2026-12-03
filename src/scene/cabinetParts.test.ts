@@ -9,7 +9,12 @@ import {
   SCREEN,
   SIDE_PROFILE,
   PANEL_FIRE_ONLY,
+  PANEL_STRIPES,
   HELP_BUTTON,
+  fireOnlyPanelShapes,
+  panelClearances,
+  shapeGap,
+  stripeXAt,
   attractPulse,
   helpEmissive,
   helpPressAmount,
@@ -125,9 +130,9 @@ describe("joystickTilt", () => {
   });
 });
 
-describe("panel layout (Requirement 26)", () => {
-  it("fire-only pulses FIRE then 1P in two slots", () => {
-    expect(pulseOrderFor("fire-only")).toEqual(["green", "start"]);
+describe("panel layout (Requirements 26, 47)", () => {
+  it("fire-only pulses only FIRE (no 1P button)", () => {
+    expect(pulseOrderFor("fire-only")).toEqual(["green"]);
   });
   it("three-button keeps the four-slot order", () => {
     expect(pulseOrderFor("three-button")).toEqual(["purple", "green", "orange", "start"]);
@@ -135,6 +140,68 @@ describe("panel layout (Requirement 26)", () => {
   it("fire-only FIRE cap is 0.022 m and fits inside its ring", () => {
     expect(PANEL_FIRE_ONLY.capRadius).toBe(0.022);
     expect(PANEL_FIRE_ONLY.ringRadius).toBeGreaterThan(PANEL_FIRE_ONLY.capRadius);
+  });
+  it("FIRE moves 3-4 cm left of 0.07 and the hero stripes move by the same amount", () => {
+    const shift = 0.07 - PANEL_FIRE_ONLY.fireX;
+    expect(PANEL_FIRE_ONLY.fireX).toBe(0.035);
+    expect(shift).toBeGreaterThanOrEqual(0.03);
+    expect(shift).toBeLessThanOrEqual(0.04);
+    for (let i = 0; i < PANEL_STRIPES.count; i++) {
+      for (const z of [-PANEL.depth / 2, 0, PANEL.depth / 2]) {
+        expect(stripeXAt(i, z, "three-button") - stripeXAt(i, z, "fire-only")).toBeCloseTo(shift, 9);
+      }
+    }
+  });
+  it("dead-cabinet stripes keep their original art positions", () => {
+    // Original painter: u from u0 - 0.004 at v = 1.04 to u0 + 0.094 at v = -0.04.
+    for (let i = 0; i < 3; i++) {
+      const u0 = 0.695 + i * 0.035;
+      const zFront = 1.04 * PANEL.depth - PANEL.depth / 2;
+      const zBack = -0.04 * PANEL.depth - PANEL.depth / 2;
+      expect(stripeXAt(i, zFront, "three-button")).toBeCloseTo((u0 - 0.004) * PANEL.width - PANEL.width / 2, 9);
+      expect(stripeXAt(i, zBack, "three-button")).toBeCloseTo((u0 + 0.094) * PANEL.width - PANEL.width / 2, 9);
+    }
+  });
+  it("HELP label has at least 1 cm of clear panel before the nearest stripe", () => {
+    expect(panelClearances("fire-only").helpLabelToStripe).toBeGreaterThanOrEqual(0.01);
+  });
+  it("no two panel elements come within 0.5 cm, and all sit inside the panel", () => {
+    const c = panelClearances("fire-only");
+    expect(c.minPairGap).toBeGreaterThanOrEqual(0.005);
+    expect(c.minEdgeGap).toBeGreaterThan(0);
+    const names = fireOnlyPanelShapes().map((s) => s.name);
+    expect(names).toEqual([
+      "joystickRing",
+      "fireRing",
+      "helpRing",
+      "moveLabel",
+      "fireLabel",
+      "helpLabel",
+      "stripe0",
+      "stripe1",
+      "stripe2",
+    ]);
+  });
+  it("labels sit under (in front of) their controls", () => {
+    const by = Object.fromEntries(fireOnlyPanelShapes().map((s) => [s.name, s]));
+    const move = by.moveLabel!, fire = by.fireLabel!, help = by.helpLabel!;
+    if (move.kind !== "box" || fire.kind !== "box" || help.kind !== "box") throw new Error("labels are boxes");
+    expect(move.x).toBe(PANEL.joystickX);
+    expect(fire.x).toBe(PANEL_FIRE_ONLY.fireX);
+    expect(help.x).toBe(HELP_BUTTON.x);
+    expect(move.z).toBeGreaterThan(PANEL.rowZ);
+    expect(fire.z).toBeGreaterThan(PANEL.rowZ);
+    expect(help.z).toBeGreaterThan(HELP_BUTTON.z);
+  });
+  it("shapeGap detects overlap and touching", () => {
+    const a = { kind: "circle", name: "a", x: 0, z: 0, r: 0.01 } as const;
+    const b = { kind: "circle", name: "b", x: 0.02, z: 0, r: 0.01 } as const;
+    expect(shapeGap(a, b)).toBeCloseTo(0, 12);
+    const box = { kind: "box", name: "c", x: 0, z: 0, hw: 0.02, hz: 0.005 } as const;
+    expect(shapeGap(a, box)).toBeLessThan(0);
+    const band = { kind: "band", name: "d", a: 0.03, k: 0, hw: 0.005 } as const;
+    expect(shapeGap(box, band)).toBeCloseTo(0.005, 12);
+    expect(shapeGap(band, a)).toBeCloseTo(0.015, 12);
   });
 });
 
@@ -149,27 +216,12 @@ describe("marquee glow (Requirement 27.14-27.15)", () => {
 
 describe("help button (Requirement 30.1)", () => {
   const dist = (ax: number, az: number, bx: number, bz: number): number => Math.hypot(ax - bx, az - bz);
-  it("sits at panel-local (0.30, -0.078), radius 0.014, clear of joystick, FIRE, and 1P", () => {
-    expect([HELP_BUTTON.x, HELP_BUTTON.z, HELP_BUTTON.radius]).toEqual([0.3, -0.078, 0.014]);
+  it("sits at the former 1P position (0.25, -0.055), radius 0.014", () => {
+    expect([HELP_BUTTON.x, HELP_BUTTON.z, HELP_BUTTON.radius]).toEqual([0.25, -0.055, 0.014]);
+    expect([HELP_BUTTON.x, HELP_BUTTON.z]).toEqual([...PANEL.startButton]);
     const r = HELP_BUTTON.ringRadius;
-    const [sx, sz] = PANEL.startButton;
-    expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, sx, sz)).toBeGreaterThan(r + 0.014);
     expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, PANEL_FIRE_ONLY.fireX, PANEL.rowZ)).toBeGreaterThan(r + PANEL_FIRE_ONLY.ringRadius);
     expect(dist(HELP_BUTTON.x, HELP_BUTTON.z, PANEL.joystickX, PANEL.rowZ)).toBeGreaterThan(r + 0.032);
-    expect(HELP_BUTTON.x + r).toBeLessThan(PANEL.width / 2);
-    // The bezel ring (base radius ringRadius + 0.0008) stays fully on the
-    // panel's front edge (panel-local z = -depth / 2).
-    expect(Math.abs(HELP_BUTTON.z) + r + 0.0008).toBeLessThan(PANEL.depth / 2);
-  });
-  it("stays right of the stripe art at its depth", () => {
-    // Panel art stripes (cabinet.ts panelPainter): u from u0-0.004 at the front
-    // edge (v = 1.04) to u0+0.094 at the back (v = -0.04), ~0.017 wide.
-    const lastU0 = 0.695 + 2 * 0.035;
-    const v = (HELP_BUTTON.z + PANEL.depth / 2) / PANEL.depth;
-    const t = (1.04 - v) / 1.08;
-    const u = lastU0 - 0.004 + t * 0.098 + 0.0085;
-    const stripeX = u * PANEL.width - PANEL.width / 2;
-    expect(HELP_BUTTON.x - HELP_BUTTON.ringRadius).toBeGreaterThan(stripeX);
   });
   it("press goes down then springs back, within [0, 1]", () => {
     fc.assert(

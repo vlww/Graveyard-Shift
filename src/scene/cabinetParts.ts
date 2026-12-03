@@ -67,8 +67,9 @@ export const SCREEN = {
   tubeDepth: 0.07,
   /**
    * The hole (and screen/tube) sit this far above the bezel center, leaving a
-   * slightly deeper bottom margin for the printed "ONE COIN ..." line as in
-   * reference 02. Not specified by the brief; a small layout choice.
+   * slightly deeper bottom margin, as in reference 02 (whose printed line under
+   * the screen was removed by polish brief 3 §3.2). Not specified by the
+   * brief; a small layout choice.
    */
   offsetY: 0.01,
 } as const;
@@ -87,31 +88,199 @@ export const PANEL = {
 } as const;
 
 /**
- * Control-panel button layout (Requirement 26). The hero uses `"fire-only"`
- * (joystick, one larger green FIRE button, 1P start); dead machines keep the
- * original `"three-button"` panel (purple, green, orange, 1P start).
+ * Control-panel button layout (Requirements 26, 47). The hero uses
+ * `"fire-only"` (joystick, one larger green FIRE button, amber "?" help
+ * button); dead machines keep the original `"three-button"` panel (purple,
+ * green, orange, 1P start).
  */
 export type PanelLayout = "fire-only" | "three-button";
 
-/** Fire-only layout: FIRE button x, cap radius, and ring radius (m). */
-export const PANEL_FIRE_ONLY = { fireX: 0.07, capRadius: 0.022, ringRadius: 0.0265 } as const;
+/** Fire-only layout: FIRE button x (moved 3.5 cm left, Req 47.3), cap radius, and ring radius (m). */
+export const PANEL_FIRE_ONLY = { fireX: 0.035, capRadius: 0.022, ringRadius: 0.0265 } as const;
 
 export type PanelButtonName = "purple" | "green" | "orange" | "start";
 
-const PULSE_FIRE_ONLY: readonly PanelButtonName[] = ["green", "start"];
+const PULSE_FIRE_ONLY: readonly PanelButtonName[] = ["green"];
 const PULSE_THREE_BUTTON: readonly PanelButtonName[] = ["purple", "green", "orange", "start"];
 
-/** Attract-pulse order for a layout: two slots for fire-only, four otherwise. */
+/** Attract-pulse order for a layout: FIRE alone on fire-only (Req 47.9), four slots otherwise. */
 export function pulseOrderFor(layout: PanelLayout): readonly PanelButtonName[] {
   return layout === "fire-only" ? PULSE_FIRE_ONLY : PULSE_THREE_BUTTON;
 }
 
 /**
- * The amber "?" help button on the hero panel (feature brief 2 §4, design
- * conflict 2): right of and slightly behind the 1P start button, inboard of the
- * stripe art. Panel-local x / z (m), cap radius, and black bezel-ring radius.
+ * The amber "?" help button on the hero panel (Requirement 47.2): at the
+ * former 1P start position. Panel-local x / z (m), cap radius, and black
+ * bezel-ring radius.
  */
-export const HELP_BUTTON = { x: 0.3, z: -0.078, radius: 0.014, ringRadius: 0.0172 } as const;
+export const HELP_BUTTON = { x: 0.25, z: -0.055, radius: 0.014, ringRadius: 0.0172 } as const;
+
+/** Panel art canvas size (px); the canvas spans the whole panel top. */
+export const PANEL_TEX_W = 1024;
+export const PANEL_TEX_H = Math.round((PANEL_TEX_W * PANEL.depth) / PANEL.width);
+
+/**
+ * Panel stripe art, in canvas u / v (u = (x + W/2) / W, v = (z + D/2) / D):
+ * `count` strokes from u0 + i·du + frontU at the front edge (v = 1.04) to
+ * u0 + i·du + frontU + lean at the back (v = −0.04), stroke width widthU·W.
+ * `heroShiftU` moves the fire-only (hero) stripes left by the FIRE shift
+ * (3.5 cm, Requirement 47.4); dead machines keep the unshifted stripes.
+ */
+export const PANEL_STRIPES = {
+  count: 3,
+  u0: 0.695,
+  du: 0.035,
+  lean: 0.098,
+  frontU: -0.004,
+  widthU: 0.017,
+  vFront: 1.04,
+  vBack: -0.04,
+  heroShiftU: -0.035 / 0.68,
+} as const;
+
+/** Stripe `i` u at canvas v, for a layout. */
+export function stripeUAt(i: number, v: number, layout: PanelLayout): number {
+  const s = PANEL_STRIPES;
+  const shift = layout === "fire-only" ? s.heroShiftU : 0;
+  const t = (s.vFront - v) / (s.vFront - s.vBack);
+  return s.u0 + i * s.du + shift + s.frontU + t * s.lean;
+}
+
+/** Stripe `i` centerline x (m) at panel-local z (m), for a layout. */
+export function stripeXAt(i: number, z: number, layout: PanelLayout): number {
+  const v = (z + PANEL.depth / 2) / PANEL.depth;
+  return stripeUAt(i, v, layout) * PANEL.width - PANEL.width / 2;
+}
+
+/**
+ * Printed panel labels (Press Start 2P, 1 em advance per glyph). Font sizes
+ * are fractions of the panel canvas height; z is the label center (m).
+ */
+export const PANEL_LABELS = {
+  fontFrac: 0.075,
+  helpFontFrac: 0.062,
+  moveZ: 0.05,
+  fireZ: 0.057,
+  /**
+   * HELP's center sits this far in front of the help button's ring radius:
+   * half the label's height (about 0.006 m) plus more than the 0.5 cm clear
+   * gap of Requirement 47.6.
+   */
+  helpGap: 0.0125,
+} as const;
+
+/** Painted mint ring around the joystick: radius and stroke width (m). */
+export const JOYSTICK_RING = { radius: 0.046, stroke: 3 * (PANEL.width / PANEL_TEX_W) } as const;
+
+export type PanelShape =
+  | { kind: "circle"; name: string; x: number; z: number; r: number }
+  | { kind: "box"; name: string; x: number; z: number; hw: number; hz: number }
+  | { kind: "band"; name: string; a: number; k: number; hw: number };
+
+function labelBox(name: string, text: string, x: number, z: number, fontFrac: number): PanelShape {
+  const px = Math.round(PANEL_TEX_H * fontFrac);
+  const mx = PANEL.width / PANEL_TEX_W;
+  const mz = PANEL.depth / PANEL_TEX_H;
+  return { kind: "box", name, x, z, hw: (text.length * px * mx) / 2, hz: (px * mz) / 2 };
+}
+
+/** Every printed or raised element of the hero fire-only panel as a 2D shape (m). */
+export function fireOnlyPanelShapes(): PanelShape[] {
+  const shapes: PanelShape[] = [
+    { kind: "circle", name: "joystickRing", x: PANEL.joystickX, z: PANEL.rowZ, r: JOYSTICK_RING.radius + JOYSTICK_RING.stroke / 2 },
+    // Ring geometry base radius is ringRadius + 0.001 (cabinet.ts).
+    { kind: "circle", name: "fireRing", x: PANEL_FIRE_ONLY.fireX, z: PANEL.rowZ, r: PANEL_FIRE_ONLY.ringRadius + 0.001 },
+    { kind: "circle", name: "helpRing", x: HELP_BUTTON.x, z: HELP_BUTTON.z, r: HELP_BUTTON.ringRadius + 0.0008 },
+    labelBox("moveLabel", "MOVE", PANEL.joystickX, PANEL_LABELS.moveZ, PANEL_LABELS.fontFrac),
+    labelBox("fireLabel", "FIRE", PANEL_FIRE_ONLY.fireX, PANEL_LABELS.fireZ, PANEL_LABELS.fontFrac),
+    labelBox("helpLabel", "HELP", HELP_BUTTON.x, helpLabelZ(), PANEL_LABELS.helpFontFrac),
+  ];
+  const hw = (PANEL_STRIPES.widthU * PANEL.width) / 2;
+  for (let i = 0; i < PANEL_STRIPES.count; i++) {
+    const a = stripeXAt(i, 0, "fire-only");
+    shapes.push({ kind: "band", name: `stripe${i}`, a, k: stripeXAt(i, 1, "fire-only") - a, hw });
+  }
+  return shapes;
+}
+
+/** Panel-local z of the HELP label center: just in front of the help ring. */
+export function helpLabelZ(): number {
+  return HELP_BUTTON.z + HELP_BUTTON.ringRadius + PANEL_LABELS.helpGap;
+}
+
+/** Signed perpendicular distance of (x, z) from the band's centerline x = a + k z. */
+function bandSd(b: { a: number; k: number }, x: number, z: number): number {
+  return (x - b.a - b.k * z) / Math.hypot(1, b.k);
+}
+
+/** Clear distance between two shapes (m); negative when they overlap. */
+export function shapeGap(p: PanelShape, q: PanelShape): number {
+  if (p.kind === "band" && q.kind !== "band") return shapeGap(q, p);
+  if (p.kind === "box" && q.kind === "circle") return shapeGap(q, p);
+  if (p.kind === "circle" && q.kind === "circle") return Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r;
+  if (p.kind === "circle" && q.kind === "box") {
+    const cx = Math.max(q.x - q.hw, Math.min(q.x + q.hw, p.x));
+    const cz = Math.max(q.z - q.hz, Math.min(q.z + q.hz, p.z));
+    const inside = cx === p.x && cz === p.z;
+    return inside ? -p.r : Math.hypot(p.x - cx, p.z - cz) - p.r;
+  }
+  if (p.kind === "box" && q.kind === "box") {
+    const dx = Math.abs(p.x - q.x) - p.hw - q.hw;
+    const dz = Math.abs(p.z - q.z) - p.hz - q.hz;
+    if (dx > 0 || dz > 0) return Math.hypot(Math.max(dx, 0), Math.max(dz, 0));
+    return Math.max(dx, dz);
+  }
+  if (p.kind === "circle" && q.kind === "band") return Math.abs(bandSd(q, p.x, p.z)) - p.r - q.hw;
+  if (p.kind === "box" && q.kind === "band") {
+    const sds = [
+      bandSd(q, p.x - p.hw, p.z - p.hz),
+      bandSd(q, p.x + p.hw, p.z - p.hz),
+      bandSd(q, p.x - p.hw, p.z + p.hz),
+      bandSd(q, p.x + p.hw, p.z + p.hz),
+    ];
+    const lo = Math.min(...sds);
+    const hi = Math.max(...sds);
+    if (lo < 0 && hi > 0) return -q.hw;
+    return Math.min(Math.abs(lo), Math.abs(hi)) - q.hw;
+  }
+  // band-band: parallel strokes.
+  const b1 = p as Extract<PanelShape, { kind: "band" }>;
+  const b2 = q as Extract<PanelShape, { kind: "band" }>;
+  return Math.abs(b1.a - b2.a) / Math.hypot(1, b1.k) - b1.hw - b2.hw;
+}
+
+/** Clear distance from a circle or box to the nearest panel edge (m). Bands run off the edges by design. */
+export function edgeGap(p: PanelShape): number {
+  if (p.kind === "band") return Number.POSITIVE_INFINITY;
+  const ex = p.kind === "circle" ? p.r : p.hw;
+  const ez = p.kind === "circle" ? p.r : p.hz;
+  return Math.min(PANEL.width / 2 - (Math.abs(p.x) + ex), PANEL.depth / 2 - (Math.abs(p.z) + ez));
+}
+
+export interface PanelClearances {
+  /** HELP label to the nearest stripe (m); Requirement 47.5 wants >= 0.01. */
+  helpLabelToStripe: number;
+  /** Smallest clear gap between any two panel elements (m); Requirement 47.6 wants >= 0.005. */
+  minPairGap: number;
+  /** Smallest gap from any ring or label to the panel edge (m); > 0 means inside. */
+  minEdgeGap: number;
+}
+
+/** Clearances of the hero fire-only panel, from `fireOnlyPanelShapes`. */
+export function panelClearances(_layout: "fire-only"): PanelClearances {
+  const shapes = fireOnlyPanelShapes();
+  const help = shapes.find((s) => s.name === "helpLabel")!;
+  let helpLabelToStripe = Number.POSITIVE_INFINITY;
+  let minPairGap = Number.POSITIVE_INFINITY;
+  let minEdgeGap = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < shapes.length; i++) {
+    const p = shapes[i]!;
+    minEdgeGap = Math.min(minEdgeGap, edgeGap(p));
+    if (p.kind === "band") helpLabelToStripe = Math.min(helpLabelToStripe, shapeGap(help, p));
+    for (let j = i + 1; j < shapes.length; j++) minPairGap = Math.min(minPairGap, shapeGap(p, shapes[j]!));
+  }
+  return { helpLabelToStripe, minPairGap, minEdgeGap };
+}
 
 /**
  * Help-button press travel in [0, 1] at `t` seconds after a press: down over

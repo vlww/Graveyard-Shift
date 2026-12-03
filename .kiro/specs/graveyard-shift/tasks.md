@@ -594,7 +594,7 @@ slogan, which are now intentionally gone.
   - [ ] 37.8 Checkpoint - title screen at 60 fps
     - Run `npx vitest run` and `npm run build`; in the dev server confirm in the Chrome performance panel that the title animates at 60 fps with no long frames, the sway is as subtle as before or subtler, all letters flicker together, there is always dripping somewhere and never in sync, and the button hover and focus ring read well; compare the glow and scale against `docs/reference/04-attract-title.png`; commit the section; ask the user if it does not match
 
-- [-] 38. On-screen chrome (brief §2)
+- [x] 38. On-screen chrome (brief §2)
   - [ ] 38.1 Delete `src/overlay.ts` and its wiring
     - Remove `createOverlay` and the marker callback from `main.ts`, the `.gs-label` and `.gs-help-hint` styles from `index.html`, and any `data-ui` handling used only by them
     - _Requirements: 46.1, 46.2_
@@ -604,7 +604,7 @@ slogan, which are now intentionally gone.
   - [ ] 38.3 Checkpoint - no HTML chrome
     - Run `npx vitest run` and `npm run build`; confirm in both camera views that no top-left label or bottom-right hint shows, against `docs/reference/01-attract-row.png` and `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
 
-- [ ] 39. Control panel layout and bezel (brief §3)
+- [-] 39. Control panel layout and bezel (brief §3)
   - [ ] 39.1 Update the panel constants and clearance helpers
     - In `src/scene/cabinetParts.ts` set `HELP_BUTTON` to `(0.25, −0.055)`, `PANEL_FIRE_ONLY.fireX` to 0.035, add `PANEL_STRIPES` with the fire-only `heroShiftU`, `stripeXAt`, and `panelClearances`; make `pulseOrderFor("fire-only")` return `["green"]`
     - _Requirements: 47.2, 47.3, 47.4, 47.5, 47.6, 47.8, 47.9_
