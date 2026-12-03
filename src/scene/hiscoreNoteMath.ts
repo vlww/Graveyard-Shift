@@ -77,13 +77,13 @@ export function stringSeed(s: string): number {
   return h & 0x7fffffff;
 }
 
-/** Score as written on the note: at least 5 digits ("08200"). */
+/** Score as written on the note: at least 5 digits ("05150"). */
 export function noteScore(score: number): string {
   const v = Number.isFinite(score) && score > 0 ? Math.floor(score) : 0;
   return String(v).padStart(5, "0");
 }
 
-/** The handwritten line for entry `rank` (0-based): "1. VLR 12340". */
+/** The handwritten line for entry `rank` (0-based): "1. VLR 49450". */
 export function noteLine(rank: number, e: HiEntry): string {
   return `${rank + 1}. ${e.initials} ${noteScore(e.score)}`;
 }

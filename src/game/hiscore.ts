@@ -5,21 +5,25 @@
 // to touch `localStorage` (a web/DOM API). All persistence is confined here and
 // guarded with a `typeof` check so the module can be imported in a non-DOM
 // context (tests, workers) without throwing. The pure simulation — createInitialState,
-// step(), scoring — never calls into here; instead main.ts calls loadHiScore()
-// to seed the initial state and saveHiScore() on game over. The in-simulation
-// best score is tracked purely via bestScore(), which has no side effects.
+// step(), scoring — never calls into here; instead main.ts calls loadHiTable()
+// to seed the initial state and saveHiTable() when a score is entered. The
+// in-simulation best score is tracked purely via bestScore(), which has no side
+// effects.
+//
+// Scores are stored only in this browser's localStorage (Requirement 55.1,
+// 55.4): nothing here, or anywhere in `src/`, sends or fetches scores.
 //
 // Requirements: 15.1 (track max of current and stored), 15.2 (persist through
-// try/catch), 15.3 (fall back to default on failure), 23.6 (treat the stored
-// value as untrusted and clamp it to a number).
+// try/catch), 15.3 / 55.9 (fall back to the default on failure), 23.6 (treat
+// the stored value as untrusted and clamp it to a number), 55.6 (reset).
 
-import { defaultTable, migrateFromLegacy, sanitizeTable, type HiEntry } from "./hiscoreTable";
+import { DEFAULT_TABLE, defaultTable, migrateFromLegacy, sanitizeTable, type HiEntry } from "./hiscoreTable";
 
-/** Default high score used when nothing valid is persisted (requirement 15.3). */
-export const DEFAULT_HISCORE = 12340;
+/** Default high score used when nothing valid is persisted: the default table's top entry, 49450 (Requirement 55.9). */
+export const DEFAULT_HISCORE = DEFAULT_TABLE[0]!.score;
 
-/** localStorage key under which the high score is stored. */
-const STORAGE_KEY = "graveyard-shift.hiscore";
+/** localStorage key under which the legacy single high score is stored. */
+export const STORAGE_KEY = "graveyard-shift.hiscore";
 
 /**
  * Return a reference to `localStorage` if it exists in this environment, or
@@ -144,4 +148,26 @@ export function saveHiTable(table: readonly HiEntry[], storage: Storage | undefi
   } catch {
     // Swallow: persistence is best-effort and must never throw.
   }
+}
+
+/**
+ * `?resetScores=1` (Requirement 55.6): remove the saved table AND the legacy
+ * single value (otherwise the next load would migrate the legacy value back
+ * into the table), and return the defaults. Each removal is best-effort;
+ * never throws.
+ */
+export function resetHiTable(storage: Storage | undefined = getStorage()): HiEntry[] {
+  if (storage !== undefined) {
+    try {
+      storage.removeItem(TABLE_STORAGE_KEY);
+    } catch {
+      // Swallow: blocked storage has nothing to reset.
+    }
+    try {
+      storage.removeItem(STORAGE_KEY);
+    } catch {
+      // Swallow.
+    }
+  }
+  return defaultTable();
 }

@@ -127,6 +127,10 @@
     "45.2 Write property tests for quick replay": {
       "status": "passed",
       "lastRunTimestamp": 1796277598335
+    },
+    "46.2 Write property tests for the reset and the parameter": {
+      "status": "passed",
+      "lastRunTimestamp": 1796278353390
     }
   },
   "executionHistory": {
@@ -1865,6 +1869,18 @@
         "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796277293804
+      },
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796278119191
+      }
+    ],
+    "46. Local high scores with new defaults (brief §10)": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796278119522
       }
     ]
   }

@@ -244,13 +244,14 @@ describe("Property 45: Backspace never moves the cursor below slot 1 (Validates:
 // -- Examples / edges --------------------------------------------------------------
 
 describe("hiscore table examples", () => {
-  it("seeds the spooky defaults (HUD HI 12340)", () => {
+  it("seeds the spooky defaults (HUD HI 49450, Requirement 55.2, 55.3)", () => {
     expect(DEFAULT_TABLE).toEqual([
-      { initials: "VLR", score: 12340 },
-      { initials: "???", score: 8200 },
+      { initials: "VLR", score: 49450 },
+      { initials: "???", score: 16700 },
       { initials: "MOM", score: 5150 },
     ]);
-    expect(topScore(DEFAULT_TABLE)).toBe(12340);
+    expect(topScore(DEFAULT_TABLE)).toBe(49450);
+    expect(DEFAULT_TABLE.some((e) => e.score === 12340)).toBe(false);
   });
 
   it("qualifies: beats the third, ties do not, zero never does", () => {
@@ -262,10 +263,10 @@ describe("hiscore table examples", () => {
   });
 
   it("inserts in the middle and drops the old third", () => {
-    expect(insertScore(DEFAULT_TABLE, { initials: "abc", score: 9000 })).toEqual([
-      { initials: "VLR", score: 12340 },
-      { initials: "ABC", score: 9000 },
-      { initials: "???", score: 8200 },
+    expect(insertScore(DEFAULT_TABLE, { initials: "abc", score: 20000 })).toEqual([
+      { initials: "VLR", score: 49450 },
+      { initials: "ABC", score: 20000 },
+      { initials: "???", score: 16700 },
     ]);
   });
 
@@ -352,14 +353,16 @@ describe("hiscore table examples", () => {
     expect(migrateFromLegacy(Number.NaN)).toEqual(DEFAULT_TABLE);
     expect(migrateFromLegacy(45678)).toEqual([
       { initials: "VLR", score: 45678 },
-      { initials: "???", score: 8200 },
+      { initials: "???", score: 16700 },
       { initials: "MOM", score: 5150 },
     ]);
     // A low legacy value still keeps the defaults sorted.
     expect(migrateFromLegacy(6000)).toEqual([
-      { initials: "???", score: 8200 },
+      { initials: "???", score: 16700 },
       { initials: "VLR", score: 6000 },
       { initials: "MOM", score: 5150 },
     ]);
+    // The old built-in default is not a player score: no phantom 12340 entry.
+    expect(migrateFromLegacy(12340)).toEqual(DEFAULT_TABLE);
   });
 });

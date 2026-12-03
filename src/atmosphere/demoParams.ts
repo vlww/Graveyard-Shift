@@ -10,6 +10,7 @@
 //   ?creep=V     decimal number in [0,1] -> starting creep (and displayCreep)
 //   ?figure=S    0, 1 or 2               -> starting figure station
 //   ?skipTitle=1 exactly "1"             -> skip the title screen
+//   ?resetScores=1 exactly "1"           -> clear the saved high scores (Requirement 55.6, 55.7)
 import { parseHourOverride } from "./nightWindow";
 
 export interface DemoParams {
@@ -17,6 +18,8 @@ export interface DemoParams {
   creep?: number;
   figure?: 0 | 1 | 2;
   skipTitle: boolean;
+  /** True only for `resetScores=1` exactly: clear the saved high scores on load. */
+  resetScores: boolean;
 }
 
 /** Plain decimal: "0.8", ".5", "1", "1.0", "0". No exponent, hex, sign junk or blanks. */
@@ -42,9 +45,12 @@ export function parseDemoParams(search: string): DemoParams {
   try {
     q = new URLSearchParams(typeof search === "string" ? search : "");
   } catch {
-    return { skipTitle: false };
+    return { skipTitle: false, resetScores: false };
   }
-  const out: DemoParams = { skipTitle: q.get("skipTitle")?.trim() === "1" };
+  const out: DemoParams = {
+    skipTitle: q.get("skipTitle")?.trim() === "1",
+    resetScores: q.get("resetScores") === "1",
+  };
   const hour = parseHourOverride(q.get("hour"));
   if (hour !== undefined) out.hour = hour;
   const creep = parseCreepParam(q.get("creep"));

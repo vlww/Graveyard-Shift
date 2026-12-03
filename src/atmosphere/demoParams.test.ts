@@ -4,19 +4,20 @@ import { parseDemoParams } from "./demoParams";
 
 describe("parseDemoParams (unit)", () => {
   it("defaults for an empty or param-less search", () => {
-    expect(parseDemoParams("")).toEqual({ skipTitle: false });
-    expect(parseDemoParams("?")).toEqual({ skipTitle: false });
-    expect(parseDemoParams("?cam=play&foo=bar")).toEqual({ skipTitle: false });
+    expect(parseDemoParams("")).toEqual({ skipTitle: false, resetScores: false });
+    expect(parseDemoParams("?")).toEqual({ skipTitle: false, resetScores: false });
+    expect(parseDemoParams("?cam=play&foo=bar")).toEqual({ skipTitle: false, resetScores: false });
   });
 
   it("parses the full valid demo set", () => {
     expect(parseDemoParams("?skipTitle=1&hour=3&creep=0.8&figure=2")).toEqual({
       skipTitle: true,
+      resetScores: false,
       hour: 3,
       creep: 0.8,
       figure: 2,
     });
-    expect(parseDemoParams("hour=0&creep=0&figure=0")).toEqual({ skipTitle: false, hour: 0, creep: 0, figure: 0 });
+    expect(parseDemoParams("hour=0&creep=0&figure=0")).toEqual({ skipTitle: false, resetScores: false, hour: 0, creep: 0, figure: 0 });
     expect(parseDemoParams("?hour=23&creep=1&figure=1").hour).toBe(23);
     expect(parseDemoParams("?creep=.5").creep).toBe(0.5);
   });
@@ -45,13 +46,14 @@ describe("parseDemoParams (unit)", () => {
 function inRange(p: ReturnType<typeof parseDemoParams>): boolean {
   return (
     typeof p.skipTitle === "boolean" &&
+    typeof p.resetScores === "boolean" &&
     (p.hour === undefined || (Number.isInteger(p.hour) && p.hour >= 0 && p.hour <= 23)) &&
     (p.creep === undefined || (Number.isFinite(p.creep) && p.creep >= 0 && p.creep <= 1)) &&
     (p.figure === undefined || p.figure === 0 || p.figure === 1 || p.figure === 2)
   );
 }
 
-const KEYS = ["hour", "creep", "figure", "skipTitle", "cam", "x"] as const;
+const KEYS = ["hour", "creep", "figure", "skipTitle", "resetScores", "cam", "x"] as const;
 /** Random-ish query strings built from known keys and arbitrary values. */
 const junkSearch = fc
   .array(fc.tuple(fc.constantFrom(...KEYS), fc.oneof(fc.string(), fc.double().map(String), fc.integer().map(String))), {
@@ -83,10 +85,31 @@ describe("parseDemoParams (properties)", () => {
           const creepStr = creepRaw.toFixed(6);
           const creep = Number(creepStr);
           const s = `?hour=${hour}&creep=${creepStr}&figure=${figure}${skip ? "&skipTitle=1" : ""}`;
-          expect(parseDemoParams(s)).toEqual({ hour, creep, figure, skipTitle: skip });
+          expect(parseDemoParams(s)).toEqual({ hour, creep, figure, skipTitle: skip, resetScores: false });
         },
       ),
       { numRuns: 200 },
+    );
+  });
+});
+
+describe("parseDemoParams resetScores", () => {
+  it("is true only for resetScores=1 (unit)", () => {
+    expect(parseDemoParams("?resetScores=1").resetScores).toBe(true);
+    expect(parseDemoParams("?skipTitle=1&resetScores=1")).toEqual({ skipTitle: true, resetScores: true });
+    for (const s of ["", "?resetScores=0", "?resetScores=true", "?resetScores=", "?resetScores", "?resetScores=11", "?resetscores=1"]) {
+      expect(parseDemoParams(s).resetScores, s).toBe(false);
+    }
+  });
+
+  it("Property 50: resetScores is true only for the exact value \"1\"", () => {
+    // **Validates: Requirements 55.6, 55.7**
+    fc.assert(
+      fc.property(fc.oneof(fc.string(), fc.constantFrom("1", " 1", "1 ", "01", "1.0", "true", "")), (v) => {
+        const p = parseDemoParams(`?resetScores=${encodeURIComponent(v)}`);
+        expect(p.resetScores).toBe(v === "1");
+      }),
+      { numRuns: 300 },
     );
   });
 });

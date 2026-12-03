@@ -715,7 +715,7 @@ slogan, which are now intentionally gone.
   - [ ] 44.5 Checkpoint - hum blend by ear
     - Run `npx vitest run` and `npm run build`; toggle between the views and confirm the hum drops to about 55–60% with a bit more reverb in the Wide_View and blends smoothly during the glide; commit the section; ask the user if it does not match
 
-- [-] 45. Quick replay after game over (brief §9)
+- [x] 45. Quick replay after game over (brief §9)
   - [ ] 45.1 Add the pure replay logic
     - Create `src/game/replay.ts` (`REPLAY`, `gameOverAge`, `replayReady`, `stepGameOver`); set `GAME_OVER_TIME` to `REPLAY.timeout`; use `stepGameOver` in `update.ts`; reset `gameOverT` to the timeout after initials submit
     - _Requirements: 54.1, 54.2, 54.4, 54.8, 54.10_
@@ -732,7 +732,7 @@ slogan, which are now intentionally gone.
   - [ ] 45.5 Checkpoint - quick replay
     - Run `npx vitest run` and `npm run build`; lose a game, hold Space through GAME OVER (no restart), then press Space after the prompt appears: coin sound, slot flash, the camera stays in the Play_View, and NIGHT 1 (with `?hour=3`, YOUR SHIFT / HAS BEGUN first); confirm that 8 s without input returns to attract and that a click on the machine also restarts; compare the game-over screen against `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
 
-- [ ] 46. Local high scores with new defaults (brief §10)
+- [-] 46. Local high scores with new defaults (brief §10)
   - [ ] 46.1 Set the new defaults and the reset path
     - In `src/game/hiscoreTable.ts` set `DEFAULT_TABLE` to VLR 49450, ??? 16700, MOM 5150; in `src/game/hiscore.ts` set `DEFAULT_HISCORE` from the table and add `resetHiTable`; add `resetScores` to `parseDemoParams` in `src/atmosphere/demoParams.ts`; call `resetHiTable` before `loadHiTable` in `main.ts` when set
     - _Requirements: 55.1, 55.2, 55.3, 55.5, 55.6, 55.7, 55.9_

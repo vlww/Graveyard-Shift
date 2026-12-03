@@ -32,7 +32,7 @@ function runWhile(s: GameState, from: GameState["phase"], dt = MAX_DT): GameStat
 
 /** Live play for `seed` (attract -> coin -> NIGHT 1 -> playing). */
 function freshPlaying(seed: number, nightWindow = false): GameState {
-  let s: GameState = { ...createInitialState(12340, seed), nightWindow };
+  let s: GameState = { ...createInitialState(49450, seed), nightWindow };
   s = step(s, { ...idleInput(), insertCoin: true }, MAX_DT).state;
   s = runWhile(s, "coinInserted");
   s = runWhile(s, "night");
@@ -230,8 +230,8 @@ describe("quick replay examples (Requirement 54)", () => {
   });
 
   it("after initials the game-over screen starts a fresh lockout and 8 s window", () => {
-    const s = freshGameOver(3, 40000);
-    expect(s.hiTable[0]!.score).toBe(40000);
+    const s = freshGameOver(3, 70000);
+    expect(s.hiTable[0]!.score).toBe(70000);
     expect(gameOverAge(s)).toBe(0);
     expect(replayReady(s)).toBe(false);
   });

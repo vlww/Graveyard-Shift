@@ -41,7 +41,7 @@ function idleInput(): InputCommand {
  * "playing" with a live formation.
  */
 function freshPlaying(seed: number): GameState {
-  let s = createInitialState(12340, seed);
+  let s = createInitialState(49450, seed);
 
   // attract -> coinInserted
   s = step(s, { ...idleInput(), insertCoin: true }, MAX_DT).state;
@@ -68,7 +68,7 @@ function freshPlaying(seed: number): GameState {
  * A state on its last life with a top-3 score, one frame before a fatal hit:
  * an enemy shot sits on the player. Stepping it ends the game for real.
  */
-function lastLifeQualifying(seed: number, score = 30000): GameState {
+function lastLifeQualifying(seed: number, score = 60000): GameState {
   const s = freshPlaying(seed);
   return {
     ...s,
@@ -404,7 +404,7 @@ describe("step — Property 8: update stability (Validates: Requirements 22.8)",
 describe("step — timers: coin delay and NIGHT banner (seconds via dt)", () => {
   it("coin insert starts the first wave after COIN_DELAY, then banner holds for BANNER_TIME", () => {
     // attract -> coinInserted on the insert-coin step.
-    let s = createInitialState(12340, 1);
+    let s = createInitialState(49450, 1);
     s = step(s, { ...idleInput(), insertCoin: true }, MAX_DT).state;
     expect(s.phase).toBe("coinInserted");
 
@@ -446,7 +446,7 @@ describe("step — timers: coin delay and NIGHT banner (seconds via dt)", () => 
  * (which may itself open and close help, so the result can be paused or not).
  */
 function reachable(seed: number, from: "attract" | StartKind, seq: ReadonlyArray<[InputCommand, number]>): GameState {
-  let s = from === "attract" ? createInitialState(12340, seed) : freshStart(seed, from);
+  let s = from === "attract" ? createInitialState(49450, seed) : freshStart(seed, from);
   for (const [input, dt] of seq) s = step(s, input, dt).state;
   return s;
 }
@@ -589,7 +589,7 @@ describe("step — Property 40: help with warning opens the pause and closes cle
         fc.constantFrom<"attract" | StartKind>("attract", "play", "initials", "lastLife"),
         fc.array(fc.tuple(inputArb, dtArb), { minLength: 1, maxLength: 80 }),
         (seed, from, seq) => {
-          let s = from === "attract" ? createInitialState(12340, seed) : freshStart(seed, from);
+          let s = from === "attract" ? createInitialState(49450, seed) : freshStart(seed, from);
           for (const [input, dt] of seq) {
             s = step(s, input, dt).state;
             expect(!s.helpWarning || s.help).toBe(true);
@@ -603,7 +603,7 @@ describe("step — Property 40: help with warning opens the pause and closes cle
 
 describe("help controls", () => {
   it("Escape only closes; it never opens help", () => {
-    const s = createInitialState(12340, 7);
+    const s = createInitialState(49450, 7);
     const r = step(s, { ...idleInput(), closeHelp: true }, MAX_DT);
     expect(r.state.help).toBe(false);
     expect(helpRequested(s, { ...idleInput(), closeHelp: true })).toBe(false);
@@ -612,7 +612,7 @@ describe("help controls", () => {
   });
 
   it("an insert-coin press while help is open is ignored", () => {
-    const open = toggleHelp(createInitialState(12340, 3));
+    const open = toggleHelp(createInitialState(49450, 3));
     const r = step(open, { ...idleInput(), insertCoin: true }, MAX_DT);
     expect(r.state).toBe(open);
     expect(r.state.phase).toBe("attract");
@@ -627,7 +627,7 @@ describe("help controls", () => {
 
 /** A fresh attract state in (or out of) the night window. */
 function nightState(seed: number, night: boolean): GameState {
-  return { ...createInitialState(12340, seed), nightWindow: night };
+  return { ...createInitialState(49450, seed), nightWindow: night };
 }
 
 describe("step — YOUR SHIFT / HAS BEGUN intro (Requirement 35.6)", () => {

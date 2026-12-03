@@ -1286,7 +1286,7 @@ function drawScorePopups(
 
 // -- HUD ---------------------------------------------------------------------
 
-/** Zero-pad a non-negative score to 6 digits, matching "012340" styling. */
+/** Zero-pad a non-negative score to 6 digits, matching "049450" styling. */
 function pad6(n: number): string {
   const v = Math.max(0, Math.floor(n));
   return v.toString().padStart(6, "0");
@@ -1303,7 +1303,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.fillText("SCORE", 6, 6);
   ctx.fillText(scoreText(state.score), 6, 16);
 
-  // HI label + value, centered at top (orange, "012340" styling).
+  // HI label + value, centered at top (orange, "049450" styling).
   ctx.textAlign = "center";
   ctx.fillText("HI", SCREEN_W / 2, 6);
   ctx.fillText(hiText(hudHiScore(state)), SCREEN_W / 2, 16);

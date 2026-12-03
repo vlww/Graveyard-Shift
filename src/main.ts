@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { loadFonts } from "./fonts";
 import { createRenderer2D } from "./game/render2d";
-import { loadHiTable, saveHiTable } from "./game/hiscore";
+import { loadHiTable, resetHiTable, saveHiTable } from "./game/hiscore";
 import { createInitialsState, qualifies, topScore } from "./game/hiscoreTable";
 import { REPLAY, replayReady } from "./game/replay";
 import { createHiscoreNote, type HiscoreNote } from "./scene/hiscoreNote";
@@ -141,7 +141,7 @@ onReduceFlashingChange(applyReduceFlashing);
 
 // -- Demo / recording params (feature brief 2 §8, Requirement 38) --------------
 //
-// `?hour`, `?creep`, `?figure`, `?skipTitle`, parsed once by the pure
+// `?hour`, `?creep`, `?figure`, `?skipTitle`, `?resetScores`, parsed once by the pure
 // `parseDemoParams`. Unlike `?cam` and `__gs`, these work in production builds
 // (they exist for recording the demo video). Invalid values are ignored.
 const demo = parseDemoParams(window.location.search);
@@ -160,6 +160,9 @@ let nightCheckT = 1;
 
 // High scores (Requirement 36.4): the three-entry table from localStorage
 // (migrated from the legacy single value on first load); HUD "HI" = top entry.
+// `?resetScores=1` (Requirement 55.6) first clears both saved keys, so the
+// load below yields the default table.
+if (demo.resetScores) resetHiTable();
 const hiTable0 = loadHiTable();
 const state0 = { ...createInitialState(topScore(hiTable0), undefined, hiTable0), nightWindow: night };
 let state = state0;

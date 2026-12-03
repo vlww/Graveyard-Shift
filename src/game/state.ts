@@ -6,7 +6,7 @@
 // stays DOM-free. See requirements 2.1, 2.2, 14.1.
 
 import type { GameState, HiEntry, Player } from "./types";
-import { defaultTable } from "./hiscoreTable";
+import { DEFAULT_TABLE, defaultTable } from "./hiscoreTable";
 import { DEFAULT_SEED, seedRng } from "./rng";
 
 // `seedRng` lives in `rng.ts` (task 2.2) so the PRNG seeding has a single
@@ -14,8 +14,8 @@ import { DEFAULT_SEED, seedRng } from "./rng";
 // state module.
 export { seedRng } from "./rng";
 
-/** Default high score when nothing is persisted (design: Data Models). */
-export const DEFAULT_HI_SCORE = 12340;
+/** Default high score when nothing is persisted: the default table's top entry (Requirement 55.9). */
+export const DEFAULT_HI_SCORE = DEFAULT_TABLE[0]!.score;
 
 function createPlayer(): Player {
   return {

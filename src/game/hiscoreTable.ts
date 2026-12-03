@@ -23,10 +23,14 @@ export const ALLOWED_INITIALS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ?";
 /** Entries kept in the table. */
 export const MAX_ENTRIES = HISCORE.maxEntries;
 
-/** Seeded spooky defaults (the HUD "HI" starts at 12340, as before). */
+/**
+ * Seeded spooky defaults, used when nothing valid is saved (Requirement 55.2,
+ * 55.3: VLR 49450, ??? 16700, and the earlier third entry MOM 5150 kept). The
+ * HUD "HI" starts at the top entry, 49450.
+ */
 export const DEFAULT_TABLE: readonly HiEntry[] = Object.freeze([
-  Object.freeze({ initials: "VLR", score: 12340 }),
-  Object.freeze({ initials: "???", score: 8200 }),
+  Object.freeze({ initials: "VLR", score: 49450 }),
+  Object.freeze({ initials: "???", score: 16700 }),
   Object.freeze({ initials: "MOM", score: 5150 }),
 ]);
 
@@ -129,13 +133,22 @@ export function sanitizeTable(raw: unknown): HiEntry[] | null {
 }
 
 /**
+ * The old built-in default high score. Earlier builds wrote it back to the
+ * legacy key on game over even when nobody had beaten it, so a stored legacy
+ * value equal to it is the old default, not a player's score (Requirement
+ * 55.2: it must not reappear as a phantom entry).
+ */
+export const LEGACY_DEFAULT_HISCORE = 12340;
+
+/**
  * Seed the table from the legacy single stored high score (`hiscore.ts`,
  * `graveyard-shift.hiscore`): the old value becomes a "VLR" entry and the
- * other spooky defaults stay. An absent or invalid value gives the defaults.
+ * other spooky defaults stay. An absent or invalid value, or the old default
+ * {@link LEGACY_DEFAULT_HISCORE}, gives the defaults.
  */
 export function migrateFromLegacy(stored: number | null): HiEntry[] {
   const score = stored === null ? null : sanitizeScore(stored);
-  if (score === null) return defaultTable();
+  if (score === null || score === LEGACY_DEFAULT_HISCORE) return defaultTable();
   const rest = defaultTable().filter((e) => e.initials !== "VLR");
   return sortSlice([{ initials: "VLR", score }, ...rest]);
 }
