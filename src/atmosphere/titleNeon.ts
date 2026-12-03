@@ -105,7 +105,7 @@ export interface TitleTransition {
   phase: "neonOut" | "black" | "reveal" | "done";
   /** Title brightness (neonOutLevel). */
   title: number;
-  /** Opacity of the tagline / card / prompt column. */
+  /** Opacity of the controls card / start button column. */
   content: number;
   /** Backdrop blur, px (clears during the neon-out). */
   blur: number;

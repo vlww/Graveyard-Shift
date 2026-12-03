@@ -2820,6 +2820,11 @@ letter; and every `nextDripCycle(rand, first)` has a grow time within
 is either absent or has a distance within `[30, 80]` px, and a delay within
 `[0, 5]` s when `first` and within `[0.5, 2.5]` s otherwise.
 
+*Revised by Requirement 56 (owner feedback after polish brief 3): the cycle
+bounds are now those of Property 51, the first-cycle stagger that of the
+next property (52), and the spot placement that of Property 53. The
+`round(0.8 n)` letter count still holds and is checked in Property 53.*
+
 **Validates: Requirements 42.1, 42.2, 42.3, 42.4, 42.5, 42.6**
 
 ### Property 38: Joystick wiggle is bounded and settles
@@ -2947,6 +2952,51 @@ by `loadHiTable` returns exactly the Default_HiScore_Table
 `parseDemoParams` sets `resetScores` true only for the exact value `"1"`.
 
 **Validates: Requirements 55.2, 55.6, 55.7, 55.9**
+
+### Property 51: Slow drip cycles stay within their bounds
+
+For all random sources (including draws that are NaN or outside `[0, 1)`) and
+both values of `first`, `nextDripCycle(rand, first)` returns finite values
+with `grow` within `[8, 16]` s, `hold` within `[1, 3]` s, `retract` within
+`[4, 8]` s, `reach` within `[0.55, 1]`, a `fall` that is present exactly when
+the break draw is below 0.4 and then has `distance` within `[30, 80]` px and
+`seconds` within `[1.5, 2.5]`, and, when `first` is false, a `delay` (rest)
+within `[3, 8]` s.
+
+**Validates: Requirements 56.3, 56.4, 56.5, 56.6, 56.7**
+
+### Property 52: First drips are staggered and some start at once
+
+For all random sources and spot counts `n` in `[0, 40]`,
+`planFirstDelays(rand, n)` returns `n` finite delays, each within `[0, 10]`
+s, and at least `min(3, n)` of them are at most 1 s.
+
+**Validates: Requirements 56.8**
+
+### Property 53: Drip spots sit on ink and are tucked under the letter
+
+For all random sources, letter counts `n ≥ 1`, and lists of `n` Ink_Profiles
+(each either `null` or 32 columns that are `null` or a finite bottom in
+`[0.3, 1.1]` em, including profiles with no inked column),
+`planDripSpots(rand, n, profiles)` puts spots on exactly `round(0.8 n)`
+distinct letters; every letter with a spot has 1 to 3 spots at least 10
+apart in `leftPct`; for a letter whose profile has ink, every spot's column
+is inked and its `topEm` is between 0.04 and 0.1 below that column's bottom
+(`bottom − topEm` in `[0.04, 0.1]`); and for a letter whose profile is `null`
+or has no inked column, every `leftPct` is within `[15, 85]` and `topEm` is
+0.6.
+
+**Validates: Requirements 56.9, 56.10, 56.11**
+
+### Property 54: The Attract_Screen draws no HI line and no THEY ARE AWAKE line
+
+For all attract-phase game states (any `time`, any HiScore_Table, and
+`nightWindow` true or false), drawing a frame with `render2d` into a recording
+2D context issues no `fillText` whose text starts with `"HI "` and none equal
+to `"THEY ARE AWAKE"`, and does issue the "GRAVEYARD", "SHIFT",
+"THE NIGHT WATCH NEVER ENDS", and "DIVING FOES SCORE DOUBLE" texts.
+
+**Validates: Requirements 56.16, 56.17**
 
 Additional **unit tests**: screen-color averaging
 (`srgbToLinear` + largest-channel normalization yields the expected hue for
@@ -3158,3 +3208,198 @@ Checked at task 47 (uncommitted tree on top of the §1–§10 commits).
 - Hover cursors and the button's hover shiver were not checked with a real
   mouse.
 - Touch on a real device was not tested.
+
+## Owner feedback after polish brief 3
+
+Playtest feedback after task 47, specified as Requirement 56 and built in
+task 48. It touches `src/atmosphere/config.ts` (`TITLE` drip constants,
+`ATTRACT_AWAKE` deleted), `src/atmosphere/titleMotion.ts`, `src/title.ts`,
+`src/title.css`, `src/atmosphere/titleNeon.ts` (comment only), and
+`src/game/render2d.ts`. No new lights, shadow casters, or per-frame work.
+
+**Superseded:** Requirement 16.1's attract HI line, 29.5's tagline, 35.8,
+42.1–42.3, 42.5–42.6, and 45.1. Property 37 is revised; Properties 51–54
+are added.
+
+### Slow, realistic drips (Requirement 56.1–56.12)
+
+New `TITLE` constants (old values in brackets):
+
+| Constant | Value |
+|---|---|
+| `dripGrowMin/Max` | 8 / 16 s [2 / 5] |
+| `dripHoldMin/Max` | 1 / 3 s [0.2 / 0.8] |
+| `dripRetractMin/Max` | 4 / 8 s [0.6 / 1.4] |
+| `dripRestMin/Max` | 3 / 8 s [0.5 / 2.5] |
+| `dripFirstDelayMax` | 10 s [5]; `dripFirstEarly` 3 spots, `dripFirstEarlyMax` 1 s |
+| `dripFallChance` | 0.4 (unchanged); `dripFallSecondsMin/Max` 1.5 / 2.5 s [0.5 / 0.9] |
+| `dripSpotsMin/Max` | 1 / 3 [2 / 3]; `dripSpotGap` 10 % [15] |
+| `dripTuckMin/Max` | 0.04 / 0.1 em (new); `dripFallbackTopEm` 0.6 em |
+| `dripBulbWidthRatio` | 1.4 (in [1.2, 1.6]); `dripBulbAspect` 2.0 (in [1.6, 2.4]) |
+| `inkColumns` | 32 |
+
+A cycle lasts about 16–35 s, of which at least 12 s is visible motion (grow,
+retract, fall). With about 20–33 spots running independently, some drip is
+almost always moving.
+
+```typescript
+// src/atmosphere/titleMotion.ts (pure; no DOM, no Three.js)
+/** Lowest ink row per column (em from the letter box top), null = no ink. */
+export type InkProfile = ReadonlyArray<number | null> | null;   // length TITLE.inkColumns
+export interface DripSpot { letter: number; leftPct: number; topEm: number }
+export function planDripSpots(rand: () => number, letterCount: number,
+                              profiles?: ReadonlyArray<InkProfile>): DripSpot[];
+//   chosen letters = round(0.8 * n) by a seeded shuffle (unchanged)
+//   inked letter: candidate columns = inked columns whose neighbours are inked
+//     (falls back to any inked column); pick 1..3 columns >= 10 % apart;
+//     leftPct = column centre %; topEm = bottom - range(dripTuckMin, dripTuckMax)
+//   null profile or no inked column: old leftPct plan in [15, 85], topEm = 0.6
+export function planFirstDelays(rand: () => number, spotCount: number): number[];
+//   each in [0, 10] s; the first min(3, n) after a seeded shuffle are in [0, 1] s
+export function nextDripCycle(rand: () => number, first: boolean): DripCycle;
+//   same fields as before with the new bounds; when `first` is true, delay = 0
+//   and title.ts adds that spot's planFirstDelays entry; otherwise delay = rest
+```
+
+**Ink measurement (`title.ts`, once at build).** After fonts load, draw each
+of the 14 glyphs with the title font into one reusable offscreen
+`<canvas>` 2D context at 128 px, read its pixels once, and record for each of
+32 columns the lowest row with alpha above 50 %, converted to em from the
+top of the letter's box (the canvas uses the same line-height and baseline
+as `.gs-ts-fill`). If the 2D context or `getImageData` is missing or throws
+(jsdom, tainted canvas), the profile is `null` and Requirement 56.11's
+fallback applies. Drips are built after the fonts promise resolves, so the
+profile matches the rendered glyph.
+
+**Shape (`title.css`).** `.gs-ts-drip` takes `top: var(--top)` from
+`topEm` and sits before `.gs-ts-fill` in the DOM, so the glyph paints over
+its top end. The stream keeps the original thin look: `--w: max(2px,
+0.024em)`, a mild taper (`clip-path: polygon(0 0, 100% 0, 80% 100%, 20%
+100%)`), and the darkened gradient. `.gs-ts-bead` is renamed `.gs-ts-bulb`:
+width `calc(var(--w) * 1.4)`, height `calc(var(--w) * 2.8)`, `border-radius:
+50% 50% 50% 50% / 62% 62% 38% 38%` (narrow end up), the same darkened
+radial gradient, `margin-top: calc(var(--w) * -1)` so its narrow end
+overlaps the stream tip. The bulb rides the tip with `translateY` only (no
+scale-up from 0.35); it fades in over the first 8 % of the grow. The fall
+uses `cubic-bezier(0.55, 0, 1, 0.45)` (accelerating) and fades to 0.
+Animations stay Web Animations on `transform` and `opacity`.
+
+### The dark top-left of the "Y" (Requirement 56.15)
+
+Leading cause: `.gs-ts-fill` paints its gradient with `background-clip:
+text`, which only paints inside the element's border box. The title's
+`line-height: 0.86` makes that box shorter than Creepster's ink, and the Y's
+top-left serif rises above and left of it. Ink outside the box gets no
+gradient, so only the transparent glow copy (text-shadow) shows there, and
+that part looks darker. Task 48.3 must confirm this first by outlining
+`.gs-ts-fill` in a probe screenshot; if the outline does not cut the Y, it
+checks the other candidates in order: a drip or neighbour sway box painted
+over the Y, the glow layer's stacking, and the title's padding clip.
+
+Fix for the leading cause: enlarge the paint box without moving the letter,
+and pin the gradient stops in em so each glyph row keeps its color.
+
+```css
+.gs-ts-fill {
+  --pad: 0.22em;
+  padding: var(--pad) 0.12em;
+  margin: calc(-1 * var(--pad)) -0.12em;
+  background: linear-gradient(180deg,
+    var(--gs-g0) calc(var(--pad) + 0.069em),   /* 8 % of 0.86em */
+    var(--gs-g1) calc(var(--pad) + 0.447em),   /* 52 % */
+    var(--gs-g2) calc(var(--pad) + 0.808em));  /* 94 % */
+}
+```
+
+Colors beyond the first and last stops extend flat, so overhanging ink above
+the box gets `--gs-g0` and below gets `--gs-g2`. The Ink_Profile canvas uses
+the same box origin, so `topEm` is unaffected.
+
+### Title declutter (Requirement 56.13–56.14)
+
+Delete the `.gs-ts-tagline` element in `title.ts`, its CSS block, and the
+tagline mention in the `titleNeon.ts` comment; the column is now card then
+Start_Button. The Controls_Card rows become:
+
+```typescript
+row([["←"], " ", ["→"], " / ", ["A"], " ", ["D"], ": Move"]),
+row([["Space"], ": Fire"]),
+row([["C"], ": Camera"]),
+```
+
+The C key already toggles the camera (Requirement 18.5). The "?" button and
+click-to-step-back still work; only the card stops listing them.
+
+### Attract_Screen declutter (Requirement 56.16–56.19)
+
+In `drawAttractScreen` delete the HI `fillText`, the `attractHiText` memo,
+and the night-window "THEY ARE AWAKE" block; delete `ATTRACT_AWAKE` from
+`config.ts` and its import. Every remaining element moves down by a single
+`ATTRACT_SHIFT_Y = 4` px, with fonts unchanged:
+
+| Element | Before (y) | After (y) |
+|---|---|---|
+| GRAVEYARD centre | 40 | 44 |
+| SHIFT centre | 78 | 82 |
+| THE NIGHT WATCH NEVER ENDS | 108 | 112 |
+| Point table top row (`y0`) | 130 | 134 |
+| DIVING FOES SCORE DOUBLE | 182 | 186 |
+| INSERT COIN | 204 | 208 |
+
+The HUD "HI" during play (`hudHiScore`, Requirement 36.11) and the
+HiScore_Note are unchanged. `state.nightWindow` stays in the game state for
+the other night effects.
+
+### Testing for owner feedback
+
+- `src/atmosphere/titleMotion.test.ts`: Properties 51–53 (fast-check, at
+  least 100 runs each; generators include NaN and out-of-range draws, empty
+  and `null` profiles).
+- `src/atmosphere/config.test.ts`: the new `TITLE` drip constants and bulb
+  ratios are within Requirement 56's ranges.
+- `src/title.test.ts`: no tagline element or text; exact three card rows with
+  key caps; each drip holds a stream and a bulb before the fill; with
+  `element.animate` stubbed, every keyframe uses only `offset`, `transform`,
+  `opacity`, and `easing`; the ink measurer is called once per letter; the
+  fallback `topEm` is 0.6 em under jsdom.
+- `src/game/render2d.test.ts`: Property 54 with a recording context; the y
+  values and fonts of the table above; HUD "HI" still drawn in play.
+- `src/noSlogan.test.ts` (or a sibling audit): no non-test source contains
+  the tagline or "THEY ARE AWAKE".
+- Visual checkpoint (task 48.11): headless screenshots of the title over about
+  30 s (slow drips, teardrop bulbs, no cut-off drip tops, an evenly lit Y,
+  card and no tagline) and the Attract_Screen with and without `?hour=3`.
+
+## Owner feedback — final status
+
+Task 48 is built; `npx tsc --noEmit`, `npx vitest run` (60 files, 513
+tests, three runs) and `npm run build` pass. Not committed (owner request).
+
+- **Drips.** Each drip is one `.gs-ts-drip` before `.gs-ts-fill`: a thin
+  stream (`max(2px, 0.024em)`, mild taper) and a `.gs-ts-bulb` teardrop
+  (1.4× the stream width, 2.8× tall, narrow end up) riding the tip with
+  `translateY`. Measured in headless Chromium, streams grow at about 0.1–0.17
+  of their length per second. Every running animation keyframe holds only
+  `transform` and `opacity`. Ink_Profiles are measured once after
+  `document.fonts.load` on one offscreen canvas (`createInkMeasurer` in
+  `src/title.ts`), and the `--top` values land 0.04–0.1 em above the ink
+  (0.60–0.76 em at 1280×800). No stream top shows below a letter in zoomed
+  crops.
+- **Addition to the placement rule.** A first screenshot showed a stream
+  starting on a steep notch edge of the R and others hanging from the Y's
+  arms. `planDripSpots` now prefers, in order: flat columns on the letter's
+  bottom edge (within `TITLE.dripBottomBandEm = 0.15` em of its lowest ink,
+  with both neighbours within `TITLE.dripFlatEm = 0.03` em), then any flat
+  column, then columns with inked neighbours, then any inked column.
+  Property 53 still holds unchanged.
+- **The "Y".** The probe confirmed the leading cause. Ink at x = 690–693 px,
+  left of the fill box edge at 695 px, read (166, 119, 69) against
+  (255, 216, 129) inside the box. With the padded paint box, the Y's left
+  edge reads (255, 217, 130), the same as the other letters on that row.
+- **Title declutter.** The tagline is gone. The card reads "← → / A D: Move",
+  "Space: Fire", "C: Camera".
+- **Attract_Screen.** The HI line, the "THEY ARE AWAKE" line and
+  `ATTRACT_AWAKE` are gone. `ATTRACT_SHIFT_Y = 4` moves the remaining
+  elements to y = 44, 82, 112, 134, 186 and 208, which were checked on the
+  320×240 canvas with and without `?hour=3`. The HUD "HI" still shows during
+  play.

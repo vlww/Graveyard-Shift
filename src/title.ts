@@ -15,7 +15,7 @@
 // `blocksInput` is true, so the Enter that begins is not a coin either.
 import "./title.css";
 import { TITLE, getReduceFlashing } from "./atmosphere/config";
-import { nextDripCycle, planDripSpots, planSway } from "./atmosphere/titleMotion";
+import { nextDripCycle, planDripSpots, planFirstDelays, planSway, type InkProfile } from "./atmosphere/titleMotion";
 import {
   TITLE_TRANSITION_SECONDS,
   createTitleTransition,
@@ -32,6 +32,15 @@ export interface TitleScreenHooks {
   onReveal(): void;
   /** The overlay has been removed. */
   onDone(): void;
+}
+
+export interface TitleScreenOptions {
+  /**
+   * Measure one glyph's Ink_Profile (Requirement 56.10). Called once per
+   * title letter when the Title_Screen is built; defaults to an offscreen
+   * canvas measurer. Return null when it cannot be measured.
+   */
+  measureInk?: (glyph: string) => InkProfile;
 }
 
 export interface TitleScreen {
@@ -70,12 +79,84 @@ function f2(v: number): string {
   return v.toFixed(2);
 }
 
+/** Title font size the Ink_Profile is measured at, px. */
+const INK_FONT_PX = 128;
+/** Title line-height and letter-spacing, em (match .gs-ts-title in title.css). */
+const TITLE_LINE_EM = 0.86;
+const TITLE_SPACING_EM = 0.02;
+
+/**
+ * An Ink_Profile measurer over one reusable offscreen 2D canvas. Each glyph
+ * is drawn in Creepster at INK_FONT_PX with the same line box as
+ * .gs-ts-fill (line-height 0.86, half-leading above the font ascent), so a
+ * column's bottom is in em from the top of the letter box. Columns span the
+ * letter's box width (advance + letter-spacing), like a Drip_Spot's leftPct.
+ * A column's bottom is the shallowest of its pixels' lowest ink rows (alpha
+ * above 50 %), so a tucked stream is covered across its whole width; a
+ * column with an uninked pixel is null. Any failure (no 2D context, tainted
+ * canvas, jsdom) gives null and the 0.6 em fallback.
+ */
+export function createInkMeasurer(): (glyph: string) => InkProfile {
+  let ctx: CanvasRenderingContext2D | null | undefined;
+  return (glyph) => {
+    try {
+      if (ctx === undefined) ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      if (!ctx) return null;
+      const fpx = INK_FONT_PX;
+      const font = `400 ${fpx}px Creepster`;
+      ctx.font = font;
+      const m = ctx.measureText(glyph);
+      const asc = m.fontBoundingBoxAscent;
+      const desc = m.fontBoundingBoxDescent;
+      if (!(m.width > 0) || !Number.isFinite(asc) || !Number.isFinite(desc)) return null;
+      const w = Math.ceil(m.width + TITLE_SPACING_EM * fpx);
+      const pad = Math.ceil(0.3 * fpx); // room for ink above the box top
+      const h = Math.ceil(1.4 * fpx) + pad;
+      const canvas = ctx.canvas;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.font = font; // resizing resets the context state
+      ctx.clearRect(0, 0, w, h);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#fff";
+      const baselineEm = (TITLE_LINE_EM - (asc + desc) / fpx) / 2 + asc / fpx;
+      ctx.fillText(glyph, 0, pad + baselineEm * fpx);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const cols = TITLE.inkColumns;
+      const profile: Array<number | null> = [];
+      for (let c = 0; c < cols; c++) {
+        const x0 = Math.floor((c * w) / cols);
+        const x1 = Math.max(x0 + 1, Math.floor(((c + 1) * w) / cols));
+        let bottom = Infinity;
+        for (let x = x0; x < x1 && bottom >= 0; x++) {
+          let low = -1;
+          for (let y = h - 1; y >= 0; y--) {
+            if (data[(y * w + x) * 4 + 3]! > 127) {
+              low = y;
+              break;
+            }
+          }
+          bottom = low < 0 ? -1 : Math.min(bottom, low);
+        }
+        profile.push(bottom >= 0 && Number.isFinite(bottom) ? (bottom + 1 - pad) / fpx : null);
+      }
+      return profile;
+    } catch {
+      return null;
+    }
+  };
+}
+
 /**
  * Run Drip_Cycles at one Drip_Spot until `alive()` is false. Each cycle is one
- * pair of Web Animations (stream: scaleY from a top origin; bead: translate,
- * scale and opacity), so the browser composites them with no per-frame script.
+ * pair of Web Animations on transform and opacity only (stream: scaleY from a
+ * top origin; bulb: translateY riding the tip, then an accelerating fall or a
+ * slow ride back up), so the browser composites them with no per-frame
+ * script. `startDelay` (s) is added to the first cycle (planFirstDelays).
  */
-function runDrip(stream: HTMLElement, bead: HTMLElement, alive: () => boolean, first: boolean): void {
+function runDrip(stream: HTMLElement, bulb: HTMLElement, alive: () => boolean, first: boolean, startDelay = 0): void {
   if (!alive() || typeof stream.animate !== "function") return;
   const c = nextDripCycle(Math.random, first);
   const tail = Math.max(c.retract, c.fall ? c.fall.seconds : 0);
@@ -84,44 +165,53 @@ function runDrip(stream: HTMLElement, bead: HTMLElement, alive: () => boolean, f
   const kHold = (c.grow + c.hold) / total;
   const kRetract = (c.grow + c.hold + c.retract) / total;
   const L = `${(DRIP_LENGTH_EM * c.reach).toFixed(3)}em`;
-  const timing: KeyframeAnimationOptions = { duration: total * 1000, delay: c.delay * 1000, fill: "none" };
+  const reach = c.reach.toFixed(3);
+  // Ooze: a slow swell, a steady creep, and a gentle stop.
+  const ooze = "cubic-bezier(0.45, 0.05, 0.55, 1)";
+  const timing: KeyframeAnimationOptions = { duration: total * 1000, delay: (c.delay + startDelay) * 1000, fill: "none" };
   const anim = stream.animate(
     [
-      { offset: 0, transform: "scaleY(0)", easing: "cubic-bezier(0.5, 0, 0.75, 0.6)" },
-      { offset: kGrow, transform: `scaleY(${c.reach.toFixed(3)})` },
-      { offset: kHold, transform: `scaleY(${c.reach.toFixed(3)})`, easing: "ease-in-out" },
+      { offset: 0, transform: "scaleY(0)", easing: ooze },
+      { offset: kGrow, transform: `scaleY(${reach})` },
+      { offset: kHold, transform: `scaleY(${reach})`, easing: "ease-in-out" },
       { offset: kRetract, transform: "scaleY(0)" },
       { offset: 1, transform: "scaleY(0)" },
     ],
     timing,
   );
-  const beadFrames: Keyframe[] = [
-    { offset: 0, transform: "translateY(0) scale(0.35)", opacity: 0, easing: "cubic-bezier(0.5, 0, 0.75, 0.6)" },
+  const bulbFrames: Keyframe[] = [
+    { offset: 0, transform: "translateY(0)", opacity: 0, easing: ooze },
     { offset: Math.min(kGrow, 0.08), opacity: 1 },
-    { offset: kGrow, transform: `translateY(${L}) scale(1)`, opacity: 1 },
+    { offset: kGrow, transform: `translateY(${L})`, opacity: 1 },
   ];
   if (c.fall) {
     const kFall = (c.grow + c.hold + c.fall.seconds) / total;
-    beadFrames.push(
-      { offset: kHold, transform: `translateY(${L}) scale(1)`, opacity: 1, easing: "cubic-bezier(0.55, 0, 1, 0.45)" },
-      { offset: kFall, transform: `translateY(calc(${L} + ${c.fall.distance.toFixed(1)}px)) scale(0.85)`, opacity: 0 },
-      { offset: 1, transform: `translateY(calc(${L} + ${c.fall.distance.toFixed(1)}px)) scale(0.85)`, opacity: 0 },
+    const end = `translateY(calc(${L} + ${c.fall.distance.toFixed(1)}px))`;
+    bulbFrames.push(
+      { offset: kHold, transform: `translateY(${L})`, opacity: 1, easing: "cubic-bezier(0.55, 0, 1, 0.45)" },
+      { offset: kFall, transform: end, opacity: 0 },
+      { offset: 1, transform: end, opacity: 0 },
     );
   } else {
-    beadFrames.push(
-      { offset: kHold, transform: `translateY(${L}) scale(1)`, opacity: 1, easing: "ease-in-out" },
-      { offset: kRetract, transform: "translateY(0) scale(0.35)", opacity: 0 },
-      { offset: 1, transform: "translateY(0) scale(0.35)", opacity: 0 },
+    bulbFrames.push(
+      { offset: kHold, transform: `translateY(${L})`, opacity: 1, easing: "ease-in-out" },
+      { offset: kHold + 0.85 * (kRetract - kHold), opacity: 1 },
+      { offset: kRetract, transform: "translateY(0)", opacity: 0 },
+      { offset: 1, transform: "translateY(0)", opacity: 0 },
     );
   }
-  bead.animate(beadFrames, timing);
+  bulb.animate(bulbFrames, timing);
   anim.finished.then(
-    () => runDrip(stream, bead, alive, false),
+    () => runDrip(stream, bulb, alive, false),
     () => undefined, // cancelled on dispose
   );
 }
 
-export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks): TitleScreen {
+export function createTitleScreen(
+  parent: HTMLElement,
+  hooks: TitleScreenHooks,
+  options: TitleScreenOptions = {},
+): TitleScreen {
   const reducedMotion = prefersReducedMotion();
   const root = el("div", "gs-ts");
   root.setAttribute("data-ui", "");
@@ -139,13 +229,15 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
   rs.setProperty("--gs-title-vw", `${TITLE.titleVw}vw`);
 
   // -- Title: two words. Each letter is a .gs-ts-sway span (its own slow
-  // transform loop) holding a glow copy, its drips, and the crisp gradient
-  // fill. The sway numbers are written once here; no script runs per frame.
+  // transform loop) holding a glow copy, its drips (added once the font has
+  // loaded and the Ink_Profiles are measured), and the crisp gradient fill.
+  // The sway numbers are written once here; no script runs per frame.
   const h1 = el("h1", "gs-ts-title");
   h1.setAttribute("aria-label", "Graveyard Shift");
   const letterCount = WORDS.reduce((n, w) => n + w.length, 0);
   const sway = planSway(Math.random, letterCount);
-  const spots = reducedMotion ? [] : planDripSpots(Math.random, letterCount);
+  const glyphs: string[] = [];
+  const boxes: Array<[HTMLElement, HTMLElement]> = []; // [sway box, fill]
   const drips: Array<[HTMLElement, HTMLElement]> = [];
   let index = 0;
   for (const word of WORDS) {
@@ -162,17 +254,10 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
       st.setProperty("--sp", `${f2(p.period / 2)}s`);
       st.setProperty("--so", `${f2(p.offset)}s`);
       box.append(el("span", "gs-ts-glow", word[i]));
-      for (const spot of spots) {
-        if (spot.letter !== index) continue;
-        const drip = el("i", "gs-ts-drip");
-        drip.style.left = `${f2(spot.leftPct)}%`;
-        const stream = el("b", "gs-ts-stream");
-        const bead = el("b", "gs-ts-bead");
-        drip.append(stream, bead);
-        box.append(drip);
-        drips.push([stream, bead]);
-      }
-      box.append(el("span", "gs-ts-fill", word[i]));
+      const fill = el("span", "gs-ts-fill", word[i]);
+      box.append(fill);
+      boxes.push([box, fill]);
+      glyphs.push(word[i]!);
       wordEl.append(box);
     }
     h1.append(wordEl);
@@ -180,7 +265,6 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
 
   // -- Column --
   const col = el("div", "gs-ts-col");
-  const tagline = el("p", "gs-ts-tagline", "The last machine still running. Don't let the lights go out.");
 
   const card = el("div", "gs-ts-card");
   const keys = el("ul", "gs-ts-keys");
@@ -193,8 +277,7 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
   keys.append(
     row([["←"], " ", ["→"], " / ", ["A"], " ", ["D"], ": Move"]),
     row([["Space"], ": Fire"]),
-    row([["?"], " button on the machine: How to play"]),
-    row(["Click outside the machine: Step back / return"]),
+    row([["C"], ": Camera"]),
   );
   card.append(keys);
 
@@ -215,14 +298,43 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
     start.append(span);
   }
 
-  col.append(tagline, card, start);
+  col.append(card, start);
   root.append(h1, col);
   parent.append(root);
 
-  // Drips: one staggered, independently drawn cycle loop per Drip_Spot.
+  // Drips (Requirement 56): measure each glyph's Ink_Profile once, place the
+  // Drip_Spots on ink, insert each drip before its letter's fill (so the
+  // glyph covers the stream's top), and start one staggered, independently
+  // drawn cycle loop per spot. Built after the title font loads so the
+  // profile matches the rendered glyph; at once where document.fonts is
+  // missing (jsdom).
   let disposed = false;
   const alive = (): boolean => !disposed;
-  for (const [stream, bead] of drips) runDrip(stream, bead, alive, true);
+  const buildDrips = (): void => {
+    if (disposed || reducedMotion) return;
+    const measure = options.measureInk ?? createInkMeasurer();
+    const profiles = glyphs.map((g) => measure(g));
+    const spots = planDripSpots(Math.random, letterCount, profiles);
+    for (const spot of spots) {
+      const [box, fill] = boxes[spot.letter]!;
+      const drip = el("i", "gs-ts-drip");
+      drip.style.left = `${f2(spot.leftPct)}%`;
+      drip.style.setProperty("--top", `${spot.topEm.toFixed(3)}em`);
+      const stream = el("b", "gs-ts-stream");
+      const bulb = el("b", "gs-ts-bulb");
+      drip.append(stream, bulb);
+      box.insertBefore(drip, fill);
+      drips.push([stream, bulb]);
+    }
+    const delays = planFirstDelays(Math.random, drips.length);
+    drips.forEach(([stream, bulb], i) => runDrip(stream, bulb, alive, true, delays[i]));
+  };
+  const fonts = (document as { fonts?: FontFaceSet }).fonts;
+  if (!reducedMotion && fonts && typeof fonts.load === "function") {
+    fonts.load(`400 ${INK_FONT_PX}px Creepster`).then(buildDrips, buildDrips);
+  } else {
+    buildDrips();
+  }
 
   // -- Flicker + transition state --
   let plan: FlickerPlan = planFlicker(Math.random);
@@ -267,8 +379,8 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
     disposed = true;
     start.removeEventListener("click", onClick);
     window.removeEventListener("keydown", onKey);
-    for (const [stream, bead] of drips) {
-      for (const e of [stream, bead]) {
+    for (const [stream, bulb] of drips) {
+      for (const e of [stream, bulb]) {
         if (typeof e.getAnimations === "function") for (const a of e.getAnimations()) a.cancel();
       }
     }

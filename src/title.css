@@ -57,11 +57,29 @@
     transform: translate(var(--sx, 0px), var(--sy, 0px)) rotate(var(--sr, 0deg));
   }
 }
-/* Fill layer: crisp gradient letter, painted above its glow and drips. */
+/* Fill layer: crisp gradient letter, painted above its glow and drips.
+   Requirement 56.15 (the dark top-left of the "Y"): background-clip: text
+   only paints inside the element's box, and a probe screenshot with the box
+   outlined showed the Y's top-left serif overhanging the box's left edge, so
+   that sliver got only the transparent glow copy and looked darker. The
+   padding / negative margin pair enlarges the paint box on every side without
+   moving the letter or changing its layout box, and the gradient stops are
+   pinned in em (8 / 52 / 94 % of the 0.86em line box, offset by the padding)
+   so each glyph row keeps its color; overhanging ink above or below the box
+   takes the flat end colors. */
 .gs-ts-fill {
+  --pad: 0.22em;
+  --padx: 0.12em;
   position: relative;
   display: inline-block;
-  background: linear-gradient(180deg, var(--gs-g0) 8%, var(--gs-g1) 52%, var(--gs-g2) 94%);
+  padding: var(--pad) var(--padx);
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--padx));
+  background: linear-gradient(
+    180deg,
+    var(--gs-g0) calc(var(--pad) + 0.069em),
+    var(--gs-g1) calc(var(--pad) + 0.447em),
+    var(--gs-g2) calc(var(--pad) + 0.808em)
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -89,44 +107,45 @@
   }
 }
 
-/* Drips (polish brief 3 §1.3): a thin tapered stream that grows with scaleY
-   from a top origin, and a round bead riding its tip. src/title.ts animates
-   only their transform and opacity. Colors: the letter gradient, ~15% darker;
-   the bead's glow stays under the letters' glow. */
+/* Drips (polish brief 3 §1.3, reshaped by Requirement 56): one continuous
+   liquid shape per Drip_Spot, a thin, mildly tapered stream that oozes down
+   with scaleY from a top origin and a small teardrop Drip_Bulb (1.4x the
+   stream width, twice as tall as wide, narrow end up) riding its tip with
+   translateY. src/title.ts animates only their transform and opacity. The
+   drip sits before .gs-ts-fill in the DOM and starts --top em below the
+   letter box top, tucked under the ink, so the glyph covers its top end.
+   Colors: the letter gradient, ~15% darker. */
 .gs-ts-drip {
+  --w: max(2px, 0.024em);
   position: absolute;
-  top: 0.72em;
+  top: var(--top, 0.6em);
   width: 0;
   height: 0;
   pointer-events: none;
 }
 .gs-ts-stream,
-.gs-ts-bead {
+.gs-ts-bulb {
   position: absolute;
   top: 0;
   display: block;
 }
 .gs-ts-stream {
-  --w: max(2px, 0.024em);
   width: var(--w);
   margin-left: calc(var(--w) / -2);
   height: 0.3em;
   background: linear-gradient(180deg, #d9661a 0%, #c8420f 45%, #a51f0a 100%);
-  clip-path: polygon(0 0, 100% 0, 68% 100%, 32% 100%);
+  clip-path: polygon(0 0, 100% 0, 80% 100%, 20% 100%);
   transform-origin: 50% 0;
   transform: scaleY(0);
 }
-.gs-ts-bead {
-  --b: max(4px, 0.052em);
-  width: var(--b);
-  height: var(--b);
-  margin: calc(var(--b) * -0.55) 0 0 calc(var(--b) / -2);
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 32%, #e8781f 0%, #c33a0e 55%, #8e1a08 100%);
-  box-shadow: 0 0 0.03em rgba(194, 36, 12, 0.35);
+.gs-ts-bulb {
+  width: calc(var(--w) * 1.4);
+  height: calc(var(--w) * 2.8);
+  margin: calc(var(--w) * -1) 0 0 calc(var(--w) * -0.7);
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 40% 65%, #d9661a 0%, #b8360d 55%, #8e1a08 100%);
   opacity: 0;
 }
-
 /* -- Column text ------------------------------------------------------------- */
 
 .gs-ts-col {
@@ -135,11 +154,6 @@
   align-items: center;
   gap: clamp(8px, 1.4vh, 14px);
   max-width: min(720px, 100%);
-}
-.gs-ts-tagline {
-  margin: 0.2em 0 0;
-  font-size: clamp(14px, 1.6vw, 19px);
-  color: #c9b8e8;
 }
 .gs-ts-card {
   box-sizing: border-box;

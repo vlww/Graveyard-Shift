@@ -8,7 +8,7 @@
 // try/catch, so this module also loads (and is testable) under Node.
 //
 // Later brief-2 tasks consume the CREEP, TENDRIL_TUBES, FIGURE, NIGHT_WINDOW, SHIFT_INTRO,
-// ATTRACT_AWAKE, NIGHT_MACHINE, TENDRIL_REACH and JOYSTICK_TWITCH blocks; values follow `.kiro/specs/graveyard-shift/design.md`
+// NIGHT_MACHINE, TENDRIL_REACH and JOYSTICK_TWITCH blocks; values follow `.kiro/specs/graveyard-shift/design.md`
 // ("Feature brief 2") and `docs/feature-brief-2.md`.
 
 // -- Creep (§1.1) --------------------------------------------------------------
@@ -387,15 +387,6 @@ export const SHIFT_INTRO = {
   glitchShift: 9,
   gentleShift: 1,
 } as const;
-/** "THEY ARE AWAKE" under INSERT COIN in attract during the night window (§5). */
-export const ATTRACT_AWAKE = {
-  text: "THEY ARE AWAKE",
-  y: 218,
-  color: "#d8382a",
-  /** Blink rate (Hz) and phase, chosen out of sync with INSERT COIN (1.6 Hz). */
-  blinkHz: 1.05,
-  blinkPhase: 0.37,
-} as const;
 /**
  * The Night_Machine (§5, Requirement 35.3-35.5): KRAKEN wakes up, broken.
  * Its glass shows rolling static through a second CRT material; one cool
@@ -586,39 +577,59 @@ export const TITLE = {
   swayPeriodMax: 6,
   /** Neighbouring letters' phase offsets differ by at least this much, s. */
   swayOffsetGap: 0.15,
-  // -- Drips (polish brief 3 §1.3, Requirement 42).
+  // -- Drips (polish brief 3 §1.3, Requirement 42; slowed and reshaped by
+  // owner feedback, Requirement 56).
   /** Share of letters that drip (rounded to the nearest letter). */
   dripLetterShare: 0.8,
   /** Drip_Spots per dripping letter. */
-  dripSpotsMin: 2,
+  dripSpotsMin: 1,
   dripSpotsMax: 3,
-  /** Drip_Spot positions along a letter's bottom edge, % of its width, and their least spacing. */
+  /** Fallback Drip_Spot positions (no Ink_Profile), % of the letter width, and the least spacing on one letter. */
   dripLeftMin: 15,
   dripLeftMax: 85,
-  dripSpotGap: 15,
-  /** First cycle's start stagger, s (from 0). */
-  dripFirstDelayMax: 5,
+  dripSpotGap: 10,
+  /** First cycle's start stagger, s (from 0); dripFirstEarly spots start within dripFirstEarlyMax s. */
+  dripFirstDelayMax: 10,
+  dripFirstEarly: 3,
+  dripFirstEarlyMax: 1,
   /** Rest between cycles at one spot, s. */
-  dripRestMin: 0.5,
-  dripRestMax: 2.5,
-  /** Stream growth, s. */
-  dripGrowMin: 2,
-  dripGrowMax: 5,
-  /** Full-length hold before the bead breaks or the stream retracts, s. */
-  dripHoldMin: 0.2,
-  dripHoldMax: 0.8,
+  dripRestMin: 3,
+  dripRestMax: 8,
+  /** Stream growth (a slow ooze), s. */
+  dripGrowMin: 8,
+  dripGrowMax: 16,
+  /** Full-length hold before the bulb breaks or the stream retracts, s. */
+  dripHoldMin: 1,
+  dripHoldMax: 3,
   /** Stream length this cycle, as a share of the full drip length. */
   dripReachMin: 0.55,
   dripReachMax: 1,
-  /** Chance the bead breaks off, its fall distance (px) and fall time (s). */
+  /** Chance the bulb breaks off, its fall distance (px) and fall time (s). */
   dripFallChance: 0.4,
   dripFallMinPx: 30,
   dripFallMaxPx: 80,
-  dripFallSecondsMin: 0.5,
-  dripFallSecondsMax: 0.9,
+  dripFallSecondsMin: 1.5,
+  dripFallSecondsMax: 2.5,
   /** Stream retract, s. */
-  dripRetractMin: 0.6,
-  dripRetractMax: 1.4,
+  dripRetractMin: 4,
+  dripRetractMax: 8,
+  /** A stream starts this far above its column's lowest ink, em (the glyph covers its top). */
+  dripTuckMin: 0.04,
+  dripTuckMax: 0.1,
+  /** Stream start below the letter box top when the Ink_Profile cannot be measured, em. */
+  dripFallbackTopEm: 0.6,
+  /** Drip_Bulb widest width / stream top width, and bulb height / bulb width. */
+  dripBulbWidthRatio: 1.4,
+  dripBulbAspect: 2.0,
+  /**
+   * Preferred Drip_Spot columns: within dripBottomBandEm of the letter's
+   * lowest ink (its bottom edge, not an arm or crossbar), with both
+   * neighbours' bottoms within dripFlatEm (a flat edge, not a steep notch).
+   */
+  dripBottomBandEm: 0.15,
+  dripFlatEm: 0.03,
+  /** Ink_Profile resolution: columns across one letter's advance width. */
+  inkColumns: 32,
   /** Start transition: dying-neon flicker-out, black hold, fade back to the scene, s. */
   neonOutSeconds: 1.2,
   blackSeconds: 0.4,

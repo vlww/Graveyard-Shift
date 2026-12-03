@@ -11,7 +11,7 @@
 // and the in-game HUD.
 //
 // Task 9.2 adds the phase-specific screens drawn on top: the ATTRACT screen
-// (HI score, stacked GRAVEYARD / SHIFT Creepster title via fitText, point table
+// (stacked GRAVEYARD / SHIFT Creepster title via fitText, point table
 // with sprite icons, "DIVING FOES SCORE DOUBLE", blinking "INSERT COIN", and a
 // ground-drifting ghost), the "NIGHT n" banner over live play, and the GAME
 // OVER screen (dim overlay + red Creepster title + final score). It also wires
@@ -26,7 +26,7 @@ import { fitText } from "./textfit";
 import type { TextMeasurer } from "./textfit";
 import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
 import { decayKillFlash, killFlashAlpha, pokeKillFlash } from "./killFlash";
-import { ATTRACT_AWAKE, HISCORE, SHIFT_INTRO, reduceFlashCap } from "../atmosphere/config";
+import { HISCORE, SHIFT_INTRO, reduceFlashCap } from "../atmosphere/config";
 import { rankFor, topScore } from "./hiscoreTable";
 import { REPLAY_PROMPT, replayPromptOn } from "./replay";
 import {
@@ -147,7 +147,6 @@ function memoLast(format: (n: number) => string): (n: number) => string {
 
 const scoreText = memoLast((n) => pad6(n));
 const hiText = memoLast((n) => pad6(n));
-const attractHiText = memoLast((n) => `HI ${pad6(n)}`);
 const gameOverScoreText = memoLast((n) => `SCORE ${pad6(n)}`);
 const nightText = memoLast((n) => `NIGHT ${n}`);
 const countdownText = memoLast((n) => String(n));
@@ -198,6 +197,8 @@ function gradientsFor(ctx: CanvasRenderingContext2D): GradientCache {
  * Requirement 27.16: slightly darker than before (#ffe08a / #ff5a12) so the
  * letters stay below the bloom threshold's worst push.
  */
+/** Every Attract_Screen element sits this much lower than before Requirement 56.18, px. */
+export const ATTRACT_SHIFT_Y = 4;
 export const TITLE_TOP = "#ffd27a";
 export const TITLE_BOTTOM = "#e8500f";
 
@@ -384,20 +385,15 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     void m; // measurer is used via ensureTitleSizes() over the shared ctx
     const sizes = ensureTitleSizes();
 
-    // HI score near the top (orange), matching 04.
-    c.save();
-    c.textAlign = "center";
-    c.textBaseline = "top";
-    c.fillStyle = COLOR_SCORE;
-    c.font = HUD_FONT;
-    c.fillText(attractHiText(hudHiScore(state)), SCREEN_W / 2, 6);
-    c.restore();
+    // Requirement 56.16-56.18 (owner feedback): no HI line (the HUD shows it
+    // in play) and no night-window line; everything sits ATTRACT_SHIFT_Y lower.
+    const dy = ATTRACT_SHIFT_Y;
 
     // Stacked GRAVEYARD / SHIFT title with a vertical gradient + glow. The
     // y-centers are spaced to keep both words (up to 48px) inside the canvas
     // without overlapping or clipping (see 04-attract-title.png).
-    drawTitleWord(c, "GRAVEYARD", SCREEN_W / 2, 40, sizes.graveyard);
-    drawTitleWord(c, "SHIFT", SCREEN_W / 2, 78, sizes.shift);
+    drawTitleWord(c, "GRAVEYARD", SCREEN_W / 2, 40 + dy, sizes.graveyard);
+    drawTitleWord(c, "SHIFT", SCREEN_W / 2, 78 + dy, sizes.shift);
 
     // Subtitle (Press Start 2P, small, light).
     c.save();
@@ -405,11 +401,11 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textBaseline = "middle";
     c.fillStyle = "#d8d2e8";
     c.font = HUD_FONT;
-    c.fillText("THE NIGHT WATCH NEVER ENDS", SCREEN_W / 2, 108);
+    c.fillText("THE NIGHT WATCH NEVER ENDS", SCREEN_W / 2, 108 + dy);
     c.restore();
 
     // Point table with sprite icons: ghost 100, bat 150, skull 300.
-    drawPointTable(c, cache);
+    drawPointTable(c, cache, 130 + dy);
 
     // "DIVING FOES SCORE DOUBLE".
     c.save();
@@ -417,7 +413,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.textBaseline = "middle";
     c.fillStyle = "#c8b8e0";
     c.font = HUD_FONT;
-    c.fillText("DIVING FOES SCORE DOUBLE", SCREEN_W / 2, 182);
+    c.fillText("DIVING FOES SCORE DOUBLE", SCREEN_W / 2, 182 + dy);
     c.restore();
 
     // Blinking INSERT COIN near the bottom (blink from sim time).
@@ -427,21 +423,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       c.textBaseline = "middle";
       c.fillStyle = "#ffe08a";
       c.font = HUD_FONT;
-      c.fillText("INSERT COIN", SCREEN_W / 2, 204);
-      c.restore();
-    }
-
-    // Night window (Requirement 35.8): "THEY ARE AWAKE" under INSERT COIN,
-    // blinking at its own rate and phase so the two lines drift in and out of
-    // step.
-    const A = ATTRACT_AWAKE;
-    if (state.nightWindow && Math.floor(state.time * A.blinkHz + A.blinkPhase) % 2 === 0) {
-      c.save();
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillStyle = A.color;
-      c.font = HUD_FONT;
-      c.fillText(A.text, SCREEN_W / 2, A.y);
+      c.fillText("INSERT COIN", SCREEN_W / 2, 204 + dy);
       c.restore();
     }
   }

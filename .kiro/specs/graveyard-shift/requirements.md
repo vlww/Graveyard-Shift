@@ -430,6 +430,10 @@ so that the game flow is clear.
 1. WHILE the game is in attract, THE Renderer_2D SHALL draw the HI score, the
    stacked "GRAVEYARD" / "SHIFT" title in Creepster auto-sized to fit, the point
    table with sprites, "DIVING FOES SCORE DOUBLE", and a blinking "INSERT COIN".
+   > **Superseded in part by Requirement 56.16–56.18 (owner feedback after
+   > polish brief 3):** the attract screen no longer draws the HI score line,
+   > and the remaining attract content moves 4 px lower. The HUD "HI" during
+   > play is unchanged.
 2. WHEN a wave starts, THE Renderer_2D SHALL draw a "NIGHT n" banner for 2
    seconds.
 3. WHEN lives reach 0, THE Renderer_2D SHALL draw "GAME OVER" in red Creepster
@@ -973,6 +977,11 @@ the sound and glides me into the dark arcade.
 >   elsewhere on the Title_Screen does nothing (Requirement 44.6).
 > - Criterion 12: the "H · help" marker is removed (Requirement 46).
 
+> **Partly superseded by Requirement 56 (owner feedback after polish brief
+> 3):** criterion 5's tagline "The last machine still running. Don't let the
+> lights go out." is removed (Requirement 56.13), and the controls card shows
+> move, fire, and camera only (Requirement 56.14).
+
 #### Acceptance Criteria
 
 1. WHEN the application loads, THE Title_Screen SHALL display an HTML/CSS overlay
@@ -1227,6 +1236,9 @@ more dangerous.
    Figure as visible whenever `power < 0.7`.
 8. WHILE within the Night_Window AND in attract mode, THE Renderer_2D SHALL add a
    "THEY ARE AWAKE" line under "INSERT COIN" that blinks out of sync with it.
+   > **Superseded by Requirement 56.17 (owner feedback after polish brief 3):**
+   > the "THEY ARE AWAKE" line is removed; the attract screen is the same
+   > inside and outside the Night_Window.
 
 ### Requirement 36: High-score note and initials entry (brief §6)
 
@@ -1463,6 +1475,13 @@ letters look wet and alive.
 
 > **Supersedes the 3–5 drips of design §3 and task 26.1.**
 
+> **Partly superseded by Requirement 56.1–56.11 (owner feedback after polish
+> brief 3):** criterion 1's spot placement (now on inked bottom columns, 1–3
+> per letter, tucked under the glyph), criterion 2's round bead and 2–5 s
+> growth (now a teardrop Drip_Bulb and 8–16 s), criterion 3's fall timing,
+> criterion 5's 0.5–2.5 s rest (now 3–8 s), and criterion 6's stagger window.
+> Criteria 4, 7, 8, and 9 still hold.
+
 #### Acceptance Criteria
 
 1. THE Title_Screen SHALL place Drip_Spots on 80% of the Title_Letters, rounded
@@ -1543,6 +1562,9 @@ controls I actually use, so that I learn them once on the title screen.
 1. THE Controls_Card SHALL show exactly four lines: "← → / A D: Move",
    "Space: Fire", "? button on the machine: How to play", and "Click outside
    the machine: Step back / return", with the keys shown as key caps.
+   > **Superseded by Requirement 56.14 (owner feedback after polish brief 3):**
+   > the Controls_Card shows exactly three lines: "← → / A D: Move",
+   > "Space: Fire", and "C: Camera".
 
 ### Requirement 46: No on-screen HTML chrome (brief §2)
 
@@ -1820,3 +1842,85 @@ something.
    demo tips" section next to the other Demo_Params.
 9. IF the HiScore_Table cannot be read, THEN THE Build_System SHALL fall back to
    the Default_HiScore_Table, so that the HUD "HI" shows 49450.
+
+**Added glossary terms (owner feedback after polish brief 3)**
+
+- **Drip_Bulb**: The teardrop at the tip of a drip stream, narrow end up and
+  only slightly wider than the stream. Replaces the round bead.
+- **Ink_Profile**: For one Title_Letter, the lowest inked row of the glyph at
+  each of a fixed number of columns across the letter's width (in em from the
+  top of the letter box), or none where the column has no ink. Measured once
+  when the Title_Screen is built.
+- **Attract_Screen**: The attract-mode page that the Renderer_2D draws on the
+  hero CRT before play.
+
+### Requirement 56: Owner feedback after polish brief 3
+
+**User Story:** As the owner, I want the title drips to ooze slowly and look
+real, every title letter evenly lit, and both the title screen and the CRT
+Attract_Screen decluttered, so that the first screens look polished and simple.
+
+> **Supersedes** Requirement 16.1's attract HI line, Requirement 29.5's
+> tagline, Requirement 35.8, Requirement 42.1–42.3, 42.5, and 42.6, and
+> Requirement 45.1. Requirements 42.4 and 42.7–42.9 still hold.
+
+#### Acceptance Criteria
+
+1. WHEN a Drip_Cycle starts, THE Title_Screen SHALL grow a thin stream with a
+   top width of `max(2px, 0.024em)` downward from its Drip_Spot, ending in a
+   Drip_Bulb.
+2. THE Title_Screen SHALL draw each Drip_Bulb as a teardrop with its narrow end
+   joined to the stream and its round end down, with a widest width between 1.2
+   and 1.6 times the stream's top width and a height between 1.6 and 2.4 times
+   the Drip_Bulb's widest width.
+3. WHEN a Drip_Cycle starts, THE Title_Screen SHALL grow the stream to its full
+   length for that cycle over a duration between 8 and 16 seconds.
+4. WHEN a stream reaches its full length, THE Title_Screen SHALL hold the
+   stream still for a duration between 1 and 3 seconds.
+5. WHEN a drip finishes holding, THE Title_Screen SHALL shrink the stream and
+   any attached Drip_Bulb back up to the Drip_Spot over a duration between 4
+   and 8 seconds.
+6. WHEN a drip finishes holding, THE Title_Screen SHALL break the Drip_Bulb off
+   with a probability of 0.4, and a broken-off Drip_Bulb SHALL fall between 30
+   and 80 px over a duration between 1.5 and 2.5 seconds while fading to zero
+   opacity.
+7. WHEN a stream has shrunk back, THE Title_Screen SHALL wait between 3 and 8
+   seconds and then start a new Drip_Cycle at the same Drip_Spot.
+8. WHEN the Title_Screen is built, THE Title_Screen SHALL delay each
+   Drip_Spot's first Drip_Cycle by an independent duration between 0 and 10
+   seconds, with at least `min(3, spot count)` Drip_Spots starting within the
+   first 1 second.
+9. THE Title_Screen SHALL place Drip_Spots on 80% of the Title_Letters, rounded
+   to the nearest letter, with 1 to 3 Drip_Spots per chosen letter, each on a
+   column where that letter's Ink_Profile has ink, and Drip_Spots on one letter
+   at least 10% of the letter width apart.
+10. THE Title_Screen SHALL start each stream between 0.04 em and 0.1 em above
+    the lowest ink of its column in the Ink_Profile and paint the stream behind
+    the letter fill, so that the letter covers the top end of every drip.
+11. IF the Ink_Profile of a Title_Letter cannot be measured, THEN THE
+    Title_Screen SHALL keep the planned Drip_Spot positions on that letter and
+    start each of its streams 0.6 em below the top of the letter box.
+12. THE Title_Screen SHALL animate streams and Drip_Bulbs with `transform` and
+    `opacity` only, measure each Ink_Profile once when the Title_Screen is
+    built, and run no script per frame for the drips.
+13. THE Title_Screen SHALL omit the tagline "The last machine still running.
+    Don't let the lights go out." and its styles.
+14. THE Controls_Card SHALL show exactly three lines, "← → / A D: Move",
+    "Space: Fire", and "C: Camera", with the keys shown as key caps.
+15. THE Title_Screen SHALL paint the letter gradient over every inked pixel of
+    every Title_Letter, including the top-left of the "Y" in GRAVEYARD, with
+    each glyph row keeping the gradient color it has at the gradient stops of
+    Requirement 29.2.
+16. WHILE the game is in attract, THE Renderer_2D SHALL draw the Attract_Screen
+    with the stacked "GRAVEYARD" / "SHIFT" title, "THE NIGHT WATCH NEVER ENDS",
+    the point table, "DIVING FOES SCORE DOUBLE", and the blinking "INSERT
+    COIN", and without a HI score line.
+17. WHILE within the Night_Window AND in attract mode, THE Renderer_2D SHALL
+    draw the same Attract_Screen as outside the Night_Window, without a "THEY
+    ARE AWAKE" line.
+18. THE Renderer_2D SHALL draw every Attract_Screen element 4 px lower than
+    before this change, at the same font sizes (design brief §7).
+19. WHILE the game is playing, THE Renderer_2D SHALL draw the HUD "HI" value
+    from the HiScore_Table, and THE HiScore_Note SHALL show the HiScore_Table.
+20. IF any non-test source file under `src/` contains the tagline text or the
+    text "THEY ARE AWAKE", THEN THE Build_System test suite SHALL fail.

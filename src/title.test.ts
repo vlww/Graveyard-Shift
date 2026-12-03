@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTitleScreen, type TitleScreen } from "./title";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTitleScreen, type TitleScreen, type TitleScreenOptions } from "./title";
 
 let screen: TitleScreen | null = null;
 
-function build(): { begin: ReturnType<typeof vi.fn>; root: HTMLElement } {
+function build(options?: TitleScreenOptions): { begin: ReturnType<typeof vi.fn>; root: HTMLElement } {
   const begin = vi.fn();
-  screen = createTitleScreen(document.body, { onBegin: begin, onReveal: () => {}, onDone: () => {} });
+  screen = createTitleScreen(document.body, { onBegin: begin, onReveal: () => {}, onDone: () => {} }, options);
   return { begin, root: document.querySelector<HTMLElement>(".gs-ts")! };
 }
 
@@ -18,7 +18,14 @@ function setReducedMotion(on: boolean | null): void {
   window.matchMedia = ((q: string) => ({ matches: on && q.includes("reduce"), media: q })) as never;
 }
 
+// jsdom has no 2D canvas: getContext returns null after logging "not
+// implemented". Return the same null quietly, so the ink measurer takes its
+// real fallback path without console noise.
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
 afterEach(() => {
+  vi.restoreAllMocks();
   screen?.dispose();
   screen = null;
   setReducedMotion(null);
@@ -41,26 +48,26 @@ describe("Title_Screen DOM (polish brief 3 §1)", () => {
     expect(root.querySelector(".gs-ts-notice, .gs-ts-toggle, .gs-ts-warn, .gs-ts-sub")).toBeNull();
   });
 
-  it("shows exactly the four controls-card lines with key caps", () => {
+  it("shows exactly the three controls-card lines with key caps (Requirement 56.14)", () => {
     const { root } = build();
     const lines = [...root.querySelectorAll(".gs-ts-card li")].map(text);
-    expect(lines).toEqual([
-      "← → / A D: Move",
-      "Space: Fire",
-      "? button on the machine: How to play",
-      "Click outside the machine: Step back / return",
-    ]);
+    expect(lines).toEqual(["← → / A D: Move", "Space: Fire", "C: Camera"]);
     const caps = [...root.querySelectorAll(".gs-ts-card kbd")].map(text);
-    expect(caps).toEqual(["←", "→", "A", "D", "Space", "?"]);
+    expect(caps).toEqual(["←", "→", "A", "D", "Space", "C"]);
   });
-
+  it("has no tagline (Requirement 56.13)", () => {
+    const { root } = build();
+    expect(root.querySelector(".gs-ts-tagline")).toBeNull();
+    expect(text(root)).not.toMatch(/last machine/i);
+    expect(text(root)).not.toMatch(/lights go out/i);
+  });
   it("has a real BEGIN YOUR SHIFT button; only it (or Enter) starts", () => {
     const { begin, root } = build();
     const btn = root.querySelector<HTMLButtonElement>("button.gs-ts-start")!;
     expect(btn).not.toBeNull();
     expect(btn.getAttribute("data-label")).toBe("BEGIN YOUR SHIFT");
     expect(text(btn).replace(/ /g, "")).toBe("BEGINYOURSHIFT");
-    for (const sel of [".gs-ts", ".gs-ts-title", ".gs-ts-card", ".gs-ts-tagline"]) {
+    for (const sel of [".gs-ts", ".gs-ts-title", ".gs-ts-card"]) {
       document.querySelector<HTMLElement>(sel)!.click();
     }
     document.body.click();
@@ -80,7 +87,7 @@ describe("Title_Screen DOM (polish brief 3 §1)", () => {
     let { root } = build();
     const lettersWithDrips = new Set([...root.querySelectorAll(".gs-ts-drip")].map((d) => d.parentElement));
     expect(lettersWithDrips.size).toBe(11); // round(0.8 * 14)
-    expect(root.querySelectorAll(".gs-ts-drip .gs-ts-stream").length).toBeGreaterThanOrEqual(22);
+    expect(root.querySelectorAll(".gs-ts-drip .gs-ts-stream").length).toBeGreaterThanOrEqual(11);
     screen!.dispose();
     document.body.innerHTML = "";
 
@@ -102,5 +109,73 @@ describe("Title_Screen DOM (polish brief 3 §1)", () => {
     }
     const h1 = root.querySelector<HTMLElement>(".gs-ts-title")!;
     expect(h1.style.filter).toBe("");
+  });
+});
+
+describe("slow, realistic drips (Requirement 56)", () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+  });
+
+  it("each drip holds a stream and a bulb and sits before its letter's fill", () => {
+    setReducedMotion(false);
+    const { root } = build();
+    const drips = [...root.querySelectorAll<HTMLElement>(".gs-ts-drip")];
+    expect(drips.length).toBeGreaterThan(0);
+    for (const d of drips) {
+      expect([...d.children].map((c) => c.className)).toEqual(["gs-ts-stream", "gs-ts-bulb"]);
+      const kids = [...d.parentElement!.children];
+      expect(kids.indexOf(d)).toBeLessThan(kids.indexOf(d.parentElement!.querySelector(".gs-ts-fill")!));
+    }
+    expect(root.querySelector(".gs-ts-bead")).toBeNull();
+  });
+
+  it("measures each letter's ink once and tucks streams above the measured bottom", () => {
+    setReducedMotion(false);
+    const measure = vi.fn(() => new Array<number | null>(32).fill(0.8));
+    const { root } = build({ measureInk: measure });
+    expect(measure).toHaveBeenCalledTimes(14);
+    expect(measure.mock.calls.map((c) => (c as unknown[])[0]).join("")).toBe("GRAVEYARDSHIFT");
+    for (const d of root.querySelectorAll<HTMLElement>(".gs-ts-drip")) {
+      const top = parseFloat(d.style.getPropertyValue("--top"));
+      expect(0.8 - top).toBeGreaterThanOrEqual(0.04 - 1e-3);
+      expect(0.8 - top).toBeLessThanOrEqual(0.1 + 1e-3);
+    }
+  });
+
+  it("falls back to a 0.6 em start under jsdom (no 2D canvas)", () => {
+    setReducedMotion(false);
+    const { root } = build();
+    const drips = [...root.querySelectorAll<HTMLElement>(".gs-ts-drip")];
+    expect(drips.length).toBeGreaterThan(0);
+    for (const d of drips) expect(d.style.getPropertyValue("--top")).toBe("0.600em");
+  });
+
+  it("animates only transform and opacity, with slow first cycles staggered over 0–10 s", () => {
+    setReducedMotion(false);
+    const calls: Array<{ frames: Keyframe[]; opts: KeyframeAnimationOptions; el: Element }> = [];
+    (HTMLElement.prototype as { animate?: unknown }).animate = function (
+      this: Element,
+      frames: Keyframe[],
+      opts: KeyframeAnimationOptions,
+    ) {
+      calls.push({ frames, opts, el: this });
+      return { finished: new Promise(() => {}), cancel() {} } as unknown as Animation;
+    };
+    build();
+    expect(calls.length).toBeGreaterThan(0);
+    const allowed = new Set(["offset", "transform", "opacity", "easing"]);
+    for (const c of calls) {
+      for (const f of c.frames) for (const k of Object.keys(f)) expect(allowed.has(k)).toBe(true);
+    }
+    const streams = calls.filter((c) => c.el.classList.contains("gs-ts-stream"));
+    const delays = streams.map((c) => Number(c.opts.delay) / 1000);
+    for (const d of delays) {
+      expect(d).toBeGreaterThanOrEqual(0);
+      expect(d).toBeLessThanOrEqual(10);
+    }
+    expect(delays.filter((d) => d <= 1).length).toBeGreaterThanOrEqual(Math.min(3, delays.length));
+    // A whole cycle takes at least grow 8 s + hold 1 s + retract 4 s.
+    for (const c of streams) expect(Number(c.opts.duration)).toBeGreaterThanOrEqual(13000);
   });
 });

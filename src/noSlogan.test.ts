@@ -24,3 +24,15 @@ describe("bezel slogan removed (Requirement 48)", () => {
     expect(readme.toUpperCase().includes(phrase)).toBe(false);
   });
 });
+
+// Owner feedback after polish brief 3 (Requirement 56.20): the title tagline
+// and the attract "THEY ARE AWAKE" line are gone from every non-test source.
+const GONE = ["The last machine " + "still running", "Don't let the " + "lights go out", "THEY ARE " + "AWAKE"];
+describe("tagline and night attract line removed (Requirement 56.20)", () => {
+  it.each(GONE)("no non-test source under src/ contains %s", (phrase) => {
+    const hits = Object.entries(sources)
+      .filter(([, text]) => text.toUpperCase().includes(phrase.toUpperCase()))
+      .map(([path]) => path);
+    expect(hits).toEqual([]);
+  });
+});

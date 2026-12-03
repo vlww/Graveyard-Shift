@@ -758,6 +758,51 @@ slogan, which are now intentionally gone.
   - Confirm no new lights, shadow casters, or per-frame allocations were added; add a "Polish brief 3 — final status" section to the design listing what changed, the test results, and anything that could not be verified (for example 60 fps on a real mid-range laptop and audio by ear)
   - _Requirements: 40.5, 46.2, 47.7, 50.5, 54.2, 55.4_
 
+- [x] 48. Owner feedback after polish brief 3 (Requirement 56)
+  - [x] 48.1 Add the slow-drip pure logic
+    - In `src/atmosphere/config.ts` set the new `TITLE` drip constants from design "Owner feedback after polish brief 3" (grow 8–16 s, hold 1–3 s, retract 4–8 s, rest 3–8 s, first delay up to 10 s with 3 spots within 1 s, fall 1.5–2.5 s at chance 0.4, 1–3 spots at least 10 % apart, tuck 0.04–0.1 em, fallback top 0.6 em, bulb ratios, 32 ink columns)
+    - In `src/atmosphere/titleMotion.ts` add `InkProfile`, `topEm` on `DripSpot`, the `profiles` argument to `planDripSpots` (ink-column placement, tuck, and `null` fallback), `planFirstDelays`, and the new `nextDripCycle` bounds; keep the module free of DOM and Three.js imports
+    - _Requirements: 56.3, 56.4, 56.5, 56.6, 56.7, 56.8, 56.9, 56.10, 56.11_
+  - [x] 48.2 Write the property test for slow drip cycles
+    - **Property 51: Slow drip cycles stay within their bounds**
+    - In `src/atmosphere/titleMotion.test.ts`; replace the cycle-bound part of the Property 37 test; random sources include NaN and out-of-range draws; at least 100 runs; in `src/atmosphere/config.test.ts` assert the new constants and that `dripBulbWidthRatio` is in [1.2, 1.6] and `dripBulbAspect` in [1.6, 2.4]
+    - **Validates: Requirements 56.2, 56.3, 56.4, 56.5, 56.6, 56.7**
+  - [x] 48.3 Find and fix the dark top-left of the "Y"
+    - First confirm the cause with a headless probe screenshot (`scripts/screenshot.mjs`) that outlines `.gs-ts-fill` and crops the Y; if the box cuts the Y's ink, apply the padded paint box with em-pinned gradient stops from the design to `.gs-ts-fill` in `src/title.css`; otherwise check, in order, a drip or neighbouring sway box over the Y, the glow layer's stacking, and the title padding clip, and fix the cause found
+    - Record the confirmed cause in a comment beside the fix; check by pixel probe that the Y's top-left matches the brightness of the same gradient row on other letters
+    - _Requirements: 56.15_
+  - [x] 48.4 Rebuild the title drips and declutter the title screen
+    - In `src/title.ts` measure each glyph's Ink_Profile once after fonts load on one reusable offscreen 2D canvas (try/catch, `null` on failure), build drips after that with `planDripSpots(…, profiles)`, set each drip's `--top` from `topEm` and place it before `.gs-ts-fill`, start first cycles with `planFirstDelays`, and animate the stream and the renamed `.gs-ts-bulb` on `transform` and `opacity` only (bulb rides the tip with `translateY`, accelerating fall, slow retract)
+    - In `src/title.css` style the thin, mildly tapered stream and the teardrop `.gs-ts-bulb` per the design; delete `.gs-ts-bead` and `.gs-ts-tagline`
+    - Delete the tagline element in `src/title.ts` and the tagline mention in `src/atmosphere/titleNeon.ts`; set the Controls_Card rows to "← → / A D: Move", "Space: Fire", "C: Camera" with key caps
+    - _Requirements: 56.1, 56.2, 56.8, 56.9, 56.10, 56.11, 56.12, 56.13, 56.14_
+  - [x] 48.5 Write the property test for the first-drip stagger
+    - **Property 52: First drips are staggered and some start at once**
+    - In `src/atmosphere/titleMotion.test.ts`; spot counts in [0, 40] and arbitrary random sources; at least 100 runs
+    - **Validates: Requirements 56.8**
+  - [x] 48.6 Write the property test for ink-based drip placement
+    - **Property 53: Drip spots sit on ink and are tucked under the letter**
+    - In `src/atmosphere/titleMotion.test.ts`; generators over letter counts, `null` profiles, profiles with no inked column, and sparse profiles (for example only a narrow centre stem like a Y); keep the `round(0.8 n)` letter-count check from Property 37; at least 100 runs
+    - **Validates: Requirements 56.9, 56.10, 56.11**
+  - [x] 48.7 Write unit tests for the title screen changes
+    - In `src/title.test.ts`: no `.gs-ts-tagline` element and no tagline text; exactly the three Controls_Card rows with key caps; each `.gs-ts-drip` holds a stream and a bulb and comes before `.gs-ts-fill`; with `element.animate` stubbed, every keyframe uses only `offset`, `transform`, `opacity`, and `easing`; the ink measurer runs once per letter; under jsdom the fallback top is 0.6 em
+    - Extend `src/noSlogan.test.ts` (or add a sibling audit test) so no non-test source under `src/` contains the tagline or "THEY ARE AWAKE" (split the phrases so the test never matches itself)
+    - _Requirements: 56.1, 56.11, 56.12, 56.13, 56.14, 56.20_
+  - [x] 48.8 Declutter the CRT Attract_Screen
+    - In `src/game/render2d.ts` `drawAttractScreen` delete the HI line, the `attractHiText` memo, and the "THEY ARE AWAKE" block; add `ATTRACT_SHIFT_Y = 4` and move every remaining element down by it (44, 82, 112, point table `y0` 134, 186, 208) with fonts unchanged; delete `ATTRACT_AWAKE` from `src/atmosphere/config.ts` and its import; leave the HUD "HI" during play and the HiScore_Note unchanged
+    - _Requirements: 56.16, 56.17, 56.18, 56.19_
+  - [x] 48.9 Write the property test for the Attract_Screen text
+    - **Property 54: The Attract_Screen draws no HI line and no THEY ARE AWAKE line**
+    - In `src/game/render2d.test.ts` with a recording 2D context after the fonts promise resolves; generators over attract states with any `time`, any HiScore_Table, and `nightWindow` true or false; at least 100 runs
+    - **Validates: Requirements 56.16, 56.17**
+  - [x] 48.10 Write unit tests for the Attract_Screen layout
+    - In `src/game/render2d.test.ts` assert the y values and fonts of the remaining attract texts and the point table top row match the design table, and that the playing phase still draws the HUD "HI" from the HiScore_Table
+    - _Requirements: 56.18, 56.19_
+  - [x] 48.11 Checkpoint - owner feedback visual check
+    - Run `npx tsc --noEmit`, `npx vitest run`, and `npm run build`; take headless screenshots of the title screen over about 30 s and confirm slow oozing drips with teardrop bulbs only slightly wider than the stream, no visible cut-off drip tops, some drip moving in every frame, an evenly lit "Y", no tagline, and the three-line card; confirm all title animations run on `transform` or `opacity`
+    - Screenshot the CRT Attract_Screen with and without `?hour=3`: no HI line, no "THEY ARE AWAKE", content about 4 px lower and still inside the screen; compare against `docs/reference/04-attract-title.png`; confirm the HUD HI in play; add a short "Owner feedback — final status" note to the design; commit; ask the user if anything does not match
+    - _Requirements: 56.12, 56.15, 56.16, 56.17, 56.18_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Task 17
@@ -901,7 +946,13 @@ slogan, which are now intentionally gone.
     { "id": 121, "tasks": ["46.2", "46.4", "46.5"] },
     { "id": 122, "tasks": ["46.3"] },
     { "id": 123, "tasks": ["46.6"] },
-    { "id": 124, "tasks": ["47"] }
+    { "id": 124, "tasks": ["47"] },
+    { "id": 125, "tasks": ["48.1"] },
+    { "id": 126, "tasks": ["48.2", "48.3"] },
+    { "id": 127, "tasks": ["48.4", "48.5", "48.8"] },
+    { "id": 128, "tasks": ["48.6", "48.7", "48.9"] },
+    { "id": 129, "tasks": ["48.10"] },
+    { "id": 130, "tasks": ["48.11"] }
   ]
 }
 ```

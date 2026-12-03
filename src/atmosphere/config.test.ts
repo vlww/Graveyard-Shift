@@ -3,6 +3,7 @@ import fc from "fast-check";
 
 import {
   FLASH_CAP,
+  TITLE,
   REDUCE_FLASHING_KEY,
   getReduceFlashing,
   parseStoredFlag,
@@ -108,5 +109,27 @@ describe("Reduce_Flashing persistence", () => {
       setReduceFlashing(before);
       expect(getReduceFlashing()).toBe(before);
     });
+  });
+});
+
+describe("slow drip constants (Requirement 56)", () => {
+  it("match the owner-feedback design table", () => {
+    expect([TITLE.dripGrowMin, TITLE.dripGrowMax]).toEqual([8, 16]);
+    expect([TITLE.dripHoldMin, TITLE.dripHoldMax]).toEqual([1, 3]);
+    expect([TITLE.dripRetractMin, TITLE.dripRetractMax]).toEqual([4, 8]);
+    expect([TITLE.dripRestMin, TITLE.dripRestMax]).toEqual([3, 8]);
+    expect([TITLE.dripFirstDelayMax, TITLE.dripFirstEarly, TITLE.dripFirstEarlyMax]).toEqual([10, 3, 1]);
+    expect(TITLE.dripFallChance).toBe(0.4);
+    expect([TITLE.dripFallSecondsMin, TITLE.dripFallSecondsMax]).toEqual([1.5, 2.5]);
+    expect([TITLE.dripFallMinPx, TITLE.dripFallMaxPx]).toEqual([30, 80]);
+    expect([TITLE.dripSpotsMin, TITLE.dripSpotsMax, TITLE.dripSpotGap]).toEqual([1, 3, 10]);
+    expect([TITLE.dripTuckMin, TITLE.dripTuckMax, TITLE.dripFallbackTopEm]).toEqual([0.04, 0.1, 0.6]);
+    expect(TITLE.inkColumns).toBe(32);
+  });
+  it("keep the Drip_Bulb a small teardrop", () => {
+    expect(TITLE.dripBulbWidthRatio).toBeGreaterThanOrEqual(1.2);
+    expect(TITLE.dripBulbWidthRatio).toBeLessThanOrEqual(1.6);
+    expect(TITLE.dripBulbAspect).toBeGreaterThanOrEqual(1.6);
+    expect(TITLE.dripBulbAspect).toBeLessThanOrEqual(2.4);
   });
 });
