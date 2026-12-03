@@ -2998,6 +2998,17 @@ to `"THEY ARE AWAKE"`, and does issue the "GRAVEYARD", "SHIFT",
 
 **Validates: Requirements 56.16, 56.17**
 
+### Property 55: The fallback rule matches its thresholds
+
+For all inputs `{webgl, width, height, coarsePointer}` (booleans, and
+dimensions drawn from integers in [0, 4000] plus `NaN`, `±Infinity`, and
+negatives), `shouldShowFallback` returns `"webgl"` whenever `webgl` is false;
+otherwise, with non-finite or non-positive dimensions treated as unbounded, it
+returns `"small"` exactly when `w < 700`, `h < 420`, or
+`coarsePointer && min(w, h) < 600`, and `"none"` in every other case.
+
+**Validates: Requirements 57.11, 57.12**
+
 Additional **unit tests**: screen-color averaging
 (`srgbToLinear` + largest-channel normalization yields the expected hue for
 known inputs), the text-fitting helper (returns the maximal fitting size,
@@ -3403,3 +3414,91 @@ tests, three runs) and `npm run build` pass. Not committed (owner request).
   elements to y = 44, 82, 112, 134, 186 and 208, which were checked on the
   320×240 canvas with and without `?hour=3`. The HUD "HI" still shows during
   play.
+
+## Deployment and judging readiness
+Specified as Requirement 57 and built in task 49. Goal: a judge can clone,
+build, preview, share a link, and read the README without surprises.
+
+**Build (`vite.config.ts`).** `build.rollupOptions.output.manualChunks(id)`
+returns `"three"` for any id containing `/node_modules/three/` (core and
+`examples/jsm` addons) and `undefined` otherwise, so the app code lands in the
+entry chunk and three in one cacheable vendor chunk. three r187 minified is a
+single module of roughly 650–700 kB that cannot be split further, so
+`build.chunkSizeWarningLimit` is raised to 800 (kB) with a comment saying it
+exists only for the `three` chunk; the entry chunk must stay under 500 kB. The
+`manualChunks` function is exported as `vendorChunk` so a test can call it.
+`base: "./"` stays. `npm audit --omit=dev` covers only `three`; the checkpoint
+records its result.
+
+**Repository hygiene.** `.kiro/` (specs, steering, `steering/settings`, and
+`hooks/` if one is added) stays tracked and is not matched by `.gitignore`.
+`.gitignore` gains `.env` and `.env.*`. The checkpoint greps the tracked files
+(`git ls-files`) for key and token patterns (`AKIA`, `sk-`, `ghp_`,
+`-----BEGIN`, `api[_-]?key`, `secret`, `token=`) and lists any hit.
+
+**Page head (`index.html`, `public/`).**
+| Item | Value |
+| --- | --- |
+| favicon | `public/favicon.svg`, original 64×64 viewBox ghost on a dark rounded square, green-white glow via an SVG blur filter; `<link rel="icon" type="image/svg+xml" href="/favicon.svg">` |
+| title | `Graveyard Shift` |
+| description | one sentence: retro arcade shooter on a haunted CRT cabinet in an abandoned arcade |
+| theme-color | `#020104` (the page background) |
+| Open Graph | `og:title`, `og:description`, `og:type=website`, `og:image=/og-image.png`, `og:image:width=1200`, `og:image:height=630` |
+| Twitter | `twitter:card=summary_large_image`, `twitter:title`, `twitter:description`, `twitter:image=/og-image.png` |
+
+Files in `public/` are referenced root-absolute in the source HTML; with
+`base: "./"` Vite rewrites them to `./favicon.svg` and `./og-image.png` in
+`dist/index.html`, so the build works at a GitHub Pages subpath and a Vercel
+root. Link scrapers need absolute image URLs, so the README says to replace
+`og:image`/`twitter:image` with `https://<host>/<path>/og-image.png` (and add
+`og:url`) at deploy. `public/og-image.png` is a 1200×630 room-view capture:
+`npm run shot -- --size 1200x630 --skipTitle --wait 2500 --keys c --wait 2500 --out public/og-image`.
+
+**Fallback rule (`src/scene/fallbackRule.ts`, pure, no DOM or Three.js).**
+```pascal
+CONST SMALL_WIDTH ← 700, SMALL_HEIGHT ← 420, PHONE_SHORT_SIDE ← 600
+TYPE FallbackKind = "none" | "webgl" | "small"
+PROCEDURE shouldShowFallback({webgl, width, height, coarsePointer}) : FallbackKind
+  IF webgl ≠ true THEN RETURN "webgl"            // no Play anyway
+  w ← width  IF finite(width)  AND width  > 0 ELSE +∞   // unreadable size never blocks
+  h ← height IF finite(height) AND height > 0 ELSE +∞
+  IF w < SMALL_WIDTH OR h < SMALL_HEIGHT THEN RETURN "small"
+  IF coarsePointer = true AND min(w, h) < PHONE_SHORT_SIDE THEN RETURN "small"
+  RETURN "none"
+END PROCEDURE
+```
+
+**Fallback screen (`src/scene/fallback.ts`).** `showFallback(host, kind,
+onPlayAnyway?)` replaces the host contents with a full-viewport
+`role="alert"` panel: dark arcade backdrop (`#020104` with a faint green
+radial glow and scanline gradient, CSS only), "GRAVEYARD SHIFT" in Creepster
+with the title gradient, a Press Start 2P line "BEST PLAYED ON A DESKTOP
+BROWSER WITH A KEYBOARD", and one Space Grotesk sentence of detail. For
+`"webgl"` the detail is the existing WebGL 2 text (plus the error detail) and
+there is no button. For `"small"` a focusable "Play anyway" button calls
+`onPlayAnyway` once. `showWebGLUnavailable` in `src/scene/renderer.ts` becomes
+a call to `showFallback(host, "webgl")`. In `src/main.ts`, before
+`startScene()`, the kind comes from `shouldShowFallback` with
+`isWebGLAvailable()`, `innerWidth`, `innerHeight`, and
+`matchMedia("(pointer: coarse)").matches`; for `"small"` the scene starts only
+after "Play anyway" (this page load only, nothing stored). Touch controls keep
+working after "Play anyway". The check runs once at start, not on resize.
+
+**README.** Sections in order: title, one-paragraph description, live demo
+link placeholder, screenshots (`public/og-image.png` and the four
+`docs/reference/` images), controls, features (CRT lighting, creeping
+darkness, the figure, the night shift, the ghost warning, brownouts), tech
+stack, run locally, deploying (absolute `og:image`), "Recording / demo tips"
+(every Demo_Param), "How Kiro was used" (design-first spec built from
+`docs/design-brief.md`, `docs/feature-brief-2.md`, `docs/polish-brief-3.md`;
+steering in `.kiro/steering/`; hooks in `.kiro/hooks/` only if present;
+fast-check property tests), and MIT license (Victor Lehr, 2026).
+
+**Tests.** `src/scene/fallbackRule.test.ts` (Property 55 plus examples:
+1280×800 fine pointer → `"none"`, 390×844 coarse → `"small"`, 1024×768 coarse
+→ `"none"`, `webgl:false` at any size → `"webgl"`). `src/scene/fallback.test.ts`
+(jsdom: title, message, button only for `"small"`, one callback per click).
+`src/deploy.test.ts` reads `index.html`, `.gitignore`, and `README.md` with
+Vite `?raw` imports and `vite.config.ts` by import: head tags present,
+`.env` ignored and `.kiro` not ignored, README headings present, and
+`vendorChunk` maps three ids to `"three"` and `src/` ids to `undefined`.

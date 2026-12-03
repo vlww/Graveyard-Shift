@@ -92,6 +92,14 @@ criteria are kept and annotated with a pointer to the new requirement.
   attract view, 1 at the play view, continuous during the glide.
 - **Panel_Layout**: The control-panel layout option of the cabinet builder:
   `"fire-only"` (hero) or `"three-button"` (dead cabinets).
+- **Fallback_Rule**: The pure `shouldShowFallback` helper in
+  `src/scene/fallbackRule.ts` that returns `"none"`, `"webgl"`, or `"small"`.
+- **Fallback_Screen**: The full-page message shown instead of the game when
+  the Fallback_Rule result is not `"none"` (Requirement 57).
+- **Page_Head**: The `<head>` of `index.html`: title, favicon, and meta tags.
+- **Repository**: The git repository of the project and its tracked files.
+- **README**: The `README.md` at the Repository root.
+- **Vendor_Chunk**: A build output chunk holding only third-party code.
 
 ## Requirements
 
@@ -182,6 +190,8 @@ start, so that I never face a blank page.
 
 1. IF a WebGL rendering context is unavailable, THEN THE Scene SHALL display a
    readable message instead of a blank page.
+   > **Superseded by Requirement 57.11–57.15:** the message is the
+   > Fallback_Screen, which also covers small screens.
 2. WHILE the first frames have not yet rendered, THE Scene SHALL display a
    "WARMING UP THE TUBE..." cover in the Press Start 2P font.
 3. WHEN the first frames have rendered, THE Scene SHALL fade out the loading
@@ -1353,6 +1363,8 @@ specific states, so that recording the demo video is repeatable.
    "Recording / demo tips" section.
    > **Extended by Requirement 55.6–55.8 (polish brief 3 §10):** the
    > Demo_Params gain `?resetScores=1`.
+   > **Extended by Requirement 57.16:** the section is part of the rewritten
+   > README.
 
 ### Requirement 39: Brief-2 performance and effect budget (ground rules, design-brief §13)
 
@@ -1924,3 +1936,61 @@ Attract_Screen decluttered, so that the first screens look polished and simple.
     from the HiScore_Table, and THE HiScore_Note SHALL show the HiScore_Table.
 20. IF any non-test source file under `src/` contains the tagline text or the
     text "THEY ARE AWAKE", THEN THE Build_System test suite SHALL fail.
+### Requirement 57: Deployment and judging readiness
+**User Story:** As a contest judge, I want a clean clone to build and preview
+without errors, a shareable link with a preview card, a clear message on
+unsupported devices, and a README that explains the game and how Kiro was
+used, so that I can evaluate the entry quickly.
+> **Supersedes** Requirement 5.1 (the WebGL message is now the Fallback_Screen,
+> which also covers small screens) and extends Requirement 38.6 (the
+> "Recording / demo tips" section is part of the rewritten README).
+#### Acceptance Criteria
+1. WHEN `npm ci` and `npm run build` run on a clean clone, THE Build_System
+   SHALL exit with code 0 and print no chunk-size warning.
+2. THE Build_System SHALL emit every module under `node_modules/three/` into a
+   `three` Vendor_Chunk and keep the entry chunk below 500 kB minified.
+3. WHEN `npm run preview` serves the build, THE Build_System SHALL load the
+   page and its assets from relative URLs under `base: "./"`.
+4. WHEN `npm audit --omit=dev` runs, THE Build_System SHALL report no high or
+   critical vulnerabilities.
+5. THE Repository SHALL track the `.kiro/` specs, steering, settings, and any
+   hooks, with no `.gitignore` pattern matching `.kiro/`.
+6. THE Repository SHALL ignore `.env` and `.env.*` files and track no file
+   containing an API key, token, or private key.
+7. THE Page_Head SHALL declare an original SVG favicon, the title "Graveyard
+   Shift", a meta description, and a `theme-color` of `#020104`.
+8. THE Page_Head SHALL declare `og:title`, `og:description`, `og:type`,
+   `og:image` with a width of 1200 and a height of 630, and
+   `twitter:card` `summary_large_image` with a Twitter title, description,
+   and image.
+9. THE Repository SHALL contain `public/og-image.png`, a 1200×630 room-view
+   screenshot of the game.
+10. WHEN the build is served at a subpath or at a root, THE Build_System SHALL
+    resolve the favicon and the Open Graph image from relative URLs.
+11. THE Fallback_Rule SHALL return `"webgl"` when WebGL is unavailable,
+    `"small"` when the viewport width is below 700 px, the height is below
+    420 px, or a coarse pointer has a viewport short side below 600 px, and
+    `"none"` otherwise.
+12. IF a viewport dimension is not a finite positive number, THEN THE
+    Fallback_Rule SHALL ignore that dimension.
+13. WHEN the Fallback_Rule returns `"webgl"` or `"small"`, THE Fallback_Screen
+    SHALL show "GRAVEYARD SHIFT" in Creepster and a message in Press Start 2P
+    and Space Grotesk on a dark arcade backdrop saying the game is best played
+    on a desktop browser with a keyboard.
+14. WHILE the Fallback_Rule result is `"small"`, THE Fallback_Screen SHALL show
+    a "Play anyway" button, and WHEN the button is activated, THE Scene SHALL
+    start normally.
+15. WHILE the Fallback_Rule result is `"webgl"`, THE Fallback_Screen SHALL show
+    the WebGL 2 explanation without a "Play anyway" button.
+16. THE README SHALL contain, in order, the title, a one-paragraph
+    description, a live demo link placeholder, screenshots from
+    `docs/reference/` and the Open Graph image, controls, features, tech
+    stack, run locally, deploying, "Recording / demo tips", "How Kiro was
+    used", and the MIT license.
+17. THE README SHALL describe the CRT lighting, creeping darkness, the figure,
+    the night shift, the ghost warning, and brownouts as features.
+18. THE README SHALL describe setting an absolute `og:image` URL at deploy.
+19. THE README "How Kiro was used" section SHALL name the design-first spec
+    built from `docs/design-brief.md`, `docs/feature-brief-2.md`, and
+    `docs/polish-brief-3.md`, the steering documents, any hooks in
+    `.kiro/hooks/`, and the fast-check property tests.
