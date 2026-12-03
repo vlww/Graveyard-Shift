@@ -875,7 +875,7 @@ BEGIN
 
   bezelGroup ← group at (0, 1.35, 0.1475) rotX(-0.2393)     // screen tilts back
   bezel   ← glossyBlack(0.62 x 0.484) with rounded-rect hole 0.47x0.355 r0.02
-            + printed orange/purple frame + "ONE COIN . THREE LIVES . NO ESCAPE"
+            + printed orange/purple frame (the slogan line is removed, polish brief 3 §3.2)
   tube    ← recessedBox(0.07, BackSide)
   screen  ← plane(0.47, 0.355, segments 40x30) bulged +1.8 cm center, 4 cm behind bezel
   attach CrtMaterial to screen
@@ -886,7 +886,8 @@ BEGIN
   joystick← baseDisc + chromeShaft + glossyRedBall (tilts +-0.38 rad with input)
   buttons ← [purple #8a3cff, green #2bff9a, orange #ff7a1a] glossy, inner-lit
             greenFire presses 4 mm + lights while firing; attract pulses in sequence
-  start1P ← small white button at (0.25, -0.055)
+  start1P ← small white button at (0.25, -0.055)   // dead cabinets only after polish brief 3 §3.1;
+                                                    // the hero's Help_Button takes this spot
 
   coinDoor← brushedMetalBox(0.20 x 0.24) at y=0.62 + two red "25c" slots + red point light
 
@@ -1669,6 +1670,11 @@ sound (§7.2) is requested only when play view + station 2 + brownout.
 
 ### §3 Title screen (`src/title.ts`, DOM overlay)
 
+> **Partly superseded by "Polish brief 3" §1–§2 below:** the animated SVG
+> wobble, the linger letter, the 3–5 drips, the glass-warning line, the
+> photosensitivity notice and toggle, the click-anywhere prompt, the "or press
+> Enter" line, and the "H · help" marker are replaced or removed.
+
 An HTML/CSS overlay appended over the canvas: blurred (`backdrop-filter: blur(8px)`)
 darkened (≈ 35%) live scene behind, drifting wide camera. Center column per
 Requirement 29.5. The title words are spans (for per-letter flicker) in Creepster
@@ -1685,6 +1691,10 @@ former overlay chips are gone; a faint "H · help" marker is the only persistent
 hint.
 
 ### §4 Help button and help page (`cabinet.ts` + pure Help_Controller in `update.ts`)
+
+> **Partly superseded by "Polish brief 3" §3 and §5 below:** the Help_Button
+> moves to the former 1P position `(0.25, −0.055)`, and the help page content
+> and layout change. Conflict 2 above is resolved again there.
 
 **Hardware.** A glossy amber `#ffb020` button, radius 0.014 m, black bezel ring,
 black "?" decal (drawn in code), at panel-local `(0.30, −0.078)` (see conflict
@@ -1851,6 +1861,604 @@ export interface InputCommand {
 `lives`, `phase`, the screen sampler's luminance, and the clock. This keeps the
 pure game sim unchanged except for the help/initials/hiTable fields, so the
 existing Properties 1–8 continue to hold on the simulation.
+
+## Polish brief 3
+
+`docs/polish-brief-3.md` §1–§10 (Requirements 40–55) is the owner's playtest
+pass on the finished brief-2 build. It overrides `docs/design-brief.md` and
+`docs/feature-brief-2.md` where they conflict. "Remove" means remove the code,
+the text, and every style or texture used only by the removed element. The
+brief-2 ground rules still apply: every "when / how much" decision is a pure
+module with fast-check tests, Reduce_Flashing is respected, and render and
+update paths allocate nothing per frame.
+
+### New and changed modules
+
+| Brief § | Pure (tested) | DOM / Three.js / audio side |
+|---|---|---|
+| §1 title | `src/atmosphere/titleNeon.ts` (linger removed), new `src/atmosphere/titleMotion.ts` (`planSway`, `planDripSpots`, `nextDripCycle`), `TITLE` in `config.ts` | `src/title.ts`, `src/title.css` |
+| §2 chrome | — | delete `src/overlay.ts`; `index.html` styles; `main.ts` |
+| §3 panel, bezel | `src/scene/cabinetParts.ts` (`HELP_BUTTON`, `PANEL_FIRE_ONLY`, new `PANEL_STRIPES`, `panelClearances`, `pulseOrderFor`) | `src/scene/cabinet.ts` (panel and bezel painters, 1P build) |
+| §4 deterrent | new `src/input/deterrent.ts`, `stickWiggle` in `cabinetParts.ts`, `help.ts` (`openHelpWithWarning`) | `main.ts` raycast, `cabinet.ts` press/wiggle, `src/audio/sfx.ts` `denied()` |
+| §5 help page | `src/game/helpPage.ts` (`helpLayout`) | `src/game/render2d.ts` |
+| §6 camera | new `src/input/clickDecision.ts` (`decideClick`, `cursorFor`) | `src/input/mouse.ts`, `main.ts` |
+| §7 initials | `src/game/hiscoreTable.ts` (`reduceInitialsKey`), `src/input/keymap.ts` (`initialsKeys`, `maskForPhase`) | `src/input/touch.ts` (long press = Enter) |
+| §8 hum | new `ambientViewMix` in `src/audio/ambientSpec.ts` | `src/audio/ambient.ts`, `src/audio/positional.ts` (reverb send input) |
+| §9 replay | new `src/game/replay.ts`, `update.ts`, `creep.ts` ease rule | `render2d.ts` prompt, `main.ts` phase edge |
+| §10 scores | `hiscoreTable.ts` defaults, `src/atmosphere/demoParams.ts` (`resetScores`) | `src/game/hiscore.ts` (`resetHiTable`), README, new `src/noNetwork.test.ts` |
+
+```mermaid
+graph TD
+    subgraph PURE["Pure, property-tested"]
+        TM["titleMotion.ts<br/>planSway, planDripSpots, nextDripCycle"]
+        DET["input/deterrent.ts<br/>registerClick"]
+        CD["input/clickDecision.ts<br/>decideClick, cursorFor"]
+        KM["input/keymap.ts<br/>initialsKeys, maskForPhase"]
+        HT["game/hiscoreTable.ts<br/>reduceInitialsKey, DEFAULT_TABLE"]
+        RP["game/replay.ts<br/>replayReady, stepGameOver"]
+        HP["game/helpPage.ts<br/>helpLayout"]
+        AV["audio/ambientSpec.ts<br/>ambientViewMix"]
+    end
+    subgraph SIDE["DOM / Three.js / Web Audio"]
+        TITLE["title.ts + title.css"]
+        MAIN["main.ts<br/>raycast hero meshes"]
+        CAB["scene/cabinet.ts"]
+        R2D["game/render2d.ts"]
+        AMB["audio/ambient.ts"]
+    end
+    TM --> TITLE
+    MAIN -->|hit, view, phase| CD
+    CD -->|action| MAIN
+    MAIN -->|control click| DET
+    DET -->|signal| MAIN
+    MAIN -->|openHelpWarning| SIM["game/update.ts"]
+    KM --> SIM
+    SIM --> HT
+    SIM --> RP
+    HP --> R2D
+    MAIN -->|playProgress| AV --> AMB
+    MAIN --> CAB
+```
+
+### Conflicts with earlier decisions and how they are resolved
+
+1. **Initials letters vs game keys (brief §7 vs Requirement 36.9 and conflict 1
+   of brief 2).** A, D, W, S, Z, and X used to cycle letters or confirm. They
+   now type themselves. Only the up/down arrows cycle, the left/right arrows
+   move between slots, Enter advances and submits only on slot 3, and fire no
+   longer confirms. The input layer still produces every key in every phase;
+   `maskForPhase(cmd, "initials")` clears move, fire, coin, camera, help, and
+   flash edges, so typed letters never act as controls (Requirement 52.9).
+2. **Digits in initials.** Brief §7 allows 0–9, but `ALLOWED_INITIALS` was
+   A–Z, space, "?". The set becomes `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ?"`
+   (cycling order). Saved tables stay valid because the old set is a subset.
+3. **The 25 s idle auto-submit vs "Enter submits only on slot 3".** The idle
+   auto-submit stays (brief §7 keeps it) and submits from any slot. The "only
+   on slot 3" rule applies to the Enter key. Touch long-press now acts as Enter
+   (advance, or submit on slot 3).
+4. **C camera key.** C still toggles the view (Requirement 18.5) outside
+   Initials_Entry. It is not on the Title_Screen, not in any HTML hint, and not
+   on the How to Play page: at 10 px there is no room for a seventh group with
+   gaps of at least 9 px (see §5 layout). The README still lists it.
+5. **F key (Reduce_Flashing).** F toggles Reduce_Flashing in every state except
+   Initials_Entry, where F types the letter F. It works while the Title_Screen
+   is shown too, although nothing there mentions it.
+6. **Help button position (brief-2 conflict 2 revisited).** The Help_Button
+   moves from `(0.30, −0.078)` to the former 1P position `(0.25, −0.055)`.
+   `PANEL.startButton` stays for the dead cabinets' 1P buttons.
+7. **Stripe shift on dead cabinets.** The panel painter is shared. The stripe
+   shift applies to the `"fire-only"` layout only, so dead cabinets keep their
+   stripes clear of their orange button at `x = 0.14`.
+8. **Attract button pulse.** With the 1P button gone, `pulseOrderFor("fire-only")`
+   returns `["green"]` (a one-slot pulse). The Help_Button keeps its own idle,
+   hover, and open emissive and does not join the pulse.
+9. **Bezel slogan and `SCREEN.offsetY`.** The slogan is removed with the
+   `withText` branch of the bezel painter. `SCREEN.offsetY = 0.01` stays,
+   because moving the screen would shift the tuned screen lights, halo, and
+   note. Only its comment changes.
+10. **Slogan in documents.** Brief §3.2 says remove it from "any other ...
+    document". It is removed from the code, its comments, and this spec.
+    `docs/design-brief.md` and `docs/feature-brief-2.md` are the owner's
+    historical briefs and stay unedited; `docs/reference/README.md` describes
+    screenshots that still show the slogan, so its line gets a note that the
+    slogan was removed by polish brief 3.
+11. **Click in attract (Requirement 18.4).** A click used to insert a coin
+    anywhere except on `[data-ui]` elements. Now only a hit on the hero machine
+    inserts a coin (Requirement 51.3). Enter, Space, and 1 still insert a coin.
+    Touch taps (optional `TouchSource`, Requirement 21) keep their tap-to-coin
+    behavior, because the brief is about mouse clicks and touch has no wide
+    view gesture.
+12. **Game-over hold 5 s vs 8 s (Requirement 16.3 vs brief §9).** The single
+    timer `gameOverT` now starts at `REPLAY.timeout = 8` s when GAME OVER
+    appears. The Replay_Lockout is the first `REPLAY.lockout = 1` s of the same
+    timer. After Initials_Entry, the game-over screen starts the timer again,
+    so the player gets a fresh 1 s lockout and 8 s window.
+13. **Quick replay vs creep and figure.** Brief 2 resets the figure and eases
+    creep only on `gameOver → attract`. A replay goes `gameOver → coinInserted`.
+    `main.ts` now sets `gameOverEnded` for any exit from `gameOver` to a phase
+    other than `initials`, so the figure resets. `stepCreep` enters `"ease"`
+    when it leaves `"rise"` for any phase except `"initials"`, and an ease now
+    runs to completion in every phase except `gameOver` (it no longer drops to
+    `"normal"` on a coin). This also changes the attract-coin-during-ease case:
+    creep keeps easing to 0.15 instead of freezing at its mid value. Properties
+    17–21 still hold, because the ease ignores light and kills and the floor
+    still applies after every branch.
+14. **Quick replay vs night-window intro.** A replay is a new game, so a game
+    started within the Night_Window shows "YOUR SHIFT / HAS BEGUN" again before
+    NIGHT 1 (Requirement 35.6 unchanged).
+15. **Quick replay vs camera.** `main.ts` only calls `rig.setView("attract")`
+    on `gameOver → attract`. On a replay the coin event calls
+    `rig.setView("play")`, so a player who had stepped back is brought in.
+16. **Help_Warning vs Property 26.** Toggling help twice must stay the
+    identity. The warning is cleared whenever help closes and is only set
+    together with opening help, so the invariant `helpWarning ⇒ help` holds and
+    generators for Properties 25–26 respect it.
+17. **Clicks while help is open.** The Help_Button still closes help. A miss
+    still steps back (the camera is not part of the paused sim). A click on the
+    Hero_Controls still presses and buzzes, but the Deterrent_Counter holds at
+    zero, so it cannot re-trigger the warning.
+18. **Hero mesh list for raycasts.** The Screen_Halo plane (additive, up to
+    about 25 cm past the opening) and any light helpers are excluded from the
+    hero pick list. Otherwise clicks beside the bezel would count as hits.
+    The HiScore_Note is included: it is taped to the machine.
+19. **High-score defaults vs saved tables.** Players with a saved table keep
+    it; only the no-save default changes. `?resetScores=1` clears both the
+    table key and the legacy single-score key, because migration would
+    otherwise re-seed the table from the legacy value.
+20. **Feature brief 2 final status "top-left label restored".** Requirement 46
+    removes it again, together with the "H · help" marker and `src/overlay.ts`.
+
+### §1 Title screen (`src/title.ts`, `src/title.css`, `src/atmosphere/titleMotion.ts`)
+
+**§1.1 Sway.** No filter attribute changes over time. The `feTurbulence`
+animation code is deleted. Each Title_Letter becomes two nested spans: an
+outer `.gs-ts-sway` that carries the transform, and the existing glow and
+fill spans inside it. If the checkpoint shows the static displacement filter
+improves the edges at no frame cost, it stays on the inner fill span only, so
+the transformed layer is rasterized once and then only composited. Otherwise
+the filter is deleted.
+
+```css
+.gs-ts-sway {
+  display: inline-block;
+  will-change: transform;
+  animation: gs-ts-sway var(--sp) ease-in-out var(--so) infinite alternate;
+}
+@keyframes gs-ts-sway {
+  from { transform: translate(calc(-1 * var(--sx)), calc(-1 * var(--sy))) rotate(calc(-1 * var(--sr))); }
+  to   { transform: translate(var(--sx), var(--sy)) rotate(var(--sr)); }
+}
+@media (prefers-reduced-motion: reduce) { .gs-ts-sway { animation: none; } }
+```
+
+`title.ts` writes the custom properties once at build time from a pure plan.
+No JavaScript runs per frame for the sway.
+
+```typescript
+// src/atmosphere/titleMotion.ts (pure; no DOM, no Three.js)
+export interface SwayPlan { sx: number; sy: number; sr: number; period: number; offset: number } // px, px, deg, s, s (offset <= 0)
+export function planSway(rand: () => number, letterCount: number): SwayPlan[];
+//   |sx|,|sy| in [0.4, TITLE.swayPx = 1.5]; |sr| in [0.15, TITLE.swayDeg = 0.6]
+//   period in [3, 6]; offset = -u * period with u drawn per letter;
+//   neighbours' offsets differ by at least 0.15 s (redraw once, then nudge)
+//   non-finite or out-of-range rand() draws are clamped into [0, 1)
+```
+
+**§1.2 Flicker.** `planFlicker` drops `lingerLetter` and `lingerSeconds`;
+`letterLevel` and the `setLetter` call in `title.ts` are deleted; `TITLE.linger*`
+constants are deleted. The whole-title level is set on the title container's
+`opacity` during dips only (no per-letter writes).
+
+**§1.3 Drips.**
+
+```typescript
+export interface DripSpot { letter: number; leftPct: number }  // leftPct along the letter's bottom edge
+export function planDripSpots(rand: () => number, letterCount: number): DripSpot[];
+//   chosen letters = round(0.8 * letterCount), picked by a seeded shuffle
+//   each chosen letter gets 2 or 3 spots, leftPct in [15, 85], spots >= 15 % apart
+export interface DripCycle {
+  delay: number;      // first cycle only: [0, 5] s stagger; later cycles: rest in [0.5, 2.5] s
+  grow: number;       // [2, 5] s, scaleY 0 -> 1 from a top origin, bead rides the tip
+  hold: number;       // [0.2, 0.8] s
+  fall: null | { distance: number; seconds: number }; // p = 0.4; distance [30, 80] px, seconds [0.5, 0.9]
+  retract: number;    // [0.6, 1.4] s, scaleY 1 -> 0
+}
+export function nextDripCycle(rand: () => number, first: boolean): DripCycle;
+```
+
+Each Drip_Spot is `<i class="gs-ts-drip"><b class="stream"></b><b class="bead"></b></i>`
+inside its letter. `title.ts` runs one cycle per spot with the Web Animations
+API (`element.animate`) on `transform` and `opacity` only, and on each
+animation's `finished` promise draws the next cycle. Nothing runs per frame;
+the browser composites the animations. Colors: the letters' gradient darkened
+about 15%, a static `box-shadow` glow at no more than the letters' widest glow
+opacity. About 22–33 spots exist for the 14 letters. Under
+`prefers-reduced-motion` the drips are not built.
+
+**§1.4–§1.6 Content.** The glass-warning paragraph, the photosensitivity
+notice with its toggle and `onToggle` handler, and the `.gs-ts-sub` line are
+deleted with their CSS (`.gs-ts-warn`, `.gs-ts-notice`, `.gs-ts-toggle`,
+`.gs-ts-sub`). The document-level click handler that started the game is
+deleted. The Start_Button:
+
+```css
+.gs-ts-start {
+  font: 400 clamp(34px, 3.4vw, 44px)/1.1 "Creepster", cursive;
+  background: rgba(10, 4, 8, 0.55);
+  border: 1px solid #5a0f0c;           /* thin dark-red frame */
+  padding: 0.25em 0.9em;
+  color: transparent;
+  position: relative;
+}
+.gs-ts-start > span { background: linear-gradient(#ffd27a, #ff7a1a 55%, #c2240c);
+                      -webkit-background-clip: text; background-clip: text; display: inline-block; }
+.gs-ts-start::after { /* glow layer: text-shadow copy of the label, opacity 0.35, 0.5 on hover */
+  transition: opacity 0.25s; }
+.gs-ts-start:hover > span { animation: gs-ts-shiver 0.14s steps(2) infinite; } /* ±0.6 px, ±0.4° */
+.gs-ts-start:focus-visible { outline: 2px solid #ffb020; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .gs-ts-start:hover > span { animation: none; } }
+```
+
+The label is split into per-letter spans so each letter shivers with its own
+negative delay. The glow rises by animating the `::after` layer's `opacity`,
+not a filter. Only the button's `click` and a `keydown` Enter start the
+transition. The Controls_Card rows become the four lines of Requirement 45.
+
+### §2 On-screen chrome
+
+`src/overlay.ts` is deleted. `main.ts` drops `createOverlay` and the
+`requestHelp` marker callback. `index.html` drops the `.gs-label` and
+`.gs-help-hint` styles. After the Title_Screen is gone the DOM holds the WebGL
+canvas only (plus the no-WebGL fallback message when WebGL is missing). A DOM
+test asserts that no element with visible text remains once the title is
+dismissed.
+
+### §3 Control panel (`cabinetParts.ts`, `cabinet.ts`)
+
+Panel-local coordinates: `x` across (±0.34), `z` from the back edge (−0.0965,
+toward the screen) to the front edge (+0.0965, toward the player). The panel
+art maps `x → u = (x + 0.34) / 0.68` and `z → v = (z + 0.0965) / 0.193`
+(canvas top = back).
+
+```typescript
+// src/scene/cabinetParts.ts (changes)
+export const HELP_BUTTON = { x: 0.25, z: -0.055, radius: 0.014, ringRadius: 0.0172 } as const; // former 1P spot
+export const PANEL_FIRE_ONLY = { fireX: 0.035, capRadius: 0.022, ringRadius: 0.0265 } as const; // 0.07 -> 0.035
+/** Panel stripe art: 3 strokes from the front edge (v = 1.04) to the back (v = -0.04). */
+export const PANEL_STRIPES = {
+  count: 3, u0: 0.695, du: 0.035, lean: 0.098, frontU: -0.004, widthU: 0.017,
+  heroShiftU: -0.035 / 0.68,           // the same 3.5 cm as FIRE, fire-only layout only
+} as const;
+export function stripeXAt(i: number, z: number, layout: PanelLayout): number;   // centerline x at panel z
+export interface PanelClearances { helpLabelToStripe: number; minPairGap: number; }
+export function panelClearances(layout: "fire-only"): PanelClearances;           // metres, from the boxes below
+export function pulseOrderFor(layout: PanelLayout): readonly PanelButtonName[]; // fire-only -> ["green"]
+```
+
+`panelClearances` models every element as a box or circle in panel-local
+metres: joystick ring (r 0.046 at `(−0.17, −0.012)`), FIRE ring (r 0.0265 at
+`(0.035, −0.012)`), Help_Button ring (r 0.0172 at `(0.25, −0.055)`), the
+MOVE, FIRE, and HELP label boxes (Press Start 2P cell width × 4 characters,
+converted from canvas px), and the three stripes as slanted bands of width
+`widthU × 0.68 ≈ 1.16 cm`. With the hero shift, the nearest stripe (index 2)
+runs at about `x ≈ 0.185` where the HELP label sits (label centered at
+`(0.25, −0.029)`, just in front of the button as today), so the label's left
+edge at about `x ≈ 0.226` leaves about 3.5 cm. FIRE's ring right edge at
+`x ≈ 0.062` leaves about 6 cm to stripe 0. The unit test asserts
+`helpLabelToStripe ≥ 0.01` and `minPairGap ≥ 0.005`.
+
+`cabinet.ts`: the fire-only build no longer calls `makeButton(..., "start")`,
+so the hero's `buttons.start` is absent (`Cabinet.buttons.start` becomes
+optional; dead cabinets still have it). The panel painter skips the "1P" text
+for `"fire-only"`, draws the stripes at `u0 + heroShiftU` for `"fire-only"`,
+draws FIRE at `PANEL_FIRE_ONLY.fireX`, and HELP at the new `HELP_BUTTON`.
+The bezel painter loses its slogan branch; the frame lines stay.
+
+### §4 Deterrent for clicks on the painted controls
+
+```typescript
+// src/input/deterrent.ts (pure)
+export const DETERRENT = { clicks: 3, windowSeconds: 8 } as const;
+export interface DeterrentState { t0: number; t1: number; count: 0 | 1 | 2 } // times of the counted clicks
+export function createDeterrent(): DeterrentState;
+/** Register one click at time t (s). Returns true exactly when this click signals; mutates `s`. */
+export function registerClick(s: DeterrentState, t: number, helpOpen: boolean): boolean;
+```
+
+```pascal
+ALGORITHM registerClick(s, t, helpOpen)
+BEGIN
+  IF helpOpen OR NOT finite(t) THEN s.count ← 0; RETURN false END IF
+  // forget clicks older than the window, or any stored time after t (clock reset)
+  IF s.count = 2 AND (t − s.t0 > 8 OR s.t0 > t) THEN shift: s.t0 ← s.t1; s.count ← 1 END IF
+  IF s.count ≥ 1 AND (t − s.t0 > 8 OR s.t0 > t) THEN s.count ← 0 END IF
+  IF s.count = 2 THEN s.count ← 0; RETURN true END IF   // third click inside the window
+  IF s.count = 0 THEN s.t0 ← t ELSE s.t1 ← t END IF
+  s.count ← s.count + 1
+  RETURN false
+END
+```
+
+**Preconditions:** `s` came from `createDeterrent` or earlier calls.
+**Postconditions:** `count ∈ {0, 1, 2}`; returns true iff, among the clicks
+since the last reset, this click and the two before it all lie within 8 s;
+after a true result `count = 0`.
+
+On a Hero_Controls click `main.ts`: presses the FIRE cap with the existing
+4 mm press curve for 0.12 s, or adds `stickWiggle(t)` to the joystick tilt, and
+calls `audio.denied()`. Nothing is written to the `InputCommand`, so the player
+never moves or fires (Requirement 49.5). When `registerClick` returns true,
+`main.ts` sets `cmd.openHelpWarning = true` for the next sim step.
+
+```typescript
+// src/scene/cabinetParts.ts
+export const STICK_WIGGLE = { amplitude: 0.12, hz: 9, seconds: 0.4 } as const;
+export function stickWiggle(t: number): number;
+//   0 for t < 0, t >= seconds, or non-finite t; else amplitude * sin(2π hz t) * (1 - t/seconds)^2
+// src/audio/sfxSpec.ts
+export const DENIED = { freqs: [98, 104], type: "square", lowpassHz: 600, seconds: 0.18, gain: 0.12 } as const;
+```
+
+The sim gains one flag and one edge:
+
+```typescript
+// src/game/types.ts
+interface GameState   { /* ... */ helpWarning: boolean }      // invariant: helpWarning ⇒ help
+interface InputCommand { /* ... */ openHelpWarning: boolean }  // edge from the Deterrent_Counter
+// src/game/help.ts
+export function openHelpWithWarning(state: GameState): GameState; // { ...state, help: true, helpWarning: true }
+export function toggleHelp(state: GameState): GameState;          // closing also sets helpWarning = false
+```
+
+`step` checks `openHelpWarning` before `helpRequested`. While help is open the
+state is frozen as before, including `helpWarning`.
+
+### §5 How to Play page (`helpPage.ts`, `render2d.ts`)
+
+```typescript
+// src/game/helpPage.ts (pure)
+export const HELP_CELL = 10;               // Press Start 2P body size (was 8)
+export const HELP_MAX_WIDTH = 296;         // was 304
+export const HELP_TITLE_PX = 37;           // former 30 px cap × 10/8, fitted to HELP_MAX_WIDTH
+export const HELP_MIN_MARGIN = 14;         // px top and bottom, clear of the CRT corners
+export const HELP_MAX_GAP = 12;
+export interface HelpLayout {
+  warning: HelpRow | null;                 // "PLAY WITH YOUR KEYBOARD!" (red #ff3b2a), blinking
+  title: { y: number; px: number };
+  rows: readonly HelpRow[];                // controls ×3, "DIVING FOES SCORE DOUBLE", flash line, return line
+  pointTable: { y0: number; rowH: number };// 3 rows: ghost 100, bat 150, skull 300
+  top: number; bottom: number; gap: number;
+}
+export function helpLayout(opts: { warning: boolean; reduceFlashing: boolean }): HelpLayout;
+export function splitToFit(row: HelpRow, maxWidth: number): HelpRow[];   // only used if a row exceeds 296 px
+```
+
+Groups top to bottom: [warning], title, controls (3 rows, pitch 14), point
+table (3 rows, pitch 16), diving line, flash line, return line. Content height
+is 146 px without the warning and 156 px with it.
+`gap = min(HELP_MAX_GAP, floor((240 − 2·HELP_MIN_MARGIN − content) / gaps))`
+gives 12 px (5 gaps) and 9 px (6 gaps), and `top = round((240 − height) / 2)`.
+The widest rows are 24 cells (240 px) at 10 px, so no row needs splitting;
+`splitToFit` exists so a future line cannot overflow. The glyph cells (arrows,
+middle dot) keep their 7×7 masks drawn scaled by `HELP_CELL / 8`, matching the
+font's own scaling. The flash line reads `F · REDUCE FLASHING: ON|OFF`.
+
+`render2d.draw` receives `reduceFlashing` and the render clock in its options.
+The warning blinks at 2 Hz from the render clock, because `state.time` is
+frozen while help is open. `keymap.ts` adds `KeyF` as a flash edge reported
+as `InputCommand.toggleFlash`; `main.ts` toggles
+`setReduceFlashing(!getReduceFlashing())` on that edge after `maskForPhase`,
+so it never fires during Initials_Entry.
+
+### §6 Click to step back (`clickDecision.ts`, `mouse.ts`, `main.ts`)
+
+```typescript
+// src/input/clickDecision.ts (pure)
+export type HeroControl = "none" | "help" | "stick" | "fire";
+export interface ClickContext {
+  view: CameraView;          // "attract" = Wide_View, "play" = Play_View
+  phase: Phase;
+  hitHero: boolean;          // any hero pick mesh (incl. screen, controls, note)
+  hitScreen: boolean;        // the hero screen mesh (implies hitHero)
+  control: HeroControl;      // most specific control hit (implies hitHero)
+  replayReady: boolean;      // gameOver && past the Replay_Lockout
+  titleShown: boolean;
+}
+export type ClickAction = "none" | "toggleHelp" | "insertCoin" | "replay" | "stepIn" | "stepBack" | "deterrent";
+export function decideClick(c: ClickContext): ClickAction;
+export function cursorFor(c: ClickContext): "pointer" | "default";
+```
+
+```pascal
+ALGORITHM decideClick(c)
+BEGIN
+  IF c.titleShown THEN RETURN "none" END IF
+  IF c.control = "help" THEN RETURN "toggleHelp" END IF
+  IF c.phase = "attract" THEN
+    IF c.hitHero THEN RETURN "insertCoin" ELSE RETURN "none" END IF
+  END IF
+  IF c.phase = "gameOver" AND c.replayReady AND c.hitHero THEN RETURN "replay" END IF
+  IF c.view = "attract" THEN                     // Wide_View during a game
+    IF c.hitHero THEN RETURN "stepIn" ELSE RETURN "none" END IF
+  END IF
+  // Play_View during a game
+  IF NOT c.hitHero THEN RETURN "stepBack" END IF
+  IF c.control = "stick" OR c.control = "fire" THEN RETURN "deterrent" END IF
+  RETURN "none"                                  // screen, bezel, note, cabinet body
+END
+```
+
+`cursorFor` returns `"pointer"` exactly when `decideClick` on the hover
+context would return `toggleHelp`, `insertCoin`, `replay`, `stepIn`, or
+`deterrent`. A miss in the Play_View (`stepBack`) keeps the default cursor,
+because the whole room would otherwise show a pointer.
+
+`mouse.ts` stops latching a coin on pointerdown. It records the latest
+primary pointerdown client position (mouse and pen) as a click edge, and the
+last pointermove position for hover. `main.ts` raycasts once per frame at most:
+one reused `Raycaster` and `Vector2` against a prebuilt `heroPickMeshes` array
+(the hero group's meshes minus the Screen_Halo and helpers; see conflict 18),
+tagging `screenMesh`, the joystick ball, shaft, and base, the FIRE cap and
+ring, and the Help_Button cap and ring. It then applies the action:
+`insertCoin` and `replay` latch the coin edge; `stepIn` → `rig.setView("play")`;
+`stepBack` → `rig.setView("attract")`; `toggleHelp` latches the help edge;
+`deterrent` runs §4. Touch pointers keep the old tap-to-coin path (conflict 11).
+
+### §7 Initials typing (`hiscoreTable.ts`, `keymap.ts`)
+
+The five initials edges on `InputCommand` (`cycleUp`, `cycleDown`, `slotLeft`,
+`slotRight`, `confirm`) are replaced by one ordered key string, so several keys
+in one frame apply in the order they were pressed.
+
+```typescript
+// src/input/keymap.ts
+// Each fresh keydown appends one code to KeyState.initialsKeys (at most 8 per frame, extra dropped):
+//   KeyA..KeyZ -> "A".."Z"; Digit0..9 / Numpad0..9 -> "0".."9";
+//   Backspace -> "\b"; Enter / NumpadEnter -> "\n"; Space -> " ";
+//   ArrowUp -> "^"; ArrowDown -> "v"; ArrowLeft -> "<"; ArrowRight -> ">"
+// consumeEdges copies it to out.initialsKeys and resets it to "" (no allocation when idle).
+export function maskForPhase(cmd: InputCommand, phase: Phase): InputCommand;
+//   phase === "initials": clears moveLeft, moveRight, fire, insertCoin, toggleCamera,
+//   toggleHelp, toggleFlash; leaves initialsKeys and closeHelp. Otherwise identity. Mutates and returns cmd.
+// Backspace joins PREVENT_CODES.
+
+// src/game/hiscoreTable.ts
+export const ALLOWED_INITIALS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ?";
+export function reduceInitialsKey(s: InitialsState, key: string): InitialsState;
+```
+
+```pascal
+ALGORITHM reduceInitialsKey(s, key)
+BEGIN
+  slots ← initialsOf(s) as 3 chars; cur ← clampCursor(s.cursor)
+  IF s.done THEN RETURN s (normalized) END IF
+  next ← { slots, cursor: cur, idleT: 0, t: s.t, done: false }
+  CASE key OF
+    "A".."Z", "0".."9": slots[cur] ← key; IF cur < 2 THEN next.cursor ← cur + 1 END IF
+    "\b":               slots[cur] ← " "; next.cursor ← max(0, cur − 1)
+    "\n":               IF cur = 2 THEN next.done ← true ELSE next.cursor ← cur + 1 END IF
+    " ":                IF cur < 2 THEN next.cursor ← cur + 1 END IF
+    "^":                slots[cur] ← cycleChar(slots[cur], +1)
+    "v":                slots[cur] ← cycleChar(slots[cur], −1)
+    "<":                next.cursor ← max(0, cur − 1)
+    ">":                next.cursor ← min(2, cur + 1)
+    OTHERWISE:          RETURN s with idleT unchanged      // ignore unknown codes
+  END CASE
+  RETURN next
+END
+```
+
+**Postconditions:** `initialsOf(result)` is 3 allowed characters; cursor in
+`{0, 1, 2}`; `done` becomes true only on `"\n"` with `cur = 2` (or by the idle
+timer in `update.ts`). Lower-case input never reaches the reducer, because the
+keymap maps `KeyboardEvent.code`, not `key`. `reduceInitials` (the old action
+reducer) is deleted with its callers. The touch long press appends `"\n"`.
+
+### §8 Ambient hum view blend (`ambientSpec.ts`, `ambient.ts`)
+
+```typescript
+// src/audio/ambientSpec.ts (pure)
+export const AMBIENT_VIEW = { wideGain: 0.58, sendPlay: 0.12, sendWide: 0.22, rampTau: 0.05 } as const;
+export function ambientViewMix(playProgress: number, out: { gain: number; send: number }): { gain: number; send: number };
+//   p = finite(playProgress) ? clamp(playProgress, 0, 1) : 1
+//   gain = wideGain + (1 - wideGain) * p;  send = sendWide + (sendPlay - sendWide) * p
+```
+
+`ambient.ts` inserts one `GainNode` (`viewGain`) between the drone/wind bus
+and the master, after the existing 2 s fade-in gain, and one `GainNode`
+(`viewSend`) from `viewGain` into the reverb input that `positional.ts` now
+exposes (`reverbInput`). `ambient.setView(playProgress)` is called once per
+frame from `main.ts` next to `audio.updateListener`, writes into a reused
+`out`, and calls `setTargetAtTime(value, now, rampTau)` only when a value moved
+by more than 1e-4. Creaks stay positional and are not affected.
+
+### §9 Quick replay (`src/game/replay.ts`, `update.ts`, `render2d.ts`)
+
+```typescript
+// src/game/replay.ts (pure)
+export const REPLAY = { lockout: 1, timeout: 8 } as const;       // seconds
+export function gameOverAge(s: GameState): number;               // REPLAY.timeout - s.gameOverT, clamped >= 0
+export function replayReady(s: GameState): boolean;              // phase gameOver && age >= lockout
+export function stepGameOver(s: GameState, input: InputCommand, dt: number, events: GameEvent[]): GameState;
+```
+
+```pascal
+ALGORITHM stepGameOver(s, input, dt, events)      // called by step while phase = "gameOver"
+BEGIN
+  updatePower(s, dt)                               // as today
+  ready ← gameOverAge(s) ≥ REPLAY.lockout          // decided BEFORE this step's time advances
+  s.gameOverT ← s.gameOverT − dt
+  IF ready AND input.insertCoin THEN               // Enter, Space, 1, or a replay click (coin edge)
+    RETURN startCoin(resetToAttract(s), events)    // same path as an attract coin: "coin" event, coinT 0.65
+  END IF
+  IF s.gameOverT ≤ 0 THEN RETURN resetToAttract(s) END IF
+  RETURN s                                         // edges during the lockout are dropped, never queued
+END
+```
+
+`GAME_OVER_TIME` in `collision.ts` becomes `REPLAY.timeout` (8 s); the
+initials submit path also sets `gameOverT = REPLAY.timeout`. A held Space
+produces no new edge (edges are fresh keydowns only), so holding fire through
+the lockout never restarts (Requirement 54.10). `render2d` draws "PRESS SPACE
+TO PLAY AGAIN" (8 px Press Start 2P, 200 px wide) under the final score,
+blinking at 1 Hz on `state.time`, only while `replayReady(state)`. `main.ts`
+treats any `gameOver → coinInserted` change as the end of the game over for
+the figure and creep (conflict 13) and calls `rig.setView("play")` on the coin
+event (conflict 15).
+
+### §10 Local high scores (`hiscoreTable.ts`, `hiscore.ts`, `demoParams.ts`)
+
+```typescript
+// src/game/hiscoreTable.ts
+export const DEFAULT_TABLE: readonly HiEntry[] = Object.freeze([
+  Object.freeze({ initials: "VLR", score: 49450 }),
+  Object.freeze({ initials: "???", score: 16700 }),
+  Object.freeze({ initials: "MOM", score: 5150 }),   // kept: the current 3rd entry
+]);
+// src/game/hiscore.ts (DOM boundary)
+export const DEFAULT_HISCORE = DEFAULT_TABLE[0].score;  // 49450 (was 12340)
+export function resetHiTable(storage?: Storage): HiEntry[];
+//   try { storage.removeItem(TABLE_STORAGE_KEY); storage.removeItem(LEGACY_KEY) } catch {}; return defaultTable()
+// src/atmosphere/demoParams.ts
+interface DemoParams { /* ... */ resetScores: boolean }  // true only for resetScores=1 exactly
+```
+
+`main.ts` calls `resetHiTable()` before `loadHiTable()` when
+`params.resetScores`. The README "Recording / demo tips" gains
+`?resetScores=1`. Network audit: a search of `src/` finds no `fetch`,
+`XMLHttpRequest`, `sendBeacon`, `WebSocket`, or `EventSource`; the new
+`src/noNetwork.test.ts` reads every non-test `.ts` file under `src/` with
+`node:fs` and fails if one appears. The Google Fonts stylesheet in
+`index.html` is the only network use and carries no score data.
+
+### Testing for polish brief 3
+
+| Module | Test file | Kind |
+|---|---|---|
+| `titleMotion.ts` | `src/atmosphere/titleMotion.test.ts` | Properties 36, 37 |
+| `titleNeon.ts` | `src/atmosphere/titleNeon.test.ts` | Property 35 (revised) |
+| `title.ts` | `src/title.test.ts` (jsdom environment comment) | removed text absent, four card lines, button only starts, Enter starts, outside click ignored |
+| `cabinetParts.ts` | `src/scene/cabinetParts.test.ts` | Property 38; clearance, constants, `pulseOrderFor` units |
+| `deterrent.ts` | `src/input/deterrent.test.ts` | Property 39 |
+| `help.ts`, `update.ts` | `src/game/update.test.ts` | Property 40; Properties 25–26 with `helpWarning` |
+| `helpPage.ts` | `src/game/helpPage.test.ts` | layout units over the 4 option combinations |
+| `clickDecision.ts` | `src/input/clickDecision.test.ts` | Property 41 |
+| `hiscoreTable.ts` | `src/game/hiscoreTable.test.ts` | Properties 42–45, new defaults |
+| `keymap.ts` | `src/input/keyboard.test.ts` | Property 46, key-code mapping units |
+| `replay.ts` | `src/game/replay.test.ts` | Properties 47, 48 |
+| `ambientSpec.ts` | `src/audio/ambientSpec.test.ts` | Property 49 |
+| `hiscore.ts`, `demoParams.ts` | `src/game/hiscore.test.ts`, `src/atmosphere/demoParams.test.ts` | Property 50 |
+| all of `src/` | `src/noNetwork.test.ts` | static scan |
+
+Visual checks after each section use `scripts/screenshot.mjs` and the dev
+server: the title at 60 fps (Chrome performance panel, no long frames from
+the title), the panel from both camera views, and the How to Play page
+centered and readable through the CRT. Reference images:
+`docs/reference/04-attract-title.png` (title glow and scale),
+`docs/reference/02-play-night1-ghosts.png` and
+`docs/reference/03-play-night1-bats.png` (panel and screen in the Play_View),
+`docs/reference/01-attract-row.png` (Wide_View). The references still show the
+1P button and the slogan, which are now intentionally gone.
 
 ## Example Usage
 
@@ -2155,6 +2763,9 @@ For all `InitialsState` and action sequences, every entry produced for the
 HiScore_Table has `initials.length === 3` with every character drawn from A–Z,
 space, or "?".
 
+*Extended by Property 42 (polish brief 3): the set adds 0–9 and the reducer
+becomes `reduceInitialsKey`.*
+
 **Validates: Requirements 36.1, 36.9**
 
 ### Property 33: Reduce-flashing caps every flash overlay at 4%
@@ -2179,12 +2790,163 @@ seconds.
 
 For all random sources (including draws that are NaN or out of `[0, 1)`) and
 letter counts, `planFlicker` (`src/atmosphere/titleNeon.ts`) yields a wait
-within `[5, 12]` s, an integer dip count within `[2, 4]`, ordered
+within `[5, 12]` s, an integer dip count within `[2, 4]`, and ordered
 non-overlapping dips whose durations, gaps, and levels are within their
-`TITLE` bounds, and a linger letter that is `-1` or a valid letter index; the
-sampled title and letter levels stay in `[0, 1]`.
+`TITLE` bounds; the plan carries no linger letter, and the sampled title level
+stays in `[0, 1]` and is the only level applied, so every letter shares it at
+every moment.
 
-**Validates: Requirements 29.4**
+*Revised by polish brief 3 §1.2: the linger letter is removed.*
+
+**Validates: Requirements 29.4, 41.1, 41.2**
+
+### Property 36: Title sway plan stays within its bounds
+
+For all random sources (including NaN and out-of-range draws) and letter
+counts `n ≥ 1`, `planSway(rand, n)` returns `n` entries, each with
+`|sx|, |sy| ≤ 1.5` px, `|sr| ≤ 0.6`°, a period within `[3, 6]` s, a finite
+offset within `[−period, 0]`, and neighbouring offsets that differ by at
+least 0.15 s.
+
+**Validates: Requirements 40.2, 40.3**
+
+### Property 37: Drip spots and drip cycles stay within their bounds
+
+For all random sources and letter counts `n ≥ 1`, `planDripSpots(rand, n)`
+puts spots on exactly `round(0.8 n)` distinct letters, 2 or 3 spots per chosen
+letter, each `leftPct` within `[15, 85]` and at least 15 apart within a
+letter; and every `nextDripCycle(rand, first)` has a grow time within
+`[2, 5]` s, a positive hold and retract time within their bounds, a fall that
+is either absent or has a distance within `[30, 80]` px, and a delay within
+`[0, 5]` s when `first` and within `[0.5, 2.5]` s otherwise.
+
+**Validates: Requirements 42.1, 42.2, 42.3, 42.4, 42.5, 42.6**
+
+### Property 38: Joystick wiggle is bounded and settles
+
+For all `t` (including non-finite values), `stickWiggle(t)` is finite with
+`|stickWiggle(t)| ≤ 0.15` rad, and `stickWiggle(t) = 0` for every `t < 0`,
+every `t ≥ 0.4`, and every non-finite `t`.
+
+**Validates: Requirements 49.3**
+
+### Property 39: The deterrent signals on the third click within 8 seconds
+
+For all non-decreasing sequences of click times and help-open flags,
+`registerClick` agrees with a reference model that keeps a list of the clicks
+since the last reset (emptied while help is open): it returns true exactly when
+the list holds this click and two earlier clicks all within 8 s of it, and
+after a true result the next click starts a fresh count; `count` always stays
+in `{0, 1, 2}`.
+
+**Validates: Requirements 49.6, 49.8**
+
+### Property 40: Help with warning opens the pause and closes cleanly
+
+For all reachable `GameState` with help closed, a step with
+`openHelpWarning` yields `help = true` and `helpWarning = true` with every
+other field of Property 25 unchanged; and for all states with help open,
+closing help yields `helpWarning = false`. The invariant
+`helpWarning ⇒ help` holds after every `step`.
+
+**Validates: Requirements 49.7, 49.9**
+
+### Property 41: Click decisions follow the decision table
+
+For all `ClickContext` values satisfying `hitScreen ⇒ hitHero` and
+`control ≠ "none" ⇒ hitHero`, `decideClick` returns the action of the table
+in §6: `none` on the Title_Screen; `toggleHelp` for the Help_Button; in
+attract, `insertCoin` on a hero hit and `none` on a miss; `replay` for a hero
+hit in game over after the lockout; in the Wide_View during a game, `stepIn`
+on a hero hit and `none` on a miss; in the Play_View during a game,
+`stepBack` on a miss, `deterrent` on the joystick or FIRE, and `none` on the
+screen or any other hero part. `cursorFor` is `"pointer"` exactly when the
+action is one of `toggleHelp`, `insertCoin`, `replay`, `stepIn`, `deterrent`.
+
+**Validates: Requirements 49.1, 49.10, 51.1, 51.2, 51.3, 51.4, 51.5, 51.7, 54.3**
+
+### Property 42: Initials always spell 3 allowed characters
+
+For all `InitialsState` values (including malformed slots and cursors) and
+all sequences of key codes (letters, digits, `"\b"`, `"\n"`, `" "`, `"^"`,
+`"v"`, `"<"`, `">"`, and unknown codes), every state produced by
+`reduceInitialsKey` has `initialsOf(state)` of length 3 drawn from A–Z, 0–9,
+space, and "?", and a cursor in `{0, 1, 2}`.
+
+*Extends Property 32 to the typing reducer and the digit set.*
+
+**Validates: Requirements 52.2, 52.5**
+
+### Property 43: Enter submits only on slot 3
+
+For all not-done `InitialsState` values and key codes, the result is done
+exactly when the key is `"\n"` and the cursor was on slot 3 (index 2); a
+`"\n"` on slot 1 or 2 advances the cursor by one, and `" "` never sets done.
+
+**Validates: Requirements 52.6, 52.7, 52.8**
+
+### Property 44: Typing a character sets the slot and advances
+
+For all not-done `InitialsState` values and characters in A–Z or 0–9,
+`reduceInitialsKey` sets the slot under the cursor to that character and moves
+the cursor to `min(cursor + 1, 2)`, leaving the other two slots unchanged.
+
+**Validates: Requirements 52.1**
+
+### Property 45: Backspace never moves the cursor below slot 1
+
+For all not-done `InitialsState` values, `"\b"` sets the slot under the cursor
+to a space and moves the cursor to `max(cursor − 1, 0)`; for all sequences of
+`"\b"` presses the cursor never goes below index 0.
+
+**Validates: Requirements 52.3**
+
+### Property 46: Typed keys never act as game controls during initials
+
+For all `InputCommand` values, `maskForPhase(cmd, "initials")` has
+`moveLeft`, `moveRight`, `fire`, `insertCoin`, `toggleCamera`, `toggleHelp`,
+and `toggleFlash` all false and `initialsKeys` unchanged, and for every other
+phase `maskForPhase` returns the command unchanged.
+
+**Validates: Requirements 52.9**
+
+### Property 47: Quick replay waits out the lockout
+
+For all game-over states and input sequences, `step` starts a new game
+(phase `coinInserted` and a `coin` event) only on a step whose `insertCoin`
+edge arrives when `gameOverAge ≥ 1` s; no input during the first second, and
+no held `fire` without an edge, ever leaves game over early.
+
+**Validates: Requirements 54.1, 54.2, 54.10**
+
+### Property 48: Game over returns to attract after 8 seconds without input
+
+For all game-over states and `dt` sequences in `(0, 0.05]` with no
+`insertCoin` edge, the phase stays `gameOver` while the accumulated time is
+below 8 s after GAME OVER appeared and becomes `attract` on the first step at
+which it reaches 8 s.
+
+**Validates: Requirements 54.8**
+
+### Property 49: Ambient view mix is bounded, monotone, and smooth
+
+For all `playProgress` values (including non-finite), `ambientViewMix` gives a
+finite `gain` within `[0.58, 1]` and a finite `send` within `[0.12, 0.22]`;
+gain is 1 and send 0.12 for non-finite input; for any `p1 ≤ p2` in `[0, 1]`,
+`gain(p1) ≤ gain(p2)`, `send(p1) ≥ send(p2)`, and
+`|gain(p2) − gain(p1)| ≤ 0.42 · (p2 − p1)`.
+
+**Validates: Requirements 53.2, 53.3, 53.4, 53.5**
+
+### Property 50: Resetting scores always restores the default table
+
+For all prior storage contents (absent keys, valid tables, garbage strings,
+legacy single values, and a storage whose calls throw), `resetHiTable` followed
+by `loadHiTable` returns exactly the Default_HiScore_Table
+(VLR 49450, ??? 16700, MOM 5150); and for all `resetScores` parameter strings,
+`parseDemoParams` sets `resetScores` true only for the exact value `"1"`.
+
+**Validates: Requirements 55.2, 55.6, 55.7, 55.9**
 
 Additional **unit tests**: screen-color averaging
 (`srgbToLinear` + largest-channel normalization yields the expected hue for
@@ -2205,7 +2967,9 @@ tuned constants hold: `MARQUEE.emissiveIntensity = 1.15`, `MARQUEE_GLOW`
 |---|---|---|---|
 | No WebGL | `WebGLRenderingContext` unavailable | Show readable message, not a blank page (constraint 6) | None needed; informational |
 | Fonts slow/absent | `document.fonts.load` pending | 3 s timeout, then draw with best-available face; never draw text before awaiting | Redraw once fonts resolve |
-| localStorage blocked | read/write throws | try/catch; fall back to default hiScore `12340` | In-memory hiScore for the session |
+| localStorage blocked | read/write throws | try/catch; fall back to the Default_HiScore_Table (HI `49450`, polish brief 3; was `12340`) | In-memory table for the session |
+| Click misses everything | raycast finds no hero mesh | `decideClick` maps it (step back in a game, nothing in attract) | None needed |
+| Deterrent clicks while help is open | help already open | press and buzz only; counter held at 0 | Counter resumes when help closes |
 | Audio before gesture | `AudioContext` suspended | Defer `start()` to first user interaction | Resume on first key/click/tap |
 | NaN into bloom | shader math produces NaN | Clamp `pow` inputs, normalize vectors, `clamp` output (constraint 1) | Prevented at source |
 | Large `dt` (tab blur) | frame gap > 50 ms | Clamp `dt` to `0.05` before `step` | Simulation stays stable (property 8) |
@@ -2254,7 +3018,10 @@ real constraint.
 No server runtime and no network calls — the build is a static site, which
 removes most of the usual web attack surface. The only persisted state is the
 high score in `localStorage`, read and written through try/catch and treated as
-untrusted (clamped to a number, defaulted to `12340` on parse failure). No user
+untrusted (clamped to a number, defaulted to the Default_HiScore_Table on
+parse failure; polish brief 3 sets its top entry to `49450`). High scores make
+no network request, and `src/noNetwork.test.ts` keeps it that way
+(Requirement 55.4). No user
 text is rendered as HTML. Original art and synthesized audio only; no
 third-party assets are fetched at runtime beyond the OFL Google Fonts.
 

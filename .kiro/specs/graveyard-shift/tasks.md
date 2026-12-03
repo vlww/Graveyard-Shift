@@ -551,6 +551,213 @@ night machine) must preserve the original look and never outshine it.
   - Confirm every letter of "GRAVEYARD SHIFT" and the on-screen game stay readable and no brighter or hazier than `docs/reference/01-attract-row.png`, `02-play-night1-ghosts.png`, `03-play-night1-bats.png`, and `04-attract-title.png`
   - _Requirements: 39.1, 39.2, 39.3, 39.4_
 
+## Polish brief 3: owner playtest fixes (§1–§10)
+
+Tasks 37–46 implement `docs/polish-brief-3.md` §1–§10 (Requirements 40–55) in
+the brief's order, one top-level task per section; task 47 is the final
+checkpoint. This brief overrides the earlier briefs where they conflict (see
+design "Polish brief 3", conflicts 1–20). "Remove" means remove the code, the
+text, and any style or texture used only by it. Test sub-tasks are **not**
+optional. Every section ends with a checkpoint that runs `npx vitest run` and
+`npm run build`, checks the named view in the dev server (`npm run dev`, run by
+the user or via `scripts/screenshot.mjs`), and commits the section
+(brief §11). The reference images still show the 1P button and the bezel
+slogan, which are now intentionally gone.
+
+- [ ] 37. Title screen (brief §1)
+  - [ ] 37.1 Add the pure title-motion module
+    - Create `src/atmosphere/titleMotion.ts` with `planSway`, `planDripSpots`, and `nextDripCycle` per the design §1; add the sway and drip bounds to `TITLE` in `src/atmosphere/config.ts`; clamp non-finite or out-of-range random draws; no DOM or Three.js import
+    - _Requirements: 40.2, 40.3, 42.1, 42.2, 42.3, 42.4, 42.5, 42.6_
+  - [ ] 37.2 Write property tests for the title-motion plans
+    - **Property 36: Title sway plan stays within its bounds** and **Property 37: Drip spots and drip cycles stay within their bounds**
+    - In `src/atmosphere/titleMotion.test.ts`; generators include NaN and out-of-range draws and letter counts 1–20; at least 100 runs each; add one seeded example that the fall rate over 1000 cycles is within 0.35–0.45
+    - **Validates: Requirements 40.2, 40.3, 42.1, 42.2, 42.3, 42.4, 42.5, 42.6**
+  - [ ] 37.3 Remove the linger letter from the neon flicker
+    - In `src/atmosphere/titleNeon.ts` drop `lingerLetter`, `lingerSeconds`, and `letterLevel`; delete `TITLE.linger*` from `config.ts`; in `title.ts` delete the `setLetter` path so only the whole-title level changes
+    - _Requirements: 41.1, 41.2, 41.3_
+  - [ ] 37.4 Update the neon-flicker property test
+    - **Property 35: Title neon-flicker schedule stays within its configured bounds** (revised: no linger letter, one shared level)
+    - In `src/atmosphere/titleNeon.test.ts`; remove the linger assertions and the linger example; at least 100 runs
+    - **Validates: Requirements 29.4, 41.1, 41.2**
+  - [ ] 37.5 Replace the wobble and drips in `src/title.ts` and `src/title.css`
+    - Delete the animated `feTurbulence` code; wrap each letter in a `.gs-ts-sway` span with `will-change: transform` and CSS custom properties from `planSway`; keep a static filter only on the inner fill span, and only if it costs no frames at the checkpoint
+    - Build Drip_Spots from `planDripSpots`; run each spot's cycle with `element.animate` on `transform` and `opacity` only, drawing the next cycle from `nextDripCycle` on `finished`; darker gradient, static glow no brighter than the letters; skip sway and drips under `prefers-reduced-motion`
+    - _Requirements: 40.1, 40.2, 40.3, 40.4, 40.5, 40.6, 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.8, 42.9_
+  - [ ] 37.6 Remove the old title elements and add the Start_Button
+    - Delete the glass-warning line, the photosensitivity notice, the Reduce_Flashing toggle and its handler, the "or press Enter · Sound on 🎧" line, the document-level start click, and their CSS (`.gs-ts-warn`, `.gs-ts-notice`, `.gs-ts-toggle`, `.gs-ts-sub`)
+    - Make the start control a `<button>` labeled BEGIN YOUR SHIFT in Creepster at `clamp(34px, 3.4vw, 44px)` with gradient text, a restrained `::after` glow, a thin dark-red frame, a dark translucent background, a hover glow rise and per-letter shiver (no shiver under reduced motion), and a `:focus-visible` ring; only its click or Enter starts the transition
+    - Set the Controls_Card to the four lines of Requirement 45 with key caps
+    - _Requirements: 43.1, 43.2, 43.3, 43.4, 43.5, 44.1, 44.2, 44.3, 44.4, 44.5, 44.6, 44.7, 45.1_
+  - [ ] 37.7 Write unit tests for the title DOM
+    - In `src/title.test.ts` (jsdom environment): the removed lines and toggle are absent; the card has exactly the four lines; a click outside the Start_Button does not start; a click on it or Enter starts; under reduced motion no drips are built; no filter attribute is written after build
+    - _Requirements: 40.1, 42.9, 43.1, 43.2, 43.3, 43.4, 44.5, 44.6, 45.1_
+  - [ ] 37.8 Checkpoint - title screen at 60 fps
+    - Run `npx vitest run` and `npm run build`; in the dev server confirm in the Chrome performance panel that the title animates at 60 fps with no long frames, the sway is as subtle as before or subtler, all letters flicker together, there is always dripping somewhere and never in sync, and the button hover and focus ring read well; compare the glow and scale against `docs/reference/04-attract-title.png`; commit the section; ask the user if it does not match
+
+- [ ] 38. On-screen chrome (brief §2)
+  - [ ] 38.1 Delete `src/overlay.ts` and its wiring
+    - Remove `createOverlay` and the marker callback from `main.ts`, the `.gs-label` and `.gs-help-hint` styles from `index.html`, and any `data-ui` handling used only by them
+    - _Requirements: 46.1, 46.2_
+  - [ ] 38.2 Write a unit test that no HTML text shows during gameplay
+    - After the Title_Screen is dismissed (or with `?skipTitle=1` semantics), assert that no element other than the canvas holds visible text
+    - _Requirements: 46.2_
+  - [ ] 38.3 Checkpoint - no HTML chrome
+    - Run `npx vitest run` and `npm run build`; confirm in both camera views that no top-left label or bottom-right hint shows, against `docs/reference/01-attract-row.png` and `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
+
+- [ ] 39. Control panel layout and bezel (brief §3)
+  - [ ] 39.1 Update the panel constants and clearance helpers
+    - In `src/scene/cabinetParts.ts` set `HELP_BUTTON` to `(0.25, −0.055)`, `PANEL_FIRE_ONLY.fireX` to 0.035, add `PANEL_STRIPES` with the fire-only `heroShiftU`, `stripeXAt`, and `panelClearances`; make `pulseOrderFor("fire-only")` return `["green"]`
+    - _Requirements: 47.2, 47.3, 47.4, 47.5, 47.6, 47.8, 47.9_
+  - [ ] 39.2 Write unit tests for the panel layout
+    - In `src/scene/cabinetParts.test.ts`: the constants, `helpLabelToStripe ≥ 0.01`, `minPairGap ≥ 0.005`, the 3–4 cm FIRE and stripe shift, dead-cabinet stripes unchanged, and `pulseOrderFor` for both layouts
+    - _Requirements: 47.2, 47.3, 47.4, 47.5, 47.6, 47.9_
+  - [ ] 39.3 Rebuild the hero panel in `src/scene/cabinet.ts`
+    - Stop building the hero 1P button and ring (make `buttons.start` optional), drop the "1P" text from the fire-only panel art, draw the stripes with the shift, and place FIRE, MOVE, FIRE label, the Help_Button, and the HELP label from the new constants; dead cabinets unchanged
+    - _Requirements: 47.1, 47.2, 47.3, 47.4, 47.5, 47.9_
+  - [ ] 39.4 Remove the bezel slogan
+    - Delete the slogan branch of the bezel painter (keep the orange and purple frame lines), update the `SCREEN.offsetY` comment, the design pseudocode note, and the `docs/reference/README.md` line to record the removal
+    - _Requirements: 48.1, 48.2, 48.3_
+  - [ ] 39.5 Write a unit test that the slogan is gone
+    - Scan the non-test sources under `src/` and the README for "ONE COIN", "THREE LIVES", and "NO ESCAPE"
+    - _Requirements: 48.1, 48.3_
+  - [ ] 39.6 Checkpoint - panel from both camera views
+    - Run `npx vitest run` and `npm run build`; screenshot the panel in the Play_View and the Wide_View and confirm nothing overlaps or touches, the HELP label has at least 1 cm of panel before the nearest stripe, and the bezel shows only its frame lines; compare against `docs/reference/02-play-night1-ghosts.png`, `docs/reference/03-play-night1-bats.png`, and `docs/reference/01-attract-row.png`; commit the section; ask the user if it does not match
+
+- [ ] 40. Clicking the joystick and FIRE button (brief §4)
+  - [ ] 40.1 Add the pure deterrent counter and the wiggle curve
+    - Create `src/input/deterrent.ts` (`DETERRENT`, `createDeterrent`, `registerClick` per the design pseudocode); add `STICK_WIGGLE` and `stickWiggle` to `src/scene/cabinetParts.ts`
+    - _Requirements: 49.3, 49.6, 49.8_
+  - [ ] 40.2 Write property tests for the deterrent and the wiggle
+    - **Property 39: The deterrent signals on the third click within 8 seconds** (model-based against a list reference) and **Property 38: Joystick wiggle is bounded and settles**
+    - In `src/input/deterrent.test.ts` and `src/scene/cabinetParts.test.ts`; generators cover gaps around 8 s, help-open flags, and non-finite times; at least 100 runs each
+    - **Validates: Requirements 49.3, 49.6, 49.8**
+  - [ ] 40.3 Add the Help_Warning to the pure sim
+    - Add `helpWarning` to `GameState` and `openHelpWarning` to `InputCommand`; add `openHelpWithWarning` to `src/game/help.ts`; clear the warning whenever help closes; check `openHelpWarning` before `helpRequested` in `update.ts`
+    - _Requirements: 49.7, 49.9_
+  - [ ] 40.4 Write property tests for the warning
+    - **Property 40: Help with warning opens the pause and closes cleanly**; update the Property 25 and 26 generators to respect `helpWarning ⇒ help`
+    - In `src/game/update.test.ts`; at least 100 runs
+    - **Validates: Requirements 49.7, 49.9**
+  - [ ] 40.5 Wire the control clicks, press, wiggle, and buzz
+    - In `main.ts` raycast pointer clicks against the hero joystick (ball, shaft, base) and FIRE cap and ring; on a hit press FIRE for 0.12 s or add `stickWiggle` to the tilt, call a new synthesized `audio.denied()` (`DENIED` in `src/audio/sfxSpec.ts`), feed `registerClick`, and set `openHelpWarning` on a signal; write nothing to move or fire; pointer cursor over the controls in the Play_View
+    - _Requirements: 49.1, 49.2, 49.3, 49.4, 49.5, 49.7, 49.10_
+  - [ ] 40.6 Write unit tests for the denied sound spec
+    - In `src/audio/sfxSpec.test.ts` assert the `DENIED` duration is at most 0.25 s, the frequencies are low, and the gain is finite
+    - _Requirements: 49.4_
+  - [ ] 40.7 Checkpoint - deterrent
+    - Run `npx vitest run` and `npm run build`; in the Play_View click the joystick and FIRE: each click presses or wiggles and buzzes without moving or firing, and the third click within 8 s opens How to Play with "PLAY WITH YOUR KEYBOARD!" (the warning row is drawn in task 41); commit the section; ask the user if it does not match
+
+- [ ] 41. How to Play screen (brief §5)
+  - [ ] 41.1 Rewrite the help page layout
+    - In `src/game/helpPage.ts` set the 10 px cell, 296 px width, 37 px title; replace the rows with the controls, point table, diving, flash, and return groups of Requirement 50.1; remove the two old lines; add `helpLayout({ warning, reduceFlashing })` with the centered block and `splitToFit`
+    - _Requirements: 50.1, 50.2, 50.3, 50.5, 50.6, 50.7_
+  - [ ] 41.2 Write unit tests for the help layout
+    - In `src/game/helpPage.test.ts`, for all four `{ warning, reduceFlashing }` combinations: rows and order, removed lines absent, every row ≤ 296 px, top and bottom margins equal within 1 px and ≥ 14 px, equal gaps, no overlaps, warning above the title
+    - _Requirements: 50.1, 50.2, 50.5, 50.6, 50.7_
+  - [ ] 41.3 Draw the page and the F key
+    - In `render2d.ts` draw from `helpLayout`, scale the glyph masks by `HELP_CELL / 8`, blink the warning from the render clock; pass `reduceFlashing` and the render clock in the draw options; add `KeyF` → `toggleFlash` in `keymap.ts` and toggle and save the setting in `main.ts`
+    - _Requirements: 50.3, 50.4, 50.7, 50.8_
+  - [ ] 41.4 Write unit tests for the F key
+    - In `src/input/keyboard.test.ts` assert `KeyF` latches `toggleFlash` once per fresh press; in `src/atmosphere/config.test.ts` assert toggling persists through a mock storage and survives a throwing storage
+    - _Requirements: 50.4_
+  - [ ] 41.5 Checkpoint - How to Play centered and readable
+    - Run `npx vitest run` and `npm run build`; open help with ? and with three control clicks; confirm through the CRT that the block is centered, readable at 10 px, F flips ON/OFF, and the warning blinks above the title while paused; compare the CRT look against `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
+
+- [ ] 42. Click outside the machine to step back (brief §6)
+  - [ ] 42.1 Add the pure click decision
+    - Create `src/input/clickDecision.ts` with `ClickContext`, `decideClick`, and `cursorFor` per the design table
+    - _Requirements: 49.1, 51.1, 51.2, 51.3, 51.4, 51.5, 51.7, 51.8, 54.3_
+  - [ ] 42.2 Write property tests for the click decision
+    - **Property 41: Click decisions follow the decision table**
+    - In `src/input/clickDecision.test.ts`; generators over views, all phases, hit flags respecting the implications, controls, replay readiness, and the title flag; at least 100 runs
+    - **Validates: Requirements 49.1, 49.10, 51.1, 51.2, 51.3, 51.4, 51.5, 51.7, 54.3**
+  - [ ] 42.3 Route clicks through the decision
+    - In `mouse.ts` stop latching a coin on mouse and pen pointerdown and record the click and hover positions instead (touch keeps tap-to-coin); in `main.ts` build `heroPickMeshes` without the Screen_Halo and helpers, raycast once per frame at most with reused objects, apply each action, set the cursor from `cursorFor`, and keep the C toggle outside Initials_Entry
+    - _Requirements: 51.1, 51.2, 51.3, 51.4, 51.5, 51.6, 51.7_
+  - [ ] 42.4 Update the pointer unit tests
+    - In the input tests assert that a mouse pointerdown no longer latches a coin, that a touch tap still does, and that the click position is recorded once per press
+    - _Requirements: 51.3, 51.4_
+  - [ ] 42.5 Checkpoint - step back and return
+    - Run `npx vitest run` and `npm run build`; during a game click the room to step back (the game keeps running), click the machine to return, click the screen (nothing), and in attract click the machine (coin) and the room (nothing); confirm the pointer cursor over the machine in the Wide_View, against `docs/reference/01-attract-row.png`; commit the section; ask the user if it does not match
+
+- [ ] 43. Typing initials (brief §7)
+  - [ ] 43.1 Add the typing reducer and the wider character set
+    - In `src/game/hiscoreTable.ts` set `ALLOWED_INITIALS` to A–Z, 0–9, space, "?"; add `reduceInitialsKey` per the design; delete `reduceInitials` and its callers
+    - _Requirements: 52.1, 52.2, 52.3, 52.4, 52.5, 52.6, 52.7, 52.8_
+  - [ ] 43.2 Write property tests for the initials reducer
+    - **Property 42: Initials always spell 3 allowed characters**, **Property 43: Enter submits only on slot 3**, **Property 44: Typing a character sets the slot and advances**, **Property 45: Backspace never moves the cursor below slot 1**
+    - In `src/game/hiscoreTable.test.ts`; generators over malformed states and key-code sequences including unknown codes; at least 100 runs each; update Property 32 for the new set
+    - **Validates: Requirements 52.1, 52.2, 52.3, 52.5, 52.6, 52.7, 52.8**
+  - [ ] 43.3 Produce initials key codes and mask game controls
+    - In `src/input/keymap.ts` append the codes of the design to `initialsKeys` (at most 8 per frame), remove the five old initials edges from `InputCommand`, add Backspace to the prevented keys, and add `maskForPhase`; in `update.ts` apply `initialsKeys` in order during Initials_Entry and keep the 25 s idle submit; in `touch.ts` make the long press append `"\n"`; in `main.ts` apply `maskForPhase` before the camera, help, flash, and coin handling
+    - _Requirements: 52.1, 52.3, 52.4, 52.5, 52.6, 52.7, 52.8, 52.9, 52.10, 52.11_
+  - [ ] 43.4 Write property and unit tests for the input side
+    - **Property 46: Typed keys never act as game controls during initials**
+    - In `src/input/keyboard.test.ts`; plus units for the key-code mapping, order preservation, the 8-code cap, and the touch long press; at least 100 runs for the property
+    - **Validates: Requirements 52.9**
+  - [ ] 43.5 Checkpoint - initials entry
+    - Run `npx vitest run` and `npm run build`; reach a high score (lower the table with `?resetScores=1` after task 46 or seed it in the console) and type letters and digits, Backspace, Space, arrows, and Enter; confirm Enter submits only on slot 3 and that A, D, C, H, and F type instead of acting; commit the section; ask the user if it does not match
+
+- [ ] 44. Ambient hum follows the camera (brief §8)
+  - [ ] 44.1 Add the pure view mix
+    - Add `AMBIENT_VIEW` and `ambientViewMix` to `src/audio/ambientSpec.ts`
+    - _Requirements: 53.2, 53.3, 53.5_
+  - [ ] 44.2 Write property tests for the view mix
+    - **Property 49: Ambient view mix is bounded, monotone, and smooth**
+    - In `src/audio/ambientSpec.test.ts`; generators include NaN and ±Infinity; at least 100 runs
+    - **Validates: Requirements 53.2, 53.3, 53.4, 53.5**
+  - [ ] 44.3 Route the ambient bus through the view gain and reverb send
+    - In `src/audio/ambient.ts` add `viewGain` after the fade-in gain and `viewSend` into the reverb input exposed by `src/audio/positional.ts`; add `ambient.setView(playProgress)` called once per frame from `main.ts`, ramping with `setTargetAtTime` only when a value moves by more than 1e-4
+    - _Requirements: 53.1, 53.4, 53.6_
+  - [ ] 44.4 Write a unit test for the ambient graph
+    - With a mock `AudioContext`, assert the drone and wind route through `viewGain`, the send connects to the reverb input, the fade-in gain is separate, and `setView` schedules no ramp for an unchanged value
+    - _Requirements: 53.1, 53.6_
+  - [ ] 44.5 Checkpoint - hum blend by ear
+    - Run `npx vitest run` and `npm run build`; toggle between the views and confirm the hum drops to about 55–60% with a bit more reverb in the Wide_View and blends smoothly during the glide; commit the section; ask the user if it does not match
+
+- [ ] 45. Quick replay after game over (brief §9)
+  - [ ] 45.1 Add the pure replay logic
+    - Create `src/game/replay.ts` (`REPLAY`, `gameOverAge`, `replayReady`, `stepGameOver`); set `GAME_OVER_TIME` to `REPLAY.timeout`; use `stepGameOver` in `update.ts`; reset `gameOverT` to the timeout after initials submit
+    - _Requirements: 54.1, 54.2, 54.4, 54.8, 54.10_
+  - [ ] 45.2 Write property tests for quick replay
+    - **Property 47: Quick replay waits out the lockout** and **Property 48: Game over returns to attract after 8 seconds without input**
+    - In `src/game/replay.test.ts`; generators over game-over states, dt in (0, 0.05], and edge timings around 1 s and 8 s, including held fire with no edge; check that Properties 1–8 in `update.test.ts` still pass; at least 100 runs each
+    - **Validates: Requirements 54.1, 54.2, 54.8, 54.10**
+  - [ ] 45.3 Wire the replay into the scene, creep, and figure
+    - In `render2d.ts` draw the blinking "PRESS SPACE TO PLAY AGAIN" under the score while `replayReady`; in `main.ts` treat any exit from `gameOver` other than to `initials` as the end of the game over, call `rig.setView("attract")` only on `gameOver → attract`, and `rig.setView("play")` on the coin event; in `src/atmosphere/creep.ts` enter the ease when leaving the rise for any phase except `initials` and let the ease finish in every phase except `gameOver`
+    - _Requirements: 54.3, 54.4, 54.5, 54.6, 54.7, 54.9_
+  - [ ] 45.4 Write unit tests for the replay wiring
+    - In `src/atmosphere/creep.test.ts` assert `gameOver → coinInserted` enters the ease and reaches 0.15, and keep Properties 17–21 green; in `src/game/render2d.test.ts` assert the prompt is drawn only after the lockout
+    - _Requirements: 54.7, 54.9_
+  - [ ] 45.5 Checkpoint - quick replay
+    - Run `npx vitest run` and `npm run build`; lose a game, hold Space through GAME OVER (no restart), then press Space after the prompt appears: coin sound, slot flash, the camera stays in the Play_View, and NIGHT 1 (with `?hour=3`, YOUR SHIFT / HAS BEGUN first); confirm that 8 s without input returns to attract and that a click on the machine also restarts; compare the game-over screen against `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
+
+- [ ] 46. Local high scores with new defaults (brief §10)
+  - [ ] 46.1 Set the new defaults and the reset path
+    - In `src/game/hiscoreTable.ts` set `DEFAULT_TABLE` to VLR 49450, ??? 16700, MOM 5150; in `src/game/hiscore.ts` set `DEFAULT_HISCORE` from the table and add `resetHiTable`; add `resetScores` to `parseDemoParams` in `src/atmosphere/demoParams.ts`; call `resetHiTable` before `loadHiTable` in `main.ts` when set
+    - _Requirements: 55.1, 55.2, 55.3, 55.5, 55.6, 55.7, 55.9_
+  - [ ] 46.2 Write property tests for the reset and the parameter
+    - **Property 50: Resetting scores always restores the default table**
+    - In `src/game/hiscore.test.ts` and `src/atmosphere/demoParams.test.ts`; generators over prior storage contents (valid, garbage, legacy, throwing) and arbitrary `resetScores` strings; at least 100 runs
+    - **Validates: Requirements 55.2, 55.6, 55.7, 55.9**
+  - [ ] 46.3 Update the existing high-score tests for the new defaults
+    - Update the unit and property tests in `src/game/hiscoreTable.test.ts` and `src/game/hiscore.test.ts` that assume 12340 / 8200 or the old defaults, including the legacy migration test
+    - _Requirements: 55.2, 55.3, 55.9_
+  - [ ] 46.4 Add the network audit test
+    - Create `src/noNetwork.test.ts` that reads every non-test `.ts` file under `src/` with `node:fs` and fails on `fetch(`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, or `EventSource`; remove any match it finds
+    - _Requirements: 55.4_
+  - [ ] 46.5 Update the README
+    - Add `?resetScores=1` to "Recording / demo tips"; update the title-screen paragraph (BEGIN YOUR SHIFT button, Reduce flashing on the How to Play screen via F), the initials controls rows, the click-to-step-back control, and the game-over replay
+    - _Requirements: 55.8, 43.2, 50.4, 51.1, 52.1, 54.2_
+  - [ ] 46.6 Checkpoint - high scores
+    - Run `npx vitest run` and `npm run build`; with `?resetScores=1` confirm the note on the machine and the HUD HI show 49450 / 16700 / MOM 5150 in both views, and that the network panel shows no score requests; compare the note against `docs/reference/01-attract-row.png`; commit the section; ask the user if it does not match
+
+- [ ] 47. Final checkpoint - polish brief 3 complete
+  - Ensure all unit and property tests pass (`npx vitest run`) and the static build succeeds (`npm run build`)
+  - Re-check the title screen at 60 fps, the control panel from both camera views, the How to Play screen centered and readable, and the quick replay, against `docs/reference/01-attract-row.png`, `02-play-night1-ghosts.png`, `03-play-night1-bats.png`, and `04-attract-title.png`
+  - Confirm no new lights, shadow casters, or per-frame allocations were added; add a "Polish brief 3 — final status" section to the design listing what changed, the test results, and anything that could not be verified (for example 60 fps on a real mid-range laptop and audio by ear)
+  - _Requirements: 40.5, 46.2, 47.7, 50.5, 54.2, 55.4_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Task 17
@@ -650,7 +857,51 @@ night machine) must preserve the original look and never outshine it.
     { "id": 77, "tasks": ["35.1"] },
     { "id": 78, "tasks": ["35.2", "35.3"] },
     { "id": 79, "tasks": ["35.4"] },
-    { "id": 80, "tasks": ["36"] }
+    { "id": 80, "tasks": ["36"] },
+    { "id": 81, "tasks": ["37.1"] },
+    { "id": 82, "tasks": ["37.2", "37.3"] },
+    { "id": 83, "tasks": ["37.4", "37.5"] },
+    { "id": 84, "tasks": ["37.6"] },
+    { "id": 85, "tasks": ["37.7"] },
+    { "id": 86, "tasks": ["37.8"] },
+    { "id": 87, "tasks": ["38.1"] },
+    { "id": 88, "tasks": ["38.2"] },
+    { "id": 89, "tasks": ["38.3"] },
+    { "id": 90, "tasks": ["39.1"] },
+    { "id": 91, "tasks": ["39.2", "39.3"] },
+    { "id": 92, "tasks": ["39.4"] },
+    { "id": 93, "tasks": ["39.5"] },
+    { "id": 94, "tasks": ["39.6"] },
+    { "id": 95, "tasks": ["40.1", "40.3"] },
+    { "id": 96, "tasks": ["40.2", "40.4"] },
+    { "id": 97, "tasks": ["40.5"] },
+    { "id": 98, "tasks": ["40.6"] },
+    { "id": 99, "tasks": ["40.7"] },
+    { "id": 100, "tasks": ["41.1"] },
+    { "id": 101, "tasks": ["41.2", "41.3"] },
+    { "id": 102, "tasks": ["41.4"] },
+    { "id": 103, "tasks": ["41.5"] },
+    { "id": 104, "tasks": ["42.1"] },
+    { "id": 105, "tasks": ["42.2", "42.3"] },
+    { "id": 106, "tasks": ["42.4"] },
+    { "id": 107, "tasks": ["42.5"] },
+    { "id": 108, "tasks": ["43.1"] },
+    { "id": 109, "tasks": ["43.2", "43.3"] },
+    { "id": 110, "tasks": ["43.4"] },
+    { "id": 111, "tasks": ["43.5"] },
+    { "id": 112, "tasks": ["44.1"] },
+    { "id": 113, "tasks": ["44.2", "44.3"] },
+    { "id": 114, "tasks": ["44.4"] },
+    { "id": 115, "tasks": ["44.5"] },
+    { "id": 116, "tasks": ["45.1"] },
+    { "id": 117, "tasks": ["45.2", "45.3"] },
+    { "id": 118, "tasks": ["45.4"] },
+    { "id": 119, "tasks": ["45.5"] },
+    { "id": 120, "tasks": ["46.1"] },
+    { "id": 121, "tasks": ["46.2", "46.4", "46.5"] },
+    { "id": 122, "tasks": ["46.3"] },
+    { "id": 123, "tasks": ["46.6"] },
+    { "id": 124, "tasks": ["47"] }
   ]
 }
 ```

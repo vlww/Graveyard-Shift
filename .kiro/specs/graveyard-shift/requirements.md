@@ -240,12 +240,16 @@ with original art, so that no third-party model or asset is used.
    > **Modified by Requirement 26 (user-approved, post-v1):** the hero panel now
    > has only the joystick, one larger green FIRE button, and the 1P start
    > button. Dead cabinets keep the three-button layout.
+   > **Modified by Requirement 47 (polish brief 3 §3.1):** the hero's 1P start
+   > button and its ring are removed; the amber "?" Help_Button takes its place.
 6. WHILE the player is firing, THE Scene SHALL press the green fire button down
    4 mm and light it.
 7. WHILE the game is in attract, THE Scene SHALL pulse the three control-panel
    buttons in sequence.
    > **Modified by Requirement 26.4:** on the hero the attract pulse cycles the
    > remaining buttons (green FIRE, then 1P).
+   > **Modified by Requirement 47.9 (polish brief 3):** with the 1P button
+   > gone, the hero attract pulse lights only the green FIRE button.
 8. THE Scene SHALL build a coin door as a dark brushed-metal 0.20×0.24 box at
    `y = 0.62` with two glowing red "25c" coin slots and a red point light.
 
@@ -404,6 +408,8 @@ across sessions.
 > (`src/game/hiscoreTable.ts`), still persisted through try/catch with the
 > default `12340`; the old stored value is migrated into the table on first
 > load. Criteria 1–3 below describe the pre-brief-2 behavior.
+> **Default changed by Requirement 55 (polish brief 3 §10):** the fallback HI
+> value is now the top default entry, 49450, not `12340`.
 
 #### Acceptance Criteria
 
@@ -429,6 +435,10 @@ so that the game flow is clear.
 3. WHEN lives reach 0, THE Renderer_2D SHALL draw "GAME OVER" in red Creepster
    over a dimmed screen with the final score for 5 seconds and then return to
    attract.
+   > **Superseded by Requirement 54 (polish brief 3 §9):** the game-over
+   > screen now holds for 8 seconds without input before returning to attract,
+   > and after a 1-second lockout Enter, Space, or a click on the hero machine
+   > starts a new game at once.
 
 ### Requirement 17: Spooky mechanics that affect gameplay
 
@@ -469,12 +479,20 @@ views, so that inserting a coin glides me into play.
 4. WHEN the player presses Enter, Space, or 1, or clicks in attract, THE
    Game_Core SHALL play the coin sound, flash the coin slots, and start the game
    0.65 seconds later while the Camera_Rig glides into the play view.
+   > **Modified by Requirement 51.3 (polish brief 3 §6):** a click inserts a
+   > coin only when it hits the hero machine; a click elsewhere in attract
+   > does nothing. Enter, Space, and 1 are unchanged.
 5. THE Input_Source SHALL map arrows or A/D to move, Space/Z/X to fire, and C to
    toggle the camera view.
    > **Extended by Requirement 30 (feature brief 2 §4):** H toggles help, and
    > during the Initials_Entry phase (Requirement 36.9) up/down, W/S, and A/D
    > cycle letters while left/right move between slots. The C-key camera toggle
    > here is unchanged.
+   > **Modified by Requirement 52 (polish brief 3 §7):** during Initials_Entry,
+   > A–Z and 0–9 type letters (so A, D, W, S, Z, and X no longer cycle, move,
+   > or confirm), only the up/down arrows cycle, and C, H, "?", and F are
+   > ignored. **Modified by Requirement 51.6:** C still toggles the camera but
+   > is no longer shown on the title screen or in any HTML hint.
 6. THE Input_Source SHALL prevent the arrow keys and the space key from
    scrolling the page.
 
@@ -482,6 +500,10 @@ views, so that inserting a coin glides me into play.
 > rendered by `src/overlay.ts` (move, fire, insert-coin, and the "C camera"
 > button) are removed by Requirement 29.12; only a faint "H · help" marker
 > remains. The C key continues to toggle the camera per criterion 5.
+>
+> **Superseded by Requirement 46 (polish brief 3 §2):** the "Graveyard Shift ·
+> Kiroween" top-left label (restored at task 36) and the "H · help" marker are
+> both removed; no HTML text is shown during gameplay.
 
 ### Requirement 19: Core synthesized audio
 
@@ -708,17 +730,25 @@ controls the game uses, so that the joystick and FIRE button are obvious.
    the joystick on the left, one green `#2bff9a` FIRE button of cap radius
    0.022 m on the right, and the small 1P start button, and without the purple
    and orange buttons.
+   > **Modified by Requirement 47 (polish brief 3 §3.1):** the fire-only panel
+   > has no 1P start button; FIRE moves left to panel-local `x ≈ 0.035` and the
+   > amber Help_Button sits at the former 1P position.
 3. WHERE the Panel_Layout is `"fire-only"`, THE Scene SHALL print MOVE under the
    joystick and FIRE under the FIRE button, with no label or ring art at the
    positions of the removed buttons.
 4. WHERE the Panel_Layout is `"fire-only"`, WHILE the game is in attract, THE
    Scene SHALL pulse the green FIRE button and the 1P start button in an
    alternating two-slot sequence.
+   > **Superseded by Requirement 47.9:** the hero attract pulse lights only
+   > the green FIRE button.
 5. WHERE the Panel_Layout is `"fire-only"`, WHILE the player is firing, THE
    Scene SHALL press the FIRE button down 4 mm and light it.
 6. WHERE the Panel_Layout is `"three-button"`, THE Scene SHALL build the purple,
    green, and orange buttons and the 1P start button as defined in
    Requirement 7.5.
+   > **Unchanged by polish brief 3:** dead cabinets keep their 1P start
+   > button and their stripe positions; Requirement 47 changes only the hero's
+   > fire-only panel.
 
 ### Requirement 27: Playtest fixes (feature brief 2 §0)
 
@@ -926,6 +956,23 @@ the sound and glides me into the dark arcade.
 > only a faint "H · help" marker remains (criterion 12). The C key still toggles
 > the camera (Requirement 18.5 unchanged).
 
+> **Partly superseded by Requirements 40–46 (polish brief 3 §1–§2).**
+> - The SVG turbulence wobble animated on the title (design §3, task 26.1) is
+>   replaced by per-letter CSS transforms (Requirement 40).
+> - Criterion 4: the "hold one letter dim a beat longer" linger is removed; all
+>   letters flicker together (Requirement 41).
+> - The 3–5 drips become 2–3 drip spots on about 80% of letters with a full
+>   grow / fall / retract cycle (Requirement 42).
+> - Criterion 5: the glass-warning line, the photosensitivity notice, the
+>   Reduce_Flashing toggle, the "Click anywhere to begin your shift" prompt,
+>   and the "or press Enter · Sound on 🎧" line are removed (Requirement 43);
+>   the start control becomes the BEGIN YOUR SHIFT button (Requirement 44);
+>   the controls card text changes (Requirement 45). The Reduce_Flashing
+>   setting moves to the How to Play screen (Requirement 50.4).
+> - Criteria 7–8: only a click on the button or Enter starts the game; a click
+>   elsewhere on the Title_Screen does nothing (Requirement 44.6).
+> - Criterion 12: the "H · help" marker is removed (Requirement 46).
+
 #### Acceptance Criteria
 
 1. WHEN the application loads, THE Title_Screen SHALL display an HTML/CSS overlay
@@ -972,6 +1019,17 @@ the sound and glides me into the dark arcade.
 button, so that pressing it pauses the game and shows how to play on the CRT
 without leaving the world.
 
+> **Partly superseded by polish brief 3.**
+> - Criterion 1: the Help_Button moves to the former 1P start position
+>   (panel-local `(0.25, −0.055)`), with the HELP label at least 1 cm clear of
+>   the nearest stripe (Requirement 47).
+> - Criterion 5: "WATCH THE GLASS — A FACE MEANS DANGER" and "LOSE LIGHT, LOSE
+>   GROUND" are removed, the control line is replaced, the Reduce_Flashing line
+>   is added, and body text grows to 10 px in a vertically centered block
+>   (Requirement 50).
+> - Help can also open with the Help_Warning line after repeated clicks on the
+>   painted controls (Requirement 49).
+
 #### Acceptance Criteria
 
 1. THE Scene SHALL add a glossy amber `#ffb020` Help_Button of about 0.014 m
@@ -979,6 +1037,8 @@ without leaving the world.
    panel, at a panel position that does not overlap the joystick, the FIRE
    button, the 1P start button, or the right-side stripe art, with a printed
    "HELP" label beside it.
+   > **Superseded by Requirement 47.2–47.6:** position is now the former 1P
+   > position.
 2. WHEN the pointer moves over the Help_Button, THE Scene SHALL show a pointer
    cursor and raise the button glow.
 3. WHEN the player clicks the Help_Button or presses the H key in any phase
@@ -992,6 +1052,7 @@ without leaving the world.
    the lines "← → MOVE · SPACE FIRE · C CAMERA", the point table with sprites and
    "DIVING FOES SCORE DOUBLE", "WATCH THE GLASS — A FACE MEANS DANGER", "LOSE
    LIGHT, LOSE GROUND", and "PRESS ? OR H TO RETURN" in Press Start 2P.
+   > **Superseded by Requirement 50.**
 6. WHILE help is open, THE Scene SHALL keep the Help_Button lit and pulsing
    slowly.
 7. WHEN the player presses ?, H, or Escape while help is open, THE
@@ -1024,6 +1085,9 @@ flinch from the screen's light, so that losing visibly costs me ground.
 5. WHEN the game reaches game over, THE `src/atmosphere/creep.ts` module SHALL
    raise Creep to 1.0 over about 2 seconds, hold it during the game-over screen,
    and then ease it back to 0.15 over about 6 seconds in attract mode.
+   > **Extended by Requirement 54.9 (polish brief 3 §9):** a quick replay out
+   > of game over starts the same ease to 0.15, and the ease continues into
+   > the new game.
 6. WHILE in attract mode, THE `src/atmosphere/creep.ts` module SHALL grow Creep
    normally from 0.
 7. THE `src/atmosphere/creep.ts` module SHALL maintain Display_Creep as a
@@ -1114,6 +1178,8 @@ lights fail and creeps closer each time, so that the arcade feels watched.
 5. THE Figure_Station SHALL always be 0, 1, or 2.
 6. WHEN a game over finishes, or after 3 minutes without an appearance, THE
    `src/atmosphere/figure.ts` module SHALL reset the Figure_Station to 0.
+   > **Extended by Requirement 54.9:** a quick replay also counts as the end
+   > of the game over.
 7. WHILE the Figure is at station 2, THE Atmosphere_Scene SHALL show two dim red
    eye glints of at most 3 px on screen for its last few visible frames.
 8. WHERE the camera is in the play view AND the Figure is at station 2 during a
@@ -1154,6 +1220,8 @@ more dangerous.
    SHIFT" / "HAS BEGUN" stacked in Creepster in `#ff3b2a` auto-fit to 280 px wide
    for 3 seconds with a slow fade-in, a slight glitch, and a low tone, before the
    normal "NIGHT 1" banner, and SHALL show only "NIGHT n" on later waves.
+   > **Extended by Requirement 54.6:** a quick replay is a new game, so it
+   > shows this banner again during the Night_Window.
 7. WHILE within the Night_Window, THE `src/atmosphere/creep.ts` module SHALL grow
    Creep 1.6× faster and THE `src/atmosphere/figure.ts` module SHALL treat the
    Figure as visible whenever `power < 0.7`.
@@ -1170,6 +1238,17 @@ high-score table is part of the haunted world.
 > score is now the top entry of the three-entry HiScore_Table; the HUD "HI"
 > value reads from that top entry. The old single stored value is migrated into
 > the table on first load.
+
+> **Partly superseded by polish brief 3.**
+> - Criterion 1: the allowed initials set grows to A–Z, 0–9, space, and "?"
+>   (Requirement 52.2).
+> - Criterion 7: the seeded default entries become 49450 and 16700 with the
+>   current third entry kept (Requirement 55.2).
+> - Criterion 9: letters are typed directly, Enter advances and submits only
+>   on slot 3, Space advances, Backspace clears and moves back, only the
+>   up/down arrows cycle, and fire no longer confirms (Requirement 52).
+> - Criterion 4: storage stays local only, and `?resetScores=1` restores the
+>   defaults (Requirement 55).
 
 #### Acceptance Criteria
 
@@ -1202,6 +1281,7 @@ high-score table is part of the haunted world.
    slot's letter through A–Z, space, and "?" with up/down (also W/S and A/D), move
    between slots with left and right, confirm with fire, and auto-confirm after 25
    seconds idle.
+   > **Superseded by Requirement 52** (the 25-second idle auto-confirm stays).
 10. WHEN the player confirms initials, THE Scene SHALL redraw the HiScore_Note
     with the new entry revealed stroke-by-stroke left to right over about 1 second
     with a quiet scratchy pen sound, and THE Build_System SHALL save the updated
@@ -1235,6 +1315,9 @@ in the room, so that the arcade feels physically alive around me.
 6. THE Audio_Engine SHALL play the creaks, the joystick clicks, and the
    Night_Machine static hiss from their own 3D positions, and SHALL keep the drone
    non-positional.
+   > **Extended by Requirement 53 (polish brief 3 §8):** the drone and wind
+   > bed stay non-positional but pass through the Ambient_View_Gain and gain a
+   > little more reverb in the wide view.
 7. WHEN the Figure breath plays, THE Audio_Engine SHALL position it close and
    slightly left of the listener.
 
@@ -1256,6 +1339,8 @@ specific states, so that recording the demo video is repeatable.
    use the normal default.
 6. THE Build_System SHALL document the Demo_Params in the README under a
    "Recording / demo tips" section.
+   > **Extended by Requirement 55.6–55.8 (polish brief 3 §10):** the
+   > Demo_Params gain `?resetScores=1`.
 
 ### Requirement 39: Brief-2 performance and effect budget (ground rules, design-brief §13)
 
@@ -1280,3 +1365,458 @@ the original look is preserved.
    `docs/reference/02-play-night1-ghosts.png`,
    `docs/reference/03-play-night1-bats.png`, and
    `docs/reference/04-attract-title.png`.
+
+---
+
+## Polish brief 3: owner playtest fixes (Requirements 40–55)
+
+Requirements 40–55 come from `docs/polish-brief-3.md` §1–§10, one requirement
+per title-screen subsection (§1.1–§1.6) and one per later section. This brief
+overrides `docs/design-brief.md` and `docs/feature-brief-2.md` where they
+conflict; the superseded earlier criteria carry pointers to the requirement
+here that replaces them. Wherever a criterion below says an element is
+removed, the code, the text, and any styles or textures used only by that
+element are removed with it. The feature-brief-2 ground rules (pure logic
+property-tested, Reduce_Flashing respected, no per-frame garbage) still bind.
+
+**Added glossary terms**
+
+- **Wide_View**: The Camera_Rig's `"attract"` view (the far room framing),
+  used in the attract phase and, during a game, after the player steps back.
+- **Play_View**: The Camera_Rig's `"play"` view (the close framing of the hero
+  screen).
+- **Title_Letter**: One letter span of "GRAVEYARD" or "SHIFT" on the
+  Title_Screen.
+- **Title_Sway**: The per-letter CSS transform loop (translate and rotate) that
+  replaces the animated SVG wobble.
+- **Drip_Spot**: A fixed point on a Title_Letter's bottom edge where drips
+  form, one drip at a time.
+- **Drip_Cycle**: One drip's life at a Drip_Spot: grow, optional bead fall,
+  retract, rest.
+- **Start_Button**: The BEGIN YOUR SHIFT `<button>` on the Title_Screen.
+- **Controls_Card**: The card on the Title_Screen listing the controls.
+- **Hero_Controls**: The hero machine's joystick (ball, shaft, and base) and its
+  green FIRE button, as raycast targets.
+- **Deterrent_Counter**: The pure counter in `src/input/deterrent.ts` that
+  counts clicks on the Hero_Controls and fires after 3 clicks within 8 seconds.
+- **Help_Warning**: The pure sim flag that adds the blinking red "PLAY WITH
+  YOUR KEYBOARD!" line above the HOW TO PLAY title.
+- **Click_Decision**: The pure function in `src/input/clickDecision.ts` that
+  maps a click's context (camera view, sim phase, what the raycast hit, replay
+  readiness) to one action.
+- **Replay_Lockout**: The first 1 second of the game-over screen, during which
+  restart input is ignored.
+- **Quick_Replay**: Starting a new game straight from the game-over screen
+  after the Replay_Lockout.
+- **Ambient_View_Gain**: The non-positional gain on the ambient drone and wind
+  bed, linked to Play_Progress.
+- **Default_HiScore_Table**: The HiScore_Table used when nothing is saved:
+  49450, 16700, and the current third entry.
+
+### Requirement 40: Smooth title wobble (brief §1.1)
+
+**User Story:** As a player, I want the title to sway smoothly, so that the
+title screen looks polished instead of choppy.
+
+> **Supersedes the animated SVG turbulence wobble** (design §3, task 26.1).
+
+#### Acceptance Criteria
+
+1. THE Title_Screen SHALL keep every SVG filter attribute on the title constant
+   for the whole time the Title_Screen is shown.
+2. THE Title_Screen SHALL animate each Title_Letter with CSS `transform`
+   keyframes only (translate and rotate), with a translation amplitude of at
+   most 1.5 px and a rotation amplitude of at most 0.6°.
+3. THE Title_Screen SHALL give each Title_Letter its own ease-in-out Title_Sway
+   loop with a period between 3 and 6 seconds and a phase offset distinct from
+   its neighbours.
+4. THE Title_Screen SHALL set `will-change: transform` on each swaying
+   Title_Letter element.
+5. WHILE the Title_Screen is shown on a 60 Hz display, THE Title_Screen SHALL
+   animate the Title_Sway at the display's full frame rate with no JavaScript
+   work per frame for the sway.
+6. WHERE `prefers-reduced-motion` is set, THE Title_Screen SHALL hold every
+   Title_Letter still.
+
+### Requirement 41: Whole-title neon flicker (brief §1.2)
+
+**User Story:** As a player, I want the neon flicker to hit the whole title at
+once, so that no single letter looks broken or grey.
+
+> **Supersedes Requirement 29.4's "sometimes holding one letter dim a beat
+> longer".** The whole-title flicker schedule otherwise stays.
+
+#### Acceptance Criteria
+
+1. WHERE Reduce_Flashing is off, every 5 to 12 seconds THE Title_Screen SHALL
+   flicker every Title_Letter together with 2 to 4 rapid dips.
+2. THE Title_Screen SHALL give every Title_Letter the same brightness level at
+   every moment of the flicker.
+3. THE `src/atmosphere/titleNeon.ts` module SHALL produce flicker plans without
+   a linger letter, and THE `src/atmosphere/config.ts` module SHALL hold no
+   linger constants.
+
+### Requirement 42: Many title drips (brief §1.3)
+
+**User Story:** As a player, I want the title to drip constantly, so that the
+letters look wet and alive.
+
+> **Supersedes the 3–5 drips of design §3 and task 26.1.**
+
+#### Acceptance Criteria
+
+1. THE Title_Screen SHALL place Drip_Spots on 80% of the Title_Letters, rounded
+   to the nearest letter, with 2 or 3 Drip_Spots per chosen letter along that
+   letter's bottom edge.
+2. WHEN a Drip_Cycle starts, THE Title_Screen SHALL grow a thin tapered stream
+   with a round bead at its tip downward over a duration between 2 and 5
+   seconds.
+3. WHEN a drip finishes growing, THE Title_Screen SHALL break the bead off with
+   a probability of 0.4, and a broken-off bead SHALL fall between 30 and 80 px
+   while fading to zero opacity.
+4. WHEN a drip finishes growing or its bead has broken off, THE Title_Screen
+   SHALL shrink the stream back up to the Drip_Spot.
+5. WHEN a stream has shrunk back, THE Title_Screen SHALL wait between 0.5 and
+   2.5 seconds and then start a new Drip_Cycle at the same Drip_Spot.
+6. THE Title_Screen SHALL stagger the start of every Drip_Spot's first
+   Drip_Cycle and draw each Drip_Cycle's durations independently, so that no
+   two Drip_Spots run in sync.
+7. THE Title_Screen SHALL color drips with the letters' orange/red gradient
+   darkened slightly, with any glow no brighter than the letters' glow.
+8. THE Title_Screen SHALL animate drips with `transform` (`scaleY` from a top
+   transform origin, and translate) and `opacity` only.
+9. WHERE `prefers-reduced-motion` is set, THE Title_Screen SHALL hide the
+   drips.
+
+### Requirement 43: Removed title elements (brief §1.4)
+
+**User Story:** As a player, I want a cleaner title screen, so that the start
+button and the controls are what I notice.
+
+#### Acceptance Criteria
+
+1. THE Title_Screen SHALL omit the line "Watch the glass. If you see a face,
+   something is diving at you."
+2. THE Title_Screen SHALL omit the photosensitivity notice line and the "Reduce
+   flashing" toggle.
+3. THE Title_Screen SHALL omit the line "or press Enter · Sound on 🎧".
+4. WHEN the player presses Enter on the Title_Screen, THE Title_Screen SHALL
+   start the game as the Start_Button does.
+5. WHERE `prefers-reduced-motion` is set, THE Build_System SHALL default
+   Reduce_Flashing to on with no Title_Screen control.
+
+### Requirement 44: The BEGIN YOUR SHIFT button (brief §1.5)
+
+**User Story:** As a player, I want a clear start button, so that I know
+exactly what to click to begin.
+
+> **Supersedes Requirement 29.5's "Click anywhere to begin your shift" prompt
+> and the click-anywhere start of Requirements 29.7–29.8.**
+
+#### Acceptance Criteria
+
+1. THE Title_Screen SHALL show a Start_Button as a real `<button>` labeled
+   "BEGIN YOUR SHIFT" in Creepster with a font size set by `clamp()` between
+   34 px and 44 px.
+2. THE Start_Button SHALL show orange/red gradient text with a glow no stronger
+   than the title glow, a thin dark-red frame or underline, and a dark
+   translucent background.
+3. WHEN the pointer moves over the Start_Button, THE Start_Button SHALL raise
+   its glow slightly and shiver its letters.
+4. WHEN the Start_Button receives keyboard focus, THE Start_Button SHALL show a
+   visible focus ring.
+5. WHEN the player clicks the Start_Button or presses Enter, THE Title_Screen
+   SHALL run the start transition of Requirement 29.7–29.8.
+6. WHEN the player clicks anywhere on the Title_Screen outside the
+   Start_Button, THE Title_Screen SHALL keep showing the title without starting
+   the game or audio.
+7. WHERE `prefers-reduced-motion` is set, THE Start_Button SHALL raise its glow
+   on hover without shivering its letters.
+
+### Requirement 45: Controls card wording (brief §1.6)
+
+**User Story:** As a first-time player, I want the controls card to list the
+controls I actually use, so that I learn them once on the title screen.
+
+#### Acceptance Criteria
+
+1. THE Controls_Card SHALL show exactly four lines: "← → / A D: Move",
+   "Space: Fire", "? button on the machine: How to play", and "Click outside
+   the machine: Step back / return", with the keys shown as key caps.
+
+### Requirement 46: No on-screen HTML chrome (brief §2)
+
+**User Story:** As a player, I want nothing but the arcade on screen while I
+play, so that the illusion holds.
+
+> **Supersedes Requirement 29.12 and the restored top-left label** (feature
+> brief 2 final status).
+
+#### Acceptance Criteria
+
+1. THE Build_System SHALL omit the "Graveyard Shift · Kiroween" label, the
+   "H · help" marker, `src/overlay.ts`, and their styles.
+2. WHILE the Title_Screen is not shown, THE Build_System SHALL show no HTML
+   text element in the viewport.
+
+### Requirement 47: Hero control panel layout (brief §3.1)
+
+**User Story:** As a player, I want every control on the panel to be real and
+clearly spaced, so that nothing invites a press that does nothing.
+
+> **Supersedes Requirements 26.2, 26.4, and 30.1 for the hero panel.** Dead
+> cabinets keep their three-button panels, 1P buttons, and stripes.
+
+#### Acceptance Criteria
+
+1. THE Scene SHALL build the hero fire-only panel without the white 1P start
+   button, its ring, or the "1P" text in the panel art.
+2. THE Scene SHALL place the Help_Button at panel-local `(0.25, −0.055)`, the
+   former 1P start position, at its existing 0.014 m cap radius with the "?"
+   decal on top.
+3. THE Scene SHALL move the hero FIRE button 3 to 4 cm toward −X from
+   panel-local `x = 0.07`, and SHALL move the MOVE and FIRE labels with their
+   controls.
+4. THE Scene SHALL move the hero panel's orange stripes toward −X by the same
+   distance as the FIRE button.
+5. THE Scene SHALL print the HELP label next to the Help_Button with at least
+   1 cm of clear panel between the label and the nearest stripe.
+6. THE Scene SHALL keep at least 0.5 cm of clear panel between any two of the
+   joystick ring, the FIRE ring, the Help_Button ring, the MOVE, FIRE, and
+   HELP labels, and the stripes.
+7. WHEN the hero panel is viewed from the Wide_View or the Play_View, THE Scene
+   SHALL show no panel element overlapping or touching another.
+8. THE `src/scene/cabinetParts.ts` module SHALL hold the panel positions and
+   stripe geometry as constants, so that the clearances of criteria 5–6 are
+   unit-testable without Three.js.
+9. WHILE the game is in attract, THE Scene SHALL pulse only the green FIRE
+   button on the hero panel.
+
+### Requirement 48: Bezel slogan removed (brief §3.2)
+
+**User Story:** As a player, I want the bezel art without the slogan, so that
+the screen frame stays clean.
+
+#### Acceptance Criteria
+
+1. THE Scene SHALL omit the text "ONE COIN · THREE LIVES · NO ESCAPE" from the
+   bezel art and from every other texture and screen.
+2. THE Scene SHALL keep the bezel's orange and purple frame lines.
+3. THE Build_System SHALL omit the slogan from the README, the code comments,
+   and the spec documents, except where a document records the removal.
+
+### Requirement 49: Clicking the painted controls (brief §4)
+
+**User Story:** As a player who clicks the on-screen joystick or FIRE button, I
+want the machine to react and then tell me to use the keyboard, so that I learn
+how to play without the game ignoring me.
+
+#### Acceptance Criteria
+
+1. WHILE the Play_View is active and the game is not in attract, THE
+   Input_Source SHALL raycast pointer clicks against the Hero_Controls.
+2. WHEN a click hits the hero FIRE button, THE Scene SHALL press the FIRE
+   button down 4 mm and release it.
+3. WHEN a click hits the hero joystick, THE Scene SHALL wiggle the joystick by
+   at most 0.15 rad and return it to rest within 0.4 seconds.
+4. WHEN a click hits the Hero_Controls, THE Audio_Engine SHALL play a short
+   low synthesized "denied" buzz of at most 0.25 seconds.
+5. WHEN a click hits the Hero_Controls, THE Game_Core SHALL leave the player's
+   position, the bolts, and the fire cooldown unchanged.
+6. WHEN a click on the Hero_Controls is the third counted click within 8
+   seconds, THE Deterrent_Counter SHALL signal once and reset to zero.
+7. WHEN the Deterrent_Counter signals, THE Help_Controller SHALL open help and
+   pause the simulation as the Help_Button does, with the Help_Warning set.
+8. WHILE help is open, THE Deterrent_Counter SHALL hold its count at zero.
+9. WHEN help closes, THE Help_Controller SHALL clear the Help_Warning.
+10. WHEN the pointer moves over the Hero_Controls in the Play_View, THE Scene
+    SHALL show a pointer cursor.
+
+### Requirement 50: The How to Play screen (brief §5)
+
+**User Story:** As a player, I want a short, centered, readable How to Play
+page, so that I can learn the game at a glance.
+
+> **Supersedes Requirement 30.5.**
+
+#### Acceptance Criteria
+
+1. THE Renderer_2D SHALL draw the help page with, in order, the "HOW TO PLAY"
+   title, the control lines "← → MOVE", "SPACE FIRE", and "CLICK ROOM · STEP
+   BACK", the point table with sprites, "DIVING FOES SCORE DOUBLE", "F · REDUCE
+   FLASHING: ON" or "F · REDUCE FLASHING: OFF", and "PRESS ? OR H TO RETURN".
+2. THE Renderer_2D SHALL omit "WATCH THE GLASS — A FACE MEANS DANGER" and "LOSE
+   LIGHT, LOSE GROUND" from the help page.
+3. THE Renderer_2D SHALL draw the help page body text in Press Start 2P at
+   10 px and the title in Creepster at the former title size scaled by 10/8.
+4. WHEN the player presses F outside the Initials_Entry phase, THE Build_System
+   SHALL toggle Reduce_Flashing and save it to `localStorage` through a
+   try/catch, and THE Renderer_2D SHALL show the new ON or OFF value on the next
+   frame.
+5. THE `src/game/helpPage.ts` module SHALL lay out the help page as one block
+   centered vertically on the 320×240 canvas, with equal top and bottom
+   margins within 1 px and equal gaps between groups.
+6. THE `src/game/helpPage.ts` module SHALL keep every help page line at most
+   296 px wide, splitting a longer line into two lines.
+7. WHILE the Help_Warning is set, THE Renderer_2D SHALL draw a blinking red
+   "PLAY WITH YOUR KEYBOARD!" line above the title, and THE
+   `src/game/helpPage.ts` module SHALL keep the whole block, warning included,
+   centered vertically.
+8. THE Renderer_2D SHALL blink the Help_Warning from the render clock, so that
+   the warning blinks while the simulation is paused.
+
+### Requirement 51: Click outside the machine to step back (brief §6)
+
+**User Story:** As a player, I want to click the room to step back and click
+the machine to return, so that the camera follows my attention without a key.
+
+> **Modifies Requirement 18.4 (click in attract) and keeps 18.5 (C toggle).**
+
+#### Acceptance Criteria
+
+1. WHILE the Play_View is active and the game is not in attract, WHEN a click
+   misses every hero machine mesh, THE Camera_Rig SHALL glide to the Wide_View
+   while the simulation keeps running.
+2. WHILE the Wide_View is active and the game is not in attract, WHEN a click
+   hits a hero machine mesh, THE Camera_Rig SHALL glide to the Play_View.
+3. WHILE the game is in attract, WHEN a click hits a hero machine mesh, THE
+   Game_Core SHALL insert a coin as in Requirement 18.4.
+4. WHILE the game is in attract, WHEN a click misses every hero machine mesh,
+   THE Click_Decision SHALL return no action.
+5. WHILE the Play_View is active and the game is not in attract, WHEN a click
+   hits the hero screen, THE Click_Decision SHALL return no action, except for
+   a Quick_Replay under Requirement 54.3.
+6. WHEN the player presses C outside the Initials_Entry phase, THE Camera_Rig
+   SHALL toggle between the Wide_View and the Play_View.
+7. WHILE the Wide_View is active, WHEN the pointer is over a hero machine mesh,
+   THE Scene SHALL show a pointer cursor.
+8. THE Click_Decision SHALL be a pure function with no DOM and no Three.js
+   import, and THE `src/main.ts` module SHALL apply its result.
+
+### Requirement 52: Typing initials (brief §7)
+
+**User Story:** As a player with a high score, I want to type my initials
+directly, so that entering them is fast.
+
+> **Supersedes Requirement 36.9 (initials keys) and widens Requirement 36.1's
+> character set.**
+
+#### Acceptance Criteria
+
+1. WHEN the player presses a key A–Z or 0–9 during Initials_Entry, THE
+   `src/game/hiscoreTable.ts` reducer SHALL set the current slot to that
+   character in uppercase and move the cursor to the next slot unless the
+   cursor is on slot 3.
+2. THE `src/game/hiscoreTable.ts` module SHALL allow the initials characters
+   A–Z, 0–9, space, and "?", and SHALL keep every initials value exactly 3
+   allowed characters.
+3. WHEN the player presses Backspace during Initials_Entry, THE reducer SHALL
+   set the current slot to a space and move the cursor back one slot, keeping
+   the cursor at slot 1 or later.
+4. WHEN the player presses the up or down arrow during Initials_Entry, THE
+   reducer SHALL cycle the current slot's character through the allowed set.
+5. WHEN the player presses the left or right arrow during Initials_Entry, THE
+   reducer SHALL move the cursor one slot, clamped to slots 1–3.
+6. WHEN the player presses Enter during Initials_Entry with the cursor on slot
+   3, THE reducer SHALL submit the initials.
+7. WHEN the player presses Enter during Initials_Entry with the cursor on slot
+   1 or 2, THE reducer SHALL move the cursor to the next slot without
+   submitting.
+8. WHEN the player presses Space during Initials_Entry, THE reducer SHALL move
+   the cursor to the next slot unless the cursor is on slot 3, without
+   submitting.
+9. WHILE in the Initials_Entry phase, THE Input_Source SHALL keep typed keys
+   from moving the player, firing, toggling the camera, toggling help, toggling
+   Reduce_Flashing, or inserting a coin.
+10. WHILE in the Initials_Entry phase with no input for 25 seconds, THE
+    Game_Core SHALL submit the current initials.
+11. WHERE the touch input source is enabled, WHEN the player long-presses
+    during Initials_Entry, THE Input_Source SHALL act as an Enter press.
+
+### Requirement 53: Ambient hum follows the camera (brief §8)
+
+**User Story:** As a player, I want the room hum to grow distant when I step
+back, so that the sound matches what I see.
+
+#### Acceptance Criteria
+
+1. THE Audio_Engine SHALL route the ambient drone and wind bed through the
+   Ambient_View_Gain while keeping them non-positional.
+2. THE Audio_Engine SHALL set the Ambient_View_Gain to
+   `WIDE + (1 − WIDE) × Play_Progress`, with the named constant `WIDE` between
+   0.55 and 0.60.
+3. THE Audio_Engine SHALL send the ambient bus to the reverb with a send level
+   that is higher at Play_Progress 0 than at Play_Progress 1 and that blends
+   linearly with Play_Progress.
+4. WHEN Play_Progress changes, THE Audio_Engine SHALL ramp the Ambient_View_Gain
+   and the reverb send smoothly, with no step larger than the change in
+   Play_Progress would give.
+5. IF Play_Progress is non-finite, THEN THE Audio_Engine SHALL use the
+   Play_View values.
+6. THE Audio_Engine SHALL keep the 2-second drone fade-in of Requirement 29.7
+   independent of the Ambient_View_Gain.
+
+### Requirement 54: Quick replay after game over (brief §9)
+
+**User Story:** As a player who just lost, I want to start again with one key,
+so that "one more go" is instant.
+
+> **Supersedes Requirement 16.3's 5-second hold.**
+
+#### Acceptance Criteria
+
+1. WHEN GAME OVER appears, including after Initials_Entry, THE Game_Core SHALL
+   ignore restart input for 1 second (the Replay_Lockout) and discard any
+   restart edge received during the Replay_Lockout.
+2. WHILE the game is in game over after the Replay_Lockout, WHEN the player
+   presses Enter or Space, THE Game_Core SHALL start a new game.
+3. WHILE the game is in game over after the Replay_Lockout, WHEN the player
+   clicks a hero machine mesh, THE Game_Core SHALL start a new game.
+4. WHEN a Quick_Replay starts, THE Game_Core SHALL emit the coin event, THE
+   Scene SHALL flash the coin slots, and THE Audio_Engine SHALL play the coin
+   sound.
+5. WHEN a Quick_Replay starts, THE Camera_Rig SHALL keep or return to the
+   Play_View.
+6. WHEN a Quick_Replay starts, THE Renderer_2D SHALL show the "NIGHT 1" banner,
+   preceded within the Night_Window by "YOUR SHIFT / HAS BEGUN".
+7. WHILE the game is in game over after the Replay_Lockout, THE Renderer_2D
+   SHALL draw a blinking "PRESS SPACE TO PLAY AGAIN" under the score.
+8. WHEN 8 seconds pass after GAME OVER appears with no restart, THE Game_Core
+   SHALL return to attract.
+9. WHEN a Quick_Replay starts, THE Atmosphere_Logic SHALL treat the game over as
+   ended: the Figure_Station resets to 0 and Creep eases toward 0.15 as in
+   Requirement 31.5.
+10. WHILE in the Replay_Lockout, THE Game_Core SHALL ignore a held fire key.
+
+### Requirement 55: Local high scores with new defaults (brief §10)
+
+**User Story:** As a player, I want high scores kept only in my browser with
+tougher defaults, so that my scores stay private and beating the table means
+something.
+
+> **Supersedes the default entries of Requirement 36.7 and the `12340`
+> fallback of Requirement 15.3.**
+
+#### Acceptance Criteria
+
+1. THE Build_System SHALL store the HiScore_Table only in `localStorage`
+   through a try/catch.
+2. WHEN no valid HiScore_Table is saved, THE `src/game/hiscoreTable.ts` module
+   SHALL use the Default_HiScore_Table: 1st 49450, 2nd 16700, and 3rd the
+   current third entry with its initials.
+3. THE Default_HiScore_Table SHALL keep the current default initials for 1st
+   and 2nd ("VLR" and "???").
+4. THE Build_System SHALL make no network request to read or write scores, and
+   THE Build_System test suite SHALL fail if the source contains a network API
+   call (`fetch`, `XMLHttpRequest`, `navigator.sendBeacon`, `WebSocket`,
+   `EventSource`).
+5. THE HiScore_Note and the HUD "HI" value SHALL read from the HiScore_Table.
+6. WHERE the `?resetScores=1` Demo_Param is present, THE Build_System SHALL
+   remove the saved HiScore_Table and the legacy single high score on load and
+   use the Default_HiScore_Table.
+7. IF the `resetScores` Demo_Param has any value other than `1`, THEN THE
+   Build_System SHALL ignore it.
+8. THE Build_System SHALL document `?resetScores=1` in the README "Recording /
+   demo tips" section next to the other Demo_Params.
+9. IF the HiScore_Table cannot be read, THEN THE Build_System SHALL fall back to
+   the Default_HiScore_Table, so that the HUD "HI" shows 49450.
