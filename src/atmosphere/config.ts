@@ -574,11 +574,51 @@ export const TITLE = {
   /** Brightness at the bottom of a dip (never fully off). */
   dipLevelMin: 0.22,
   dipLevelMax: 0.5,
-  /** Chance a burst leaves one letter dim a beat longer, and for how long / how dim. */
-  lingerChance: 0.45,
-  lingerMin: 0.22,
-  lingerMax: 0.5,
-  lingerLevel: 0.35,
+  // -- Title_Sway (polish brief 3 §1.1, Requirement 40): per-letter CSS transform loops.
+  /** Largest translation amplitude per axis, px, and the smallest one drawn. */
+  swayPx: 1.5,
+  swayPxMin: 0.4,
+  /** Largest rotation amplitude, degrees, and the smallest one drawn. */
+  swayDeg: 0.6,
+  swayDegMin: 0.15,
+  /** One full sway loop (there and back), s. */
+  swayPeriodMin: 3,
+  swayPeriodMax: 6,
+  /** Neighbouring letters' phase offsets differ by at least this much, s. */
+  swayOffsetGap: 0.15,
+  // -- Drips (polish brief 3 §1.3, Requirement 42).
+  /** Share of letters that drip (rounded to the nearest letter). */
+  dripLetterShare: 0.8,
+  /** Drip_Spots per dripping letter. */
+  dripSpotsMin: 2,
+  dripSpotsMax: 3,
+  /** Drip_Spot positions along a letter's bottom edge, % of its width, and their least spacing. */
+  dripLeftMin: 15,
+  dripLeftMax: 85,
+  dripSpotGap: 15,
+  /** First cycle's start stagger, s (from 0). */
+  dripFirstDelayMax: 5,
+  /** Rest between cycles at one spot, s. */
+  dripRestMin: 0.5,
+  dripRestMax: 2.5,
+  /** Stream growth, s. */
+  dripGrowMin: 2,
+  dripGrowMax: 5,
+  /** Full-length hold before the bead breaks or the stream retracts, s. */
+  dripHoldMin: 0.2,
+  dripHoldMax: 0.8,
+  /** Stream length this cycle, as a share of the full drip length. */
+  dripReachMin: 0.55,
+  dripReachMax: 1,
+  /** Chance the bead breaks off, its fall distance (px) and fall time (s). */
+  dripFallChance: 0.4,
+  dripFallMinPx: 30,
+  dripFallMaxPx: 80,
+  dripFallSecondsMin: 0.5,
+  dripFallSecondsMax: 0.9,
+  /** Stream retract, s. */
+  dripRetractMin: 0.6,
+  dripRetractMax: 1.4,
   /** Start transition: dying-neon flicker-out, black hold, fade back to the scene, s. */
   neonOutSeconds: 1.2,
   blackSeconds: 0.4,

@@ -15,15 +15,13 @@ export interface FlickerDip {
 }
 
 /**
- * One flicker cycle: wait `wait` seconds at full brightness, then run `dips`;
- * optionally one letter (`lingerLetter`, -1 = none) stays dim for
- * `lingerSeconds` after the last dip. `end` is when the next plan starts.
+ * One flicker cycle: wait `wait` seconds at full brightness, then run `dips`
+ * on the whole title (every letter shares the one level). `end` is when the
+ * next plan starts.
  */
 export interface FlickerPlan {
   wait: number;
   dips: FlickerDip[];
-  lingerLetter: number;
-  lingerSeconds: number;
   end: number;
 }
 
@@ -41,10 +39,9 @@ function range(rand: () => number, lo: number, hi: number): number {
 /**
  * Draw the next flicker cycle. The wait is in [flickerWaitMin, flickerWaitMax]
  * (5–12 s), the dip count is an integer in [dipsMin, dipsMax] (2–4), the dips
- * are ordered and never overlap, and `lingerLetter` is -1 or a valid index into
- * `letterCount` letters.
+ * are ordered and never overlap.
  */
-export function planFlicker(rand: () => number, letterCount: number): FlickerPlan {
+export function planFlicker(rand: () => number): FlickerPlan {
   const wait = range(rand, TITLE.flickerWaitMin, TITLE.flickerWaitMax);
   const span = TITLE.dipsMax - TITLE.dipsMin + 1;
   const n = TITLE.dipsMin + Math.min(span - 1, Math.floor(u(rand) * span));
@@ -56,16 +53,8 @@ export function planFlicker(rand: () => number, letterCount: number): FlickerPla
     dips.push({ start: t, duration, level: range(rand, TITLE.dipLevelMin, TITLE.dipLevelMax) });
     t += duration;
   }
-  const count = Number.isFinite(letterCount) ? Math.max(0, Math.floor(letterCount)) : 0;
-  let lingerLetter = -1;
-  let lingerSeconds = 0;
-  if (count > 0 && u(rand) < TITLE.lingerChance) {
-    lingerLetter = Math.min(count - 1, Math.floor(u(rand) * count));
-    lingerSeconds = range(rand, TITLE.lingerMin, TITLE.lingerMax);
-  }
-  // A short tail after the last dip (or linger) before the next wait starts.
-  const end = t + lingerSeconds + 0.05;
-  return { wait, dips, lingerLetter, lingerSeconds, end };
+  // A short tail after the last dip before the next wait starts.
+  return { wait, dips, end: t + 0.05 };
 }
 
 /** Whole-title brightness at `t` seconds into `plan`, in [0, 1]. */
@@ -76,19 +65,6 @@ export function flickerLevel(plan: FlickerPlan, t: number): number {
     if (t >= d.start && t < d.start + d.duration) return clamp01(d.level);
   }
   return 1;
-}
-
-/**
- * Extra brightness factor for letter `index` at `t` seconds into `plan`: the
- * linger letter stays at TITLE.lingerLevel from its first dip until
- * `lingerSeconds` after the last dip; every other letter is 1.
- */
-export function letterLevel(plan: FlickerPlan, t: number, index: number): number {
-  if (index !== plan.lingerLetter || plan.dips.length === 0 || !Number.isFinite(t)) return 1;
-  const first = plan.dips[0]!;
-  const last = plan.dips[plan.dips.length - 1]!;
-  const until = last.start + last.duration + plan.lingerSeconds;
-  return t >= first.start && t < until ? TITLE.lingerLevel : 1;
 }
 
 function clamp01(v: number): number {

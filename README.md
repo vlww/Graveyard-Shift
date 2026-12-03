@@ -28,10 +28,11 @@ Headphones recommended: the sound is positional.
 | Initials: slot   | Left / Right arrows                   | Tap the left / right third  |
 | Initials: confirm | Space, Z, X or Enter (auto after 25 s idle) | Long press            |
 
-The game opens on a title screen; click, tap or press Enter to begin your shift
-(this also starts the sound). The first Enter only begins; insert a coin after.
-The title has a **Reduce flashing** toggle (saved in your browser) that softens
-flicker, brownouts and flashes.
+The game opens on a title screen; click or tap **BEGIN YOUR SHIFT**, or press
+Enter, to begin your shift (this also starts the sound). Clicks elsewhere on
+the title do nothing. The first Enter only begins; insert a coin after.
+The **Reduce flashing** setting (saved in your browser, and on by default when
+your system asks for reduced motion) softens flicker, brownouts and flashes.
 
 The cabinet's control panel mirrors these controls: a joystick (MOVE), a single
 green FIRE button and a 1P start button. The joystick tilts and the FIRE button

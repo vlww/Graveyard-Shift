@@ -101,7 +101,8 @@ gameTex.generateMipmaps = false;
 // (flash overlays capped at 4%), the CRT (no tearing, gentle static), the
 // screen lights (gentle marquee), the §9 atmosphere (gentle EXIT buzz and
 // haunts) and the frame loop (the brownout strobe becomes one smooth dip via
-// displayPower). The title-screen toggle (task 26) calls setReduceFlashing.
+// displayPower). The title screen no longer shows a toggle (polish brief 3 §1.4);
+// the setting still defaults to on under prefers-reduced-motion.
 //
 // DEBUG ONLY (dev builds): `?reduceFlashing=1|0` forces the setting for this
 // page load without saving it.

@@ -6,7 +6,6 @@ import {
   TITLE_TRANSITION_SECONDS,
   createTitleTransition,
   flickerLevel,
-  letterLevel,
   marqueeBootLevel,
   neonOutLevel,
   planFlicker,
@@ -26,7 +25,8 @@ const anyDraw = fc.oneof(
 
 describe("planFlicker", () => {
   it("Property 35: flicker schedule stays within its configured bounds", () => {
-    // **Validates: Requirements 29.4**
+    // One shared whole-title level, no linger letter (revised for polish brief 3 §1.2).
+    // **Validates: Requirements 29.4, 41.1, 41.2**
     fc.assert(
       fc.property(
         fc.oneof(
@@ -36,9 +36,9 @@ describe("planFlicker", () => {
           }),
           fc.array(anyDraw, { maxLength: 16 }).map(replay),
         ),
-        fc.integer({ min: 0, max: 20 }),
-        (rand, letters) => {
-          const p = planFlicker(rand, letters);
+        (rand) => {
+          const p = planFlicker(rand);
+          expect(Object.keys(p).sort()).toEqual(["dips", "end", "wait"]); // no linger letter
           expect(p.wait).toBeGreaterThanOrEqual(TITLE.flickerWaitMin);
           expect(p.wait).toBeLessThanOrEqual(TITLE.flickerWaitMax);
           expect(Number.isInteger(p.dips.length)).toBe(true);
@@ -60,24 +60,11 @@ describe("planFlicker", () => {
             prevEnd = d.start + d.duration;
           }
           expect(p.end).toBeGreaterThan(prevEnd);
-          if (p.lingerLetter === -1) {
-            expect(p.lingerSeconds).toBe(0);
-          } else {
-            expect(Number.isInteger(p.lingerLetter)).toBe(true);
-            expect(p.lingerLetter).toBeGreaterThanOrEqual(0);
-            expect(p.lingerLetter).toBeLessThan(letters);
-            expect(p.lingerSeconds).toBeGreaterThanOrEqual(TITLE.lingerMin);
-            expect(p.lingerSeconds).toBeLessThanOrEqual(TITLE.lingerMax);
-          }
           // Sampled levels stay in [0, 1]; full brightness during the wait.
           let ok = flickerLevel(p, 0) === 1 && flickerLevel(p, p.wait - 1e-6) === 1;
           for (let t = p.wait - 0.05; t <= p.end + 0.05; t += 0.005) {
             const lv = flickerLevel(p, t);
             if (!(lv >= 0 && lv <= 1)) ok = false;
-            for (let k = 0; k < letters; k++) {
-              const ll = letterLevel(p, t, k);
-              if (!(ll === 1 || (k === p.lingerLetter && ll === TITLE.lingerLevel))) ok = false;
-            }
           }
           expect(ok).toBe(true);
         },
@@ -86,19 +73,15 @@ describe("planFlicker", () => {
     );
   });
 
-  it("a dip dims the title and the linger letter stays dim past the last dip", () => {
-    // Draws: wait, count (-> 4 dips), then (dur, level) / (gap, dur, level)..., linger chance, letter, seconds.
-    const p = planFlicker(replay([0, 0.99, ...Array<number>(11).fill(0.5), 0, 0.5, 0.5]), 14);
+  it("a dip dims the whole title and it is back to full right after the last dip", () => {
+    // Draws: wait, count (-> 4 dips), then (dur, level) / (gap, dur, level)...
+    const p = planFlicker(replay([0, 0.99, ...Array<number>(11).fill(0.5)]));
     expect(p.wait).toBe(TITLE.flickerWaitMin);
     expect(p.dips).toHaveLength(4);
     const d0 = p.dips[0]!;
     expect(flickerLevel(p, d0.start + d0.duration / 2)).toBe(d0.level);
-    expect(p.lingerLetter).toBe(7);
     const last = p.dips[3]!;
-    const after = last.start + last.duration + 0.01;
-    expect(flickerLevel(p, after)).toBe(1);
-    expect(letterLevel(p, after, 7)).toBe(TITLE.lingerLevel);
-    expect(letterLevel(p, after, 6)).toBe(1);
+    expect(flickerLevel(p, last.start + last.duration + 0.01)).toBe(1);
   });
 });
 

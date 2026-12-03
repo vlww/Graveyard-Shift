@@ -13,7 +13,7 @@
   overflow-y: auto;
   box-sizing: border-box;
   padding: 2.5vh 4vw;
-  cursor: pointer;
+  cursor: default;
   font-family: "Space Grotesk", system-ui, sans-serif;
   color: #ece8f5;
   text-align: center;
@@ -22,12 +22,13 @@
   backdrop-filter: blur(var(--gs-blur));
   -webkit-tap-highlight-color: transparent;
 }
-.gs-ts.gs-leaving {
+.gs-ts.gs-leaving .gs-ts-start {
   cursor: default;
 }
 
 /* -- Title words ------------------------------------------------------------- */
 
+/* No filter on the title (polish brief 3 §1.1): motion is per-letter transforms. */
 .gs-ts-title {
   margin: 0;
   /* GRAVEYARD fills ~80% of the viewport width; the vh bound keeps short
@@ -36,30 +37,41 @@
   letter-spacing: 0.02em;
   white-space: nowrap;
   padding: 0.04em 0.12em 0.1em;
-  filter: url(#gs-ts-wobble);
 }
 .gs-ts-word {
-  display: grid;
-  justify-items: center;
+  display: block;
 }
-.gs-ts-word > span {
-  grid-area: 1 / 1;
-}
-.gs-ts-l {
+/* Title_Sway: each letter's own slow ease-in-out loop, transform only, so the
+   letter layer is rasterized once and then only composited. */
+.gs-ts-sway {
   position: relative;
   display: inline-block;
+  will-change: transform;
+  animation: gs-ts-sway var(--sp, 2s) ease-in-out var(--so, 0s) infinite alternate;
 }
-/* Fill layer: crisp gradient letters. */
-.gs-ts-fill .gs-ts-l {
+@keyframes gs-ts-sway {
+  from {
+    transform: translate(calc(-1 * var(--sx, 0px)), calc(-1 * var(--sy, 0px))) rotate(calc(-1 * var(--sr, 0deg)));
+  }
+  to {
+    transform: translate(var(--sx, 0px), var(--sy, 0px)) rotate(var(--sr, 0deg));
+  }
+}
+/* Fill layer: crisp gradient letter, painted above its glow and drips. */
+.gs-ts-fill {
+  position: relative;
+  display: inline-block;
   background: linear-gradient(180deg, var(--gs-g0) 8%, var(--gs-g1) 52%, var(--gs-g2) 94%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
-/* Glow layer: the same letters, transparent, carrying only the text-shadows.
-   Sits behind the fill so the halo never smears over the letter faces. */
+/* Glow layer: the same letter, transparent, carrying only the text-shadows.
+   Sits behind the fill so the halo never smears over the letter face. */
 .gs-ts-glow {
+  position: absolute;
+  inset: 0;
   color: transparent;
   text-shadow:
     0 0 0.012em rgba(255, 196, 110, 0.85),
@@ -77,37 +89,42 @@
   }
 }
 
-/* Drips: thin orange runs that lengthen from a letter bottom and fade. */
+/* Drips (polish brief 3 §1.3): a thin tapered stream that grows with scaleY
+   from a top origin, and a round bead riding its tip. src/title.ts animates
+   only their transform and opacity. Colors: the letter gradient, ~15% darker;
+   the bead's glow stays under the letters' glow. */
 .gs-ts-drip {
   position: absolute;
-  top: 0.8em;
-  width: 0.022em;
-  min-width: 2px;
-  height: 0.3em;
-  border-radius: 0 0 1em 1em;
-  background: linear-gradient(180deg, rgba(232, 80, 15, 0.9), rgba(194, 36, 12, 0.75) 70%, rgba(194, 36, 12, 0));
-  transform-origin: top center;
-  transform: scaleY(0);
-  opacity: 0;
-  animation: gs-ts-drip var(--d, 9s) ease-in infinite;
-  animation-delay: var(--delay, 0s);
+  top: 0.72em;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
-@keyframes gs-ts-drip {
-  0% {
-    transform: scaleY(0);
-    opacity: 0;
-  }
-  8% {
-    opacity: 0.85;
-  }
-  70% {
-    transform: scaleY(1);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scaleY(1.08);
-    opacity: 0;
-  }
+.gs-ts-stream,
+.gs-ts-bead {
+  position: absolute;
+  top: 0;
+  display: block;
+}
+.gs-ts-stream {
+  --w: max(2px, 0.024em);
+  width: var(--w);
+  margin-left: calc(var(--w) / -2);
+  height: 0.3em;
+  background: linear-gradient(180deg, #d9661a 0%, #c8420f 45%, #a51f0a 100%);
+  clip-path: polygon(0 0, 100% 0, 68% 100%, 32% 100%);
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+}
+.gs-ts-bead {
+  --b: max(4px, 0.052em);
+  width: var(--b);
+  height: var(--b);
+  margin: calc(var(--b) * -0.55) 0 0 calc(var(--b) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #e8781f 0%, #c33a0e 55%, #8e1a08 100%);
+  box-shadow: 0 0 0.03em rgba(194, 36, 12, 0.35);
+  opacity: 0;
 }
 
 /* -- Column text ------------------------------------------------------------- */
@@ -161,73 +178,80 @@
   color: #ffb36b;
   text-align: center;
 }
-.gs-ts-warn {
-  margin: 10px 0 0;
-  color: #f0c9a8;
-}
-.gs-ts-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px 14px;
-  font-size: 13px;
-  color: #b8aecb;
-  cursor: default;
-}
-.gs-ts-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  color: #ece8f5;
-  font-weight: 500;
-}
-.gs-ts-toggle input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: #ff7a1a;
-  cursor: pointer;
-}
-.gs-ts-toggle input:focus-visible {
-  outline: 2px solid #ffe08a;
-  outline-offset: 3px;
-}
-
-/* -- Start prompt ------------------------------------------------------------ */
+/* -- Start_Button (polish brief 3 §1.5) --------------------------------------- */
 
 .gs-ts-start {
-  margin-top: 4px;
-  padding: 10px 22px;
-  border: 1px solid rgba(255, 160, 80, 0.45);
-  border-radius: 999px;
-  background: rgba(30, 14, 8, 0.55);
-  font: 700 clamp(16px, 1.9vw, 21px) / 1.2 "Space Grotesk", system-ui, sans-serif;
-  color: #ffd9a8;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 0.22em 0.75em 0.18em;
+  border: 1px solid #5a0f0c; /* thin dark-red frame */
+  border-radius: 4px;
+  background: rgba(10, 4, 8, 0.55);
+  font: 400 clamp(34px, 3.4vw, 44px) / 1.1 "Creepster", cursive;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: transparent;
   cursor: pointer;
-  animation: gs-ts-pulse 2.4s ease-in-out infinite;
+  transition: border-color 0.25s;
+}
+.gs-ts-start > span {
+  display: inline-block;
+}
+.gs-ts-sl {
+  background: linear-gradient(180deg, var(--gs-g0) 8%, var(--gs-g1) 52%, var(--gs-g2) 94%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.gs-ts-gap {
+  width: 0.28em;
+}
+/* Restrained glow: a text-shadow copy of the label behind the letters. Hover
+   raises its opacity a little (no filter). */
+.gs-ts-start::after {
+  content: attr(data-label);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: inherit;
+  word-spacing: 0.02em;
+  color: transparent;
+  text-shadow:
+    0 0 0.06em rgba(255, 122, 26, 0.6),
+    0 0 0.22em rgba(194, 36, 12, 0.45);
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.25s;
 }
 .gs-ts-start:hover {
-  border-color: rgba(255, 190, 120, 0.8);
+  border-color: #7a1810;
 }
-.gs-ts-start:focus-visible {
-  outline: 3px solid #ffe08a;
-  outline-offset: 4px;
+.gs-ts-start:hover::after {
+  opacity: 0.58;
 }
-@keyframes gs-ts-pulse {
-  0%,
-  100% {
-    opacity: 1;
+.gs-ts-start:hover > .gs-ts-sl {
+  animation: gs-ts-shiver 0.14s steps(2) infinite;
+}
+@keyframes gs-ts-shiver {
+  0% {
+    transform: translate(0.6px, -0.4px) rotate(0.4deg);
   }
   50% {
-    opacity: 0.62;
+    transform: translate(-0.6px, 0.4px) rotate(-0.4deg);
+  }
+  100% {
+    transform: translate(0.4px, 0.6px) rotate(0.2deg);
   }
 }
-.gs-ts-sub {
-  margin: -4px 0 0;
-  font-size: 13px;
-  color: #a99fbd;
+.gs-ts-start:focus-visible {
+  outline: 2px solid #ffb020;
+  outline-offset: 4px;
 }
 
 .gs-ts-sr {
@@ -239,15 +263,18 @@
   white-space: nowrap;
 }
 
+/* Reduced motion: letters hold still, drips are not built (src/title.ts),
+   the start button glows on hover without shivering. */
 @media (prefers-reduced-motion: reduce) {
+  .gs-ts-sway,
   .gs-ts-glow,
-  .gs-ts-start {
+  .gs-ts-start:hover > .gs-ts-sl {
     animation: none;
+  }
+  .gs-ts-sway {
+    will-change: auto;
   }
   .gs-ts-drip {
     display: none;
-  }
-  .gs-ts-title {
-    filter: none;
   }
 }

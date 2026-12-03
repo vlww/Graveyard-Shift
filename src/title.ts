@@ -1,22 +1,25 @@
 // Title_Screen "Begin your shift" (feature brief 2 §3, Requirement 29).
 //
 // A plain HTML/CSS overlay over the live 3D scene: the scene shows blurred and
-// darkened behind it while the wide camera drifts. The click (or Enter) that
-// dismisses it is the user gesture that starts audio. Timing decisions (neon
-// flicker bursts, the start transition) come from the pure
-// src/atmosphere/titleNeon.ts; this file only applies them to the DOM, writing
-// styles only when a value changes.
+// darkened behind it while the wide camera drifts. Only the BEGIN YOUR SHIFT
+// button (or Enter) dismisses it, and that gesture starts audio (polish brief 3
+// §1.5). Timing decisions come from pure modules: the whole-title neon flicker
+// and the start transition from src/atmosphere/titleNeon.ts, the per-letter
+// sway and the drip cycles from src/atmosphere/titleMotion.ts. Motion is CSS
+// transform keyframes (sway) and Web Animations on transform/opacity (drips);
+// no filter is animated and no script runs per frame for either. update()
+// only writes the title opacity during flicker dips and the transition.
 //
 // The whole overlay carries `data-ui`, so the input layer never turns a click
 // or tap on it into an insert-coin. main.ts also drops input edges while
 // `blocksInput` is true, so the Enter that begins is not a coin either.
 import "./title.css";
-import { TITLE, getReduceFlashing, onReduceFlashingChange, setReduceFlashing } from "./atmosphere/config";
+import { TITLE, getReduceFlashing } from "./atmosphere/config";
+import { nextDripCycle, planDripSpots, planSway } from "./atmosphere/titleMotion";
 import {
   TITLE_TRANSITION_SECONDS,
   createTitleTransition,
   flickerLevel,
-  letterLevel,
   planFlicker,
   titleTransition,
   type FlickerPlan,
@@ -42,15 +45,10 @@ export interface TitleScreen {
 }
 
 const WORDS = ["GRAVEYARD", "SHIFT"] as const;
-/** Drips: [word, letter index, left %, duration s, delay s] (3–5 of them). */
-const DRIPS: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [0, 0, 58, 9.5, 0.8],
-  [0, 4, 46, 11, 4.2],
-  [0, 8, 30, 8.5, 2.4],
-  [1, 2, 44, 10, 6.1],
-];
+const START_LABEL = "BEGIN YOUR SHIFT";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+/** Full drip length at reach 1, em of the title font (matches .gs-ts-stream height). */
+const DRIP_LENGTH_EM = 0.3;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -59,56 +57,68 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-/**
- * The wobble filter: fractal-noise turbulence driving a tiny displacement.
- * The noise steps through a few discrete frequencies (SMIL, calcMode
- * discrete), so the filter re-rasterizes a few times a second rather than
- * every frame.
- */
-function wobbleSvg(reducedMotion: boolean): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("width", "0");
-  svg.setAttribute("height", "0");
-  svg.setAttribute("aria-hidden", "true");
-  svg.style.position = "absolute";
-  const filter = document.createElementNS(SVG_NS, "filter");
-  filter.id = "gs-ts-wobble";
-  filter.setAttribute("x", "-10%");
-  filter.setAttribute("y", "-20%");
-  filter.setAttribute("width", "120%");
-  filter.setAttribute("height", "140%");
-  const turb = document.createElementNS(SVG_NS, "feTurbulence");
-  turb.setAttribute("type", "fractalNoise");
-  turb.setAttribute("baseFrequency", "0.011 0.035");
-  turb.setAttribute("numOctaves", "2");
-  turb.setAttribute("seed", "7");
-  turb.setAttribute("result", "n");
-  if (!reducedMotion) {
-    const anim = document.createElementNS(SVG_NS, "animate");
-    anim.setAttribute("attributeName", "baseFrequency");
-    anim.setAttribute("dur", "3.2s");
-    anim.setAttribute("calcMode", "discrete");
-    anim.setAttribute("values", "0.011 0.035;0.012 0.032;0.0105 0.037;0.0115 0.033");
-    anim.setAttribute("repeatCount", "indefinite");
-    turb.append(anim);
-  }
-  const disp = document.createElementNS(SVG_NS, "feDisplacementMap");
-  disp.setAttribute("in", "SourceGraphic");
-  disp.setAttribute("in2", "n");
-  disp.setAttribute("scale", "3");
-  disp.setAttribute("xChannelSelector", "R");
-  disp.setAttribute("yChannelSelector", "G");
-  filter.append(turb, disp);
-  svg.append(filter);
-  return svg;
-}
-
 function prefersReducedMotion(): boolean {
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   } catch {
     return false;
   }
+}
+
+/** Two-decimal string for CSS values. */
+function f2(v: number): string {
+  return v.toFixed(2);
+}
+
+/**
+ * Run Drip_Cycles at one Drip_Spot until `alive()` is false. Each cycle is one
+ * pair of Web Animations (stream: scaleY from a top origin; bead: translate,
+ * scale and opacity), so the browser composites them with no per-frame script.
+ */
+function runDrip(stream: HTMLElement, bead: HTMLElement, alive: () => boolean, first: boolean): void {
+  if (!alive() || typeof stream.animate !== "function") return;
+  const c = nextDripCycle(Math.random, first);
+  const tail = Math.max(c.retract, c.fall ? c.fall.seconds : 0);
+  const total = c.grow + c.hold + tail;
+  const kGrow = c.grow / total;
+  const kHold = (c.grow + c.hold) / total;
+  const kRetract = (c.grow + c.hold + c.retract) / total;
+  const L = `${(DRIP_LENGTH_EM * c.reach).toFixed(3)}em`;
+  const timing: KeyframeAnimationOptions = { duration: total * 1000, delay: c.delay * 1000, fill: "none" };
+  const anim = stream.animate(
+    [
+      { offset: 0, transform: "scaleY(0)", easing: "cubic-bezier(0.5, 0, 0.75, 0.6)" },
+      { offset: kGrow, transform: `scaleY(${c.reach.toFixed(3)})` },
+      { offset: kHold, transform: `scaleY(${c.reach.toFixed(3)})`, easing: "ease-in-out" },
+      { offset: kRetract, transform: "scaleY(0)" },
+      { offset: 1, transform: "scaleY(0)" },
+    ],
+    timing,
+  );
+  const beadFrames: Keyframe[] = [
+    { offset: 0, transform: "translateY(0) scale(0.35)", opacity: 0, easing: "cubic-bezier(0.5, 0, 0.75, 0.6)" },
+    { offset: Math.min(kGrow, 0.08), opacity: 1 },
+    { offset: kGrow, transform: `translateY(${L}) scale(1)`, opacity: 1 },
+  ];
+  if (c.fall) {
+    const kFall = (c.grow + c.hold + c.fall.seconds) / total;
+    beadFrames.push(
+      { offset: kHold, transform: `translateY(${L}) scale(1)`, opacity: 1, easing: "cubic-bezier(0.55, 0, 1, 0.45)" },
+      { offset: kFall, transform: `translateY(calc(${L} + ${c.fall.distance.toFixed(1)}px)) scale(0.85)`, opacity: 0 },
+      { offset: 1, transform: `translateY(calc(${L} + ${c.fall.distance.toFixed(1)}px)) scale(0.85)`, opacity: 0 },
+    );
+  } else {
+    beadFrames.push(
+      { offset: kHold, transform: `translateY(${L}) scale(1)`, opacity: 1, easing: "ease-in-out" },
+      { offset: kRetract, transform: "translateY(0) scale(0.35)", opacity: 0 },
+      { offset: 1, transform: "translateY(0) scale(0.35)", opacity: 0 },
+    );
+  }
+  bead.animate(beadFrames, timing);
+  anim.finished.then(
+    () => runDrip(stream, bead, alive, false),
+    () => undefined, // cancelled on dispose
+  );
 }
 
 export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks): TitleScreen {
@@ -128,34 +138,45 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
   rs.setProperty("--gs-wide-alpha", String(Math.min(0.45, TITLE.wideGlowAlpha)));
   rs.setProperty("--gs-title-vw", `${TITLE.titleVw}vw`);
 
-  // -- Title: two words, each a glow layer behind a crisp gradient layer. --
+  // -- Title: two words. Each letter is a .gs-ts-sway span (its own slow
+  // transform loop) holding a glow copy, its drips, and the crisp gradient
+  // fill. The sway numbers are written once here; no script runs per frame.
   const h1 = el("h1", "gs-ts-title");
   h1.setAttribute("aria-label", "Graveyard Shift");
-  /** letters[i] = [glowSpan, fillSpan] in reading order. */
-  const letters: Array<[HTMLSpanElement, HTMLSpanElement]> = [];
-  WORDS.forEach((word, w) => {
+  const letterCount = WORDS.reduce((n, w) => n + w.length, 0);
+  const sway = planSway(Math.random, letterCount);
+  const spots = reducedMotion ? [] : planDripSpots(Math.random, letterCount);
+  const drips: Array<[HTMLElement, HTMLElement]> = [];
+  let index = 0;
+  for (const word of WORDS) {
     const wordEl = el("span", "gs-ts-word");
     wordEl.setAttribute("aria-hidden", "true");
-    const glow = el("span", "gs-ts-glow");
-    const fill = el("span", "gs-ts-fill");
-    for (let i = 0; i < word.length; i++) {
-      const g = el("span", "gs-ts-l", word[i]);
-      const f = el("span", "gs-ts-l", word[i]);
-      for (const [dw, di, left, dur, delay] of DRIPS) {
-        if (dw !== w || di !== i) continue;
+    for (let i = 0; i < word.length; i++, index++) {
+      const p = sway[index]!;
+      const box = el("span", "gs-ts-sway");
+      const st = box.style;
+      st.setProperty("--sx", `${f2(p.sx)}px`);
+      st.setProperty("--sy", `${f2(p.sy)}px`);
+      st.setProperty("--sr", `${f2(p.sr)}deg`);
+      // alternate: one there-and-back loop = 2 x the animation duration.
+      st.setProperty("--sp", `${f2(p.period / 2)}s`);
+      st.setProperty("--so", `${f2(p.offset)}s`);
+      box.append(el("span", "gs-ts-glow", word[i]));
+      for (const spot of spots) {
+        if (spot.letter !== index) continue;
         const drip = el("i", "gs-ts-drip");
-        drip.style.left = `${left}%`;
-        drip.style.setProperty("--d", `${dur}s`);
-        drip.style.setProperty("--delay", `${delay}s`);
-        g.append(drip);
+        drip.style.left = `${f2(spot.leftPct)}%`;
+        const stream = el("b", "gs-ts-stream");
+        const bead = el("b", "gs-ts-bead");
+        drip.append(stream, bead);
+        box.append(drip);
+        drips.push([stream, bead]);
       }
-      glow.append(g);
-      fill.append(f);
-      letters.push([g, f]);
+      box.append(el("span", "gs-ts-fill", word[i]));
+      wordEl.append(box);
     }
-    wordEl.append(glow, fill);
     h1.append(wordEl);
-  });
+  }
 
   // -- Column --
   const col = el("div", "gs-ts-col");
@@ -163,49 +184,50 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
 
   const card = el("div", "gs-ts-card");
   const keys = el("ul", "gs-ts-keys");
+  /** One card line: key caps and text; `[x]` is a key cap. */
   const row = (parts: Array<string | [string]>): HTMLLIElement => {
     const li = el("li");
     for (const p of parts) li.append(typeof p === "string" ? p : el("kbd", undefined, p[0]));
     return li;
   };
   keys.append(
-    row([["←"], ["→"], " or ", ["A"], ["D"], " move"]),
-    row([["Space"], " fire"]),
-    row([["C"], " change camera"]),
-    row([["H"], " or the ", ["?"], " button on the machine for help"]),
+    row([["←"], " ", ["→"], " / ", ["A"], " ", ["D"], ": Move"]),
+    row([["Space"], ": Fire"]),
+    row([["?"], " button on the machine: How to play"]),
+    row(["Click outside the machine: Step back / return"]),
   );
-  const warn = el("p", "gs-ts-warn", "Watch the glass. If you see a face, something is diving at you.");
-  card.append(keys, warn);
+  card.append(keys);
 
-  const notice = el("div", "gs-ts-notice");
-  notice.setAttribute("data-no-begin", "");
-  notice.append(el("span", undefined, "Photosensitivity notice: this game contains flickering lights and flashes."));
-  const toggle = el("label", "gs-ts-toggle");
-  const box = el("input");
-  box.type = "checkbox";
-  box.setAttribute("role", "switch");
-  box.checked = getReduceFlashing();
-  toggle.append(box, "Reduce flashing");
-  notice.append(toggle);
-  const onToggle = (): void => setReduceFlashing(box.checked);
-  box.addEventListener("change", onToggle);
-  const offFlashing = onReduceFlashingChange((on) => {
-    box.checked = on;
-  });
-
-  const start = el("button", "gs-ts-start", "Click anywhere to begin your shift");
+  // -- Start_Button: the only click that begins. Per-letter spans shiver on hover. --
+  const start = el("button", "gs-ts-start");
   start.type = "button";
-  const sub = el("p", "gs-ts-sub", "or press Enter · Sound on 🎧");
+  start.setAttribute("data-label", START_LABEL);
+  start.setAttribute("aria-label", "Begin your shift");
+  for (let i = 0; i < START_LABEL.length; i++) {
+    const ch = START_LABEL[i]!;
+    if (ch === " ") {
+      start.append(el("span", "gs-ts-gap", " "));
+      continue;
+    }
+    const span = el("span", "gs-ts-sl", ch);
+    span.setAttribute("aria-hidden", "true");
+    span.style.animationDelay = `${f2(-0.37 * i)}s`;
+    start.append(span);
+  }
 
-  col.append(tagline, card, notice, start, sub);
-  root.append(wobbleSvg(reducedMotion), h1, col);
+  col.append(tagline, card, start);
+  root.append(h1, col);
   parent.append(root);
 
+  // Drips: one staggered, independently drawn cycle loop per Drip_Spot.
+  let disposed = false;
+  const alive = (): boolean => !disposed;
+  for (const [stream, bead] of drips) runDrip(stream, bead, alive, true);
+
   // -- Flicker + transition state --
-  let plan: FlickerPlan = planFlicker(Math.random, letters.length);
+  let plan: FlickerPlan = planFlicker(Math.random);
   let planT = 0;
   let shownLevel = 1;
-  const shownLetter = new Float32Array(letters.length).fill(1);
   let leaving = false;
   let leaveT = 0;
   let revealed = false;
@@ -220,14 +242,6 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
     shownLevel = v;
     h1.style.opacity = String(v);
   };
-  const setLetter = (i: number, v: number): void => {
-    if (shownLetter[i] === v) return;
-    shownLetter[i] = v;
-    const pair = letters[i]!;
-    const s = v === 1 ? "" : String(v);
-    pair[0].style.opacity = s;
-    pair[1].style.opacity = s;
-  };
 
   const begin = (): void => {
     if (leaving) return;
@@ -235,14 +249,10 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
     leaveT = 0;
     root.classList.add("gs-leaving");
     start.blur();
-    for (let i = 0; i < letters.length; i++) setLetter(i, 1);
     hooks.onBegin();
   };
-  const onClick = (e: MouseEvent): void => {
-    const t = e.target as Element | null;
-    if (t && typeof t.closest === "function" && t.closest("[data-no-begin]")) return;
-    begin();
-  };
+  // Only the Start_Button's click begins; clicks elsewhere on the title do nothing.
+  const onClick = (): void => begin();
   const onKey = (e: KeyboardEvent): void => {
     if (leaving || e.repeat) return;
     if (e.code === "Enter" || e.code === "NumpadEnter") {
@@ -250,14 +260,18 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
       begin();
     }
   };
-  root.addEventListener("click", onClick);
+  start.addEventListener("click", onClick);
   window.addEventListener("keydown", onKey);
 
   const remove = (): void => {
-    root.removeEventListener("click", onClick);
+    disposed = true;
+    start.removeEventListener("click", onClick);
     window.removeEventListener("keydown", onKey);
-    box.removeEventListener("change", onToggle);
-    offFlashing();
+    for (const [stream, bead] of drips) {
+      for (const e of [stream, bead]) {
+        if (typeof e.getAnimations === "function") for (const a of e.getAnimations()) a.cancel();
+      }
+    }
     root.remove();
   };
 
@@ -269,16 +283,11 @@ export function createTitleScreen(parent: HTMLElement, hooks: TitleScreenHooks):
       // Idle: neon dips every 5–12 s unless Reduce_Flashing (breathing is CSS).
       planT += d;
       if (planT >= plan.end) {
-        plan = planFlicker(Math.random, letters.length);
+        plan = planFlicker(Math.random);
         planT = 0;
       }
-      if (reduce) {
-        setLevel(1);
-        for (let i = 0; i < letters.length; i++) setLetter(i, 1);
-      } else {
-        setLevel(flickerLevel(plan, planT));
-        if (plan.lingerLetter >= 0) setLetter(plan.lingerLetter, letterLevel(plan, planT, plan.lingerLetter));
-      }
+      // One whole-title level: every letter dips together.
+      setLevel(reduce ? 1 : flickerLevel(plan, planT));
       return;
     }
     leaveT += d;

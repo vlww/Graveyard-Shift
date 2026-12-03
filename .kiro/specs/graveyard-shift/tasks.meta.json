@@ -91,6 +91,14 @@
     "34.2 Write property test for the twitch scheduler bounds": {
       "status": "passed",
       "lastRunTimestamp": 1796246822643
+    },
+    "37.2 Write property tests for the title-motion plans": {
+      "status": "passed",
+      "lastRunTimestamp": 1796273528029
+    },
+    "37.4 Update the neon-flicker property test": {
+      "status": "passed",
+      "lastRunTimestamp": 1796273548288
     }
   },
   "executionHistory": {
@@ -1726,6 +1734,13 @@
         "executionId": "ba5cef30-70c1-4cc3-884a-617714fcc9da",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796248812101
+      }
+    ],
+    "37. Title screen (brief §1)": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796273356681
       }
     ]
   }
