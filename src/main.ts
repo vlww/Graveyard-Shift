@@ -13,7 +13,6 @@ import { BROWNOUT_TIME, glitchAmount } from "./game/power";
 import type { GameState, Phase } from "./game/types";
 import { createInputSource } from "./input";
 import { createCameraRig, type CameraRig } from "./scene/camera";
-import { createOverlay } from "./overlay";
 import {
   createLoadingCover,
   createRenderer,
@@ -67,8 +66,8 @@ import { createNightHiss } from "./audio/nightHiss";
 // and the hero cabinet (src/scene/cabinet.ts). The hero screen uses the CRT
 // shader (src/crt/crtMaterial.ts). Screen-driven lights (src/scene/screenLight.ts)
 // follow the game image. Input comes from src/input (keyboard + mouse), the
-// camera from the rig (src/scene/camera.ts), and the DOM overlay from
-// src/overlay.ts. Sound effects come from src/audio/sfx.ts (Web Audio, no files)
+// camera from the rig (src/scene/camera.ts). No HTML text shows during play
+// (Requirement 46): only the Title_Screen before start. Sound effects come from src/audio/sfx.ts (Web Audio, no files)
 // and the ambient bed from src/audio/ambient.ts. The §9 atmosphere (dead-screen
 // haunts, moon clouds, EXIT buzz, darker corners) is src/scene/atmosphere.ts.
 const FONT_FAMILIES = ["Creepster", "Press Start 2P", "Space Grotesk", "Permanent Marker"];
@@ -376,8 +375,6 @@ let lastSample: ScreenSample = createScreenSample();
  * (index.html) so touches do not scroll or zoom.
  */
 const input = createInputSource(window);
-/** The faint "H · help" marker (the former hint chips are gone, Requirement 29.12). */
-const overlay = sr ? createOverlay(document.body, () => input.requestHelp()) : null;
 
 // -- Help button (feature brief 2 §4, Requirement 30) --------------------------
 //
@@ -470,11 +467,10 @@ const title: TitleScreen | null =
         onReveal: () => {
           revealPending = true;
         },
-        onDone: () => overlay?.setVisible(true),
+        onDone: () => {},
       })
     : null;
 if (!title) {
-  overlay?.setVisible(true);
   window.addEventListener("keydown", startAudioOnce, { passive: true });
   window.addEventListener("pointerdown", startAudioOnce, { passive: true });
 }

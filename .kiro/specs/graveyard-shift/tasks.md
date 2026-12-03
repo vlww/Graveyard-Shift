@@ -564,7 +564,7 @@ the user or via `scripts/screenshot.mjs`), and commits the section
 (brief §11). The reference images still show the 1P button and the bezel
 slogan, which are now intentionally gone.
 
-- [-] 37. Title screen (brief §1)
+- [x] 37. Title screen (brief §1)
   - [ ] 37.1 Add the pure title-motion module
     - Create `src/atmosphere/titleMotion.ts` with `planSway`, `planDripSpots`, and `nextDripCycle` per the design §1; add the sway and drip bounds to `TITLE` in `src/atmosphere/config.ts`; clamp non-finite or out-of-range random draws; no DOM or Three.js import
     - _Requirements: 40.2, 40.3, 42.1, 42.2, 42.3, 42.4, 42.5, 42.6_
@@ -594,7 +594,7 @@ slogan, which are now intentionally gone.
   - [ ] 37.8 Checkpoint - title screen at 60 fps
     - Run `npx vitest run` and `npm run build`; in the dev server confirm in the Chrome performance panel that the title animates at 60 fps with no long frames, the sway is as subtle as before or subtler, all letters flicker together, there is always dripping somewhere and never in sync, and the button hover and focus ring read well; compare the glow and scale against `docs/reference/04-attract-title.png`; commit the section; ask the user if it does not match
 
-- [ ] 38. On-screen chrome (brief §2)
+- [-] 38. On-screen chrome (brief §2)
   - [ ] 38.1 Delete `src/overlay.ts` and its wiring
     - Remove `createOverlay` and the marker callback from `main.ts`, the `.gs-label` and `.gs-help-hint` styles from `index.html`, and any `data-ui` handling used only by them
     - _Requirements: 46.1, 46.2_

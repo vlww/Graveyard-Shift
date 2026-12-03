@@ -21,7 +21,7 @@ export type { HelpPointer } from "./mouse";
 export interface HelpInputSource extends InputSource {
   /** Hit-test slot for the 3D help button: set `.test`; read `.hover`. */
   readonly help: HelpPointer;
-  /** Latch a help-toggle edge (e.g. the "H · help" marker was clicked). */
+  /** Latch a help-toggle edge (e.g. from a UI control outside the 3D scene). */
   requestHelp(): void;
 }
 

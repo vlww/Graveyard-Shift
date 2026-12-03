@@ -282,7 +282,7 @@ export interface InputCommand {
   fire: boolean;
   insertCoin: boolean;
   toggleCamera: boolean;
-  /** Edge: H, "?", the help button, or the "H · help" marker. Toggles help. */
+  /** Edge: H, "?", or the cabinet's help button. Toggles help. */
   toggleHelp: boolean;
   /** Edge: Escape. Closes help when it is open; ignored otherwise. */
   closeHelp: boolean;

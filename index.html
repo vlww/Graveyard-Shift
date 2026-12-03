@@ -25,43 +25,6 @@
         /* Touch controls (src/input/touch.ts): no scroll / pinch-zoom. */
         touch-action: none;
       }
-      /* Quiet label (design brief §10, src/overlay.ts): plain faint text, not a chip. */
-      .gs-label {
-        position: fixed;
-        top: 14px;
-        left: 16px;
-        z-index: 10;
-        pointer-events: none;
-        font: 400 12px/1 "Space Grotesk", system-ui, sans-serif;
-        letter-spacing: 0.02em;
-        color: rgba(200, 196, 214, 0.3);
-      }
-      /* The one persistent hint (src/overlay.ts, Requirement 29.12): tiny and very faint. */
-      .gs-help-hint {
-        position: fixed;
-        right: 10px;
-        bottom: 6px;
-        z-index: 10;
-        margin: 0;
-        padding: 4px;
-        border: 0;
-        background: none;
-        cursor: pointer;
-        font: 500 11px/1 "Space Grotesk", system-ui, sans-serif;
-        letter-spacing: 0.04em;
-        color: rgba(220, 214, 234, 0.28);
-      }
-      .gs-help-hint:hover {
-        color: rgba(255, 176, 32, 0.55);
-      }
-      .gs-help-hint:focus-visible {
-        outline: 1px solid rgba(255, 176, 32, 0.6);
-        outline-offset: 2px;
-      }
-      .gs-label[hidden],
-      .gs-help-hint[hidden] {
-        display: none;
-      }
     </style>
   </head>
   <body>
