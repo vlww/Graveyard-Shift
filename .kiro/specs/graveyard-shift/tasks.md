@@ -840,6 +840,24 @@ slogan, which are now intentionally gone.
     - Confirm `git ls-files .kiro` lists the specs and steering, grep tracked files for key and token patterns, add a short "Deployment — final status" note to the design, commit, and ask the user if questions arise
     - _Requirements: 57.1, 57.3, 57.4, 57.5, 57.6, 57.10, 57.14_
 
+## Vercel hosting
+
+- [x] 50. Vercel hosting at https://playgraveyardshift.vercel.app/ (Requirement 58)
+  - [x] 50.1 Point the page head at the Site_URL and add `vercel.json`
+    - In `index.html` set `og:image` and `twitter:image` to `https://playgraveyardshift.vercel.app/og-image.png`; add `<meta property="og:url" content="https://playgraveyardshift.vercel.app/">` and `<link rel="canonical" href="https://playgraveyardshift.vercel.app/">`; leave the favicon relative
+    - Create `vercel.json` at the Repository root as in the design (framework `vite`, `npm ci`, `npm run build`, `dist`, immutable one-year Cache-Control for `/assets/(.*)`)
+    - _Requirements: 58.1, 58.2, 58.4, 58.5_
+  - [x] 50.2 Update the README for Vercel
+    - Set the live demo link to `https://playgraveyardshift.vercel.app/`
+    - Rewrite Deploying: import GitHub `vlww/Graveyard-Shift` on vercel.com as project `playgraveyardshift`, settings come from `vercel.json`, auto-deploys on push to `main`; remove the "replace `og:image`" placeholder instructions
+    - _Requirements: 58.6, 58.7_
+  - [x] 50.3 Update the deployment audit tests
+    - In `src/deploy.test.ts`: replace the relative image assertions with the absolute `og:image`/`twitter:image`; assert `og:url` and the canonical link equal the Site_URL; import `vercel.json?raw`, parse it, and check framework, install, build, output directory, and the `/assets/` Cache-Control header; assert the README links the Site_URL and has no replace-`og:image` text
+    - _Requirements: 58.1, 58.2, 58.4, 58.5, 58.6, 58.7_
+  - [x] 50.4 Checkpoint - Vercel build check
+    - Run `npx tsc --noEmit`, `npx vitest run`, and `npm run build`; confirm `dist/index.html` still has the absolute `og:image`, `twitter:image`, `og:url`, and canonical URLs; ensure all tests pass, ask the user if questions arise
+    - _Requirements: 58.3_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Task 17
@@ -995,7 +1013,10 @@ slogan, which are now intentionally gone.
     { "id": 133, "tasks": ["49.5", "49.6"] },
     { "id": 134, "tasks": ["49.7"] },
     { "id": 135, "tasks": ["49.8"] },
-    { "id": 136, "tasks": ["49.9"] }
+    { "id": 136, "tasks": ["49.9"] },
+    { "id": 137, "tasks": ["50.1", "50.2"] },
+    { "id": 138, "tasks": ["50.3"] },
+    { "id": 139, "tasks": ["50.4"] }
   ]
 }
 ```

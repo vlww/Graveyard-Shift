@@ -100,6 +100,8 @@ criteria are kept and annotated with a pointer to the new requirement.
 - **Repository**: The git repository of the project and its tracked files.
 - **README**: The `README.md` at the Repository root.
 - **Vendor_Chunk**: A build output chunk holding only third-party code.
+- **Site_URL**: The production address `https://playgraveyardshift.vercel.app/`.
+- **Vercel_Config**: The `vercel.json` file at the Repository root.
 
 ## Requirements
 
@@ -1994,3 +1996,32 @@ used, so that I can evaluate the entry quickly.
     built from `docs/design-brief.md`, `docs/feature-brief-2.md`, and
     `docs/polish-brief-3.md`, the steering documents, any hooks in
     `.kiro/hooks/`, and the fast-check property tests.
+
+### Requirement 58: Vercel hosting at https://playgraveyardshift.vercel.app/
+
+**User Story:** As a contest judge, I want the game live at a fixed Vercel URL
+with a working link preview, so that I can open and share it without building
+it myself.
+
+> **Supersedes** Requirement 57.10 for the Open Graph and Twitter image (now
+> absolute; the favicon stays relative) and Requirement 57.18, and replaces the
+> live demo link placeholder in Requirement 57.16 with the Site_URL.
+
+#### Acceptance Criteria
+
+1. THE Page_Head SHALL set `og:image` and `twitter:image` to
+   `https://playgraveyardshift.vercel.app/og-image.png`.
+2. THE Page_Head SHALL declare `og:url` and a `<link rel="canonical">`, both
+   equal to the Site_URL.
+3. WHEN `npm run build` runs, THE Build_System SHALL emit a `dist/index.html`
+   that keeps the absolute `og:image`, `twitter:image`, `og:url`, and
+   canonical URLs unchanged.
+4. THE Vercel_Config SHALL declare framework `vite`, build command
+   `npm run build`, output directory `dist`, and install command `npm ci`.
+5. THE Vercel_Config SHALL send `Cache-Control: public, max-age=31536000,
+   immutable` for every path under `/assets/`.
+6. THE README SHALL link the live demo to the Site_URL.
+7. THE README Deploying section SHALL describe importing the GitHub repository
+   `vlww/Graveyard-Shift` on vercel.com as project `playgraveyardshift` with
+   automatic deploys on every push to `main`, and SHALL omit instructions to
+   replace the `og:image` URL.

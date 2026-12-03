@@ -9,7 +9,7 @@ you play badly. An entry for the Kiroween 2026 Costume Contest.
 
 ## Live demo
 
-**Play it:** _<live demo URL goes here>_ (desktop browser with a keyboard
+**Play it:** <https://playgraveyardshift.vercel.app/> (desktop browser with a keyboard
 recommended; headphones help, the sound is positional).
 
 ## Screenshots
@@ -103,17 +103,23 @@ npm run preview   # serve dist/ locally
 
 ## Deploying
 
-`npm run build` produces a fully static site in `dist/` with no server runtime.
-Vite's `base` is `"./"`, so every asset URL (including the favicon and
-`og-image.png`) is relative and the same build works at a GitHub Pages subpath
-or a Vercel root. Upload `dist/` as-is. three.js is emitted as its own
-cacheable `three-*.js` chunk.
+The site is hosted on Vercel at <https://playgraveyardshift.vercel.app/>. To
+set it up, import the GitHub repository `vlww/Graveyard-Shift` on
+[vercel.com](https://vercel.com/new) as the project `playgraveyardshift`. The
+build settings come from `vercel.json` (framework `vite`, `npm ci`,
+`npm run build`, output `dist`), so nothing needs changing in the dashboard.
+Vercel then deploys automatically on every push to `main`.
 
-**Link previews:** social scrapers need an absolute image URL. Before
-deploying, edit `index.html` and replace `./og-image.png` in `og:image` and
-`twitter:image` with the full URL, for example
-`https://<user>.github.io/<repo>/og-image.png`, and add
-`<meta property="og:url" content="https://<user>.github.io/<repo>/" />`.
+`npm run build` produces a fully static site in `dist/` with no server runtime.
+Vite's `base` is `"./"`, so asset URLs stay relative and the same build also
+works at a subpath. `vercel.json` serves the content-hashed files in
+`dist/assets/` with a one-year immutable cache; three.js is emitted as its own
+`three-*.js` chunk there.
+
+**Link previews:** social scrapers need an absolute image URL, so `og:image`
+and `twitter:image` in `index.html` point at
+`https://playgraveyardshift.vercel.app/og-image.png`, and `og:url` and the
+canonical link point at the site URL.
 
 ## Recording / demo tips
 
@@ -151,7 +157,7 @@ Example: `/?skipTitle=1&hour=3&creep=0.8&figure=2`
   `src/atmosphere/`, `src/crt/`, `src/scene/` math modules, `src/input/` and
   `src/audio/` specs: 142 fast-check properties in 46 test files, covering
   every current property in the design (53 of 55; Properties 12 and 37 were
-  superseded by 14 and 51–53). The whole suite is 535 Vitest tests in 63
+  superseded by 14 and 51–53). The whole suite is 540 Vitest tests in 63
   files (`npm test`).
 - **Visual checkpoints.** Each visual task ended with a headless capture
   (`npm run shot`, see `scripts/screenshot.mjs`) compared against

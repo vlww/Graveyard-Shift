@@ -1,11 +1,16 @@
-// Deployment and judging readiness audit (Requirement 57, task 49.8).
+// Deployment and judging readiness audit (Requirement 57, task 49.8; Vercel
+// hosting, Requirement 58, task 50.3).
 // Reads the shipped text files with Vite `?raw` imports and calls the build's
 // `vendorChunk` directly.
 import { describe, expect, it } from "vitest";
 import indexHtml from "../index.html?raw";
 import gitignore from "../.gitignore?raw";
 import readme from "../README.md?raw";
+import vercelJson from "../vercel.json?raw";
 import { vendorChunk } from "../vite.config";
+
+const SITE_URL = "https://playgraveyardshift.vercel.app/";
+const OG_IMAGE = `${SITE_URL}og-image.png`;
 
 function meta(attr: "name" | "property", key: string): string | null {
   const re = new RegExp(`<meta\\s+${attr}="${key.replace(/[:.]/g, "\\$&")}"\\s+content="([^"]*)"`);
@@ -24,16 +29,41 @@ describe("Page_Head (index.html)", () => {
     expect(meta("property", "og:title")).toBe("Graveyard Shift");
     expect(meta("property", "og:description")).toBeTruthy();
     expect(meta("property", "og:type")).toBe("website");
-    expect(meta("property", "og:image")).toMatch(/og-image\.png$/);
     expect(meta("property", "og:image:width")).toBe("1200");
     expect(meta("property", "og:image:height")).toBe("630");
     expect(meta("name", "twitter:card")).toBe("summary_large_image");
     expect(meta("name", "twitter:title")).toBeTruthy();
     expect(meta("name", "twitter:description")).toBeTruthy();
-    expect(meta("name", "twitter:image")).toMatch(/og-image\.png$/);
   });
-  it("uses relative or root-relative URLs only (no hard-coded host)", () => {
-    expect(meta("property", "og:image")).not.toMatch(/^https?:/);
+  it("points og:image and twitter:image at the absolute Site_URL image (58.1)", () => {
+    expect(meta("property", "og:image")).toBe(OG_IMAGE);
+    expect(meta("name", "twitter:image")).toBe(OG_IMAGE);
+  });
+  it("declares og:url and the canonical link as the Site_URL (58.2)", () => {
+    expect(meta("property", "og:url")).toBe(SITE_URL);
+    expect(indexHtml).toContain(`<link rel="canonical" href="${SITE_URL}" />`);
+  });
+});
+
+describe("vercel.json (Requirement 58.4, 58.5)", () => {
+  const cfg = JSON.parse(vercelJson) as {
+    framework: string;
+    installCommand: string;
+    buildCommand: string;
+    outputDirectory: string;
+    headers: { source: string; headers: { key: string; value: string }[] }[];
+  };
+  it("declares the Vite build settings", () => {
+    expect(cfg.framework).toBe("vite");
+    expect(cfg.installCommand).toBe("npm ci");
+    expect(cfg.buildCommand).toBe("npm run build");
+    expect(cfg.outputDirectory).toBe("dist");
+  });
+  it("sends an immutable one-year Cache-Control for /assets/", () => {
+    const rule = cfg.headers.find((h) => h.source === "/assets/(.*)");
+    expect(rule).toBeDefined();
+    const cc = rule!.headers.find((h) => h.key === "Cache-Control");
+    expect(cc?.value).toBe("public, max-age=31536000, immutable");
   });
 });
 
@@ -78,12 +108,24 @@ describe("README", () => {
       expect(readme).toContain(`docs/reference/${f}.png`);
     }
   });
-  it("names the six features, the absolute og:image note, the briefs and fast-check", () => {
+  it("links the live demo to the Site_URL (58.6)", () => {
+    const section = readme.split("## Live demo")[1]!.split("\n## ")[0]!;
+    expect(section).toContain(SITE_URL);
+    expect(readme).not.toMatch(/live demo URL goes here/i);
+  });
+  it("describes the Vercel import and drops the replace-og:image steps (58.7)", () => {
+    const section = readme.split("## Deploying")[1]!.split("\n## ")[0]!;
+    expect(section).toContain("vlww/Graveyard-Shift");
+    expect(section).toContain("playgraveyardshift");
+    expect(section).toContain("vercel.json");
+    expect(section).toMatch(/push to `main`/);
+    expect(readme).not.toMatch(/replace `?\.\/og-image\.png/i);
+    expect(readme).not.toMatch(/<user>\.github\.io/);
+  });
+  it("names the six features, the briefs and fast-check", () => {
     for (const f of ["CRT lighting", "Creeping darkness", "The figure", "The night shift", "The ghost warning", "Brownouts"]) {
       expect(readme).toContain(f);
     }
-    expect(readme).toMatch(/absolute image URL/);
-    expect(readme).toContain("og:image");
     for (const b of ["docs/design-brief.md", "docs/feature-brief-2.md", "docs/polish-brief-3.md"]) {
       expect(readme).toContain(b);
     }

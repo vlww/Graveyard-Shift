@@ -3521,3 +3521,51 @@ Title_Screen) and with WebGL disabled (`--noWebgl` in `scripts/screenshot.mjs`;
 `steering/settings`) is tracked and matched by no ignore rule; there is no
 `.kiro/hooks/`. The tracked-file grep for key and token patterns found only the
 pattern list in this section.
+
+## Vercel hosting
+
+Specified as Requirement 58 and built in task 50. The site lives at
+`https://playgraveyardshift.vercel.app/` (Vercel project `playgraveyardshift`,
+imported from GitHub `vlww/Graveyard-Shift`, auto-deploys on push to `main`).
+
+**Page head.** `og:image` and `twitter:image` become
+`https://playgraveyardshift.vercel.app/og-image.png`, because link scrapers
+ignore relative image URLs. Add `<meta property="og:url">` and `<link
+rel="canonical">`, both `https://playgraveyardshift.vercel.app/`. Vite does not
+rewrite absolute URLs or `<meta content>`, so `dist/index.html` keeps them
+verbatim. The favicon stays relative and `base: "./"` stays, so a subpath
+build still loads its assets (only the preview card points at Vercel).
+
+**`vercel.json`.**
+
+```json
+{
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ]
+}
+```
+
+Vite content-hashes every file in `dist/assets/`, so a one-year immutable cache
+is safe; `index.html` keeps Vercel's default revalidation so new deploys show
+up at once.
+
+**README.** The live demo link points at the Site_URL. Deploying describes the
+Vercel import (repository, project name, framework preset from `vercel.json`,
+deploy on push to `main`) and drops the "replace `og:image`" instructions.
+
+**Tests.** `src/deploy.test.ts` asserts the absolute `og:image` and
+`twitter:image`, `og:url`, and canonical link in `index.html`; parses
+`vercel.json` (read with `?raw`) and checks framework, commands, output
+directory, and the `/assets/` Cache-Control header; and checks the README links
+the Site_URL and no longer contains the replace-`og:image` placeholder. These
+are example tests, not property tests: the inputs are fixed files.
