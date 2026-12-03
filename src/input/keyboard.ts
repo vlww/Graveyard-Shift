@@ -1,11 +1,16 @@
-// Keyboard listener: forwards KeyboardEvent.code (layout independent) into the
+// Keyboard listener: forwards KeyboardEvent.code (layout independent), plus
+// KeyboardEvent.key and the Ctrl/Meta/Alt state for initials typing, into the
 // pure keymap reducer, suppresses page scrolling for arrows/Space (§10), and
 // clears held keys when the window loses focus or the tab is hidden.
 import { applyKey, clearHeld, shouldPreventDefault, type KeyState } from "./keymap";
 
 interface KeyLike {
   code: string;
+  key?: string;
   repeat: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
   preventDefault(): void;
 }
 
@@ -14,7 +19,8 @@ export function attachKeyboard(target: EventTarget, state: KeyState): () => void
   const onDown = (e: Event): void => {
     const k = e as unknown as KeyLike;
     if (shouldPreventDefault(k.code)) k.preventDefault();
-    applyKey(state, k.code, true, k.repeat === true);
+    const modifier = k.ctrlKey === true || k.metaKey === true || k.altKey === true;
+    applyKey(state, k.code, true, k.repeat === true, k.key, modifier);
   };
   const onUp = (e: Event): void => {
     applyKey(state, (e as unknown as KeyLike).code, false, false);

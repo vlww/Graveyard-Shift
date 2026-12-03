@@ -106,6 +106,9 @@ const TITLE_FONT_FAMILY = '"Creepster", fantasy';
 
 /** The HUD font shorthand (every HUD string is 8px Press Start 2P). */
 const HUD_FONT = `8px ${HUD_FONT_FAMILY}`;
+/** Initials-entry prompt and hints (Requirement 52; 8 px Press Start 2P, all fit 296 px). */
+export const INITIALS_PROMPT = "TYPE YOUR INITIALS";
+export const INITIALS_HINTS: readonly string[] = ["ARROWS  LETTER / SLOT", "BACKSPACE  ERASE", "ENTER TO CONFIRM"];
 /** Initials slot letters: 16px Press Start 2P (twice the HUD size, still crisp). */
 const SLOT_FONT = `16px ${HUD_FONT_FAMILY}`;
 /** How to Play body font: 10px Press Start 2P (Requirement 50.3). */
@@ -594,7 +597,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     const rank = Math.min(2, rankFor(state.hiTable, state.score));
     c.fillText(RANK_TEXT[rank]!, SCREEN_W / 2, 100);
     c.fillStyle = H.entryTextColor;
-    c.fillText("ENTER YOUR INITIALS", SCREEN_W / 2, 124);
+    c.fillText(INITIALS_PROMPT, SCREEN_W / 2, 124);
 
     // Three 16px letter slots (Press Start 2P draws crisp at multiples of 8).
     c.font = SLOT_FONT;
@@ -611,12 +614,10 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       c.fillRect(x - 8, y + 11, 16, 2);
     }
 
-    // Controls hint and the idle countdown.
+    // Controls hint (Requirement 52) and the idle countdown.
     c.font = HUD_FONT;
     c.fillStyle = H.entryDimColor;
-    c.fillText("UP DOWN  LETTER", SCREEN_W / 2, 186);
-    c.fillText("LEFT RIGHT  SLOT", SCREEN_W / 2, 198);
-    c.fillText("FIRE  DONE", SCREEN_W / 2, 210);
+    for (let i = 0; i < INITIALS_HINTS.length; i++) c.fillText(INITIALS_HINTS[i]!, SCREEN_W / 2, 186 + i * 12);
     const left = Math.max(0, Math.ceil(H.idleConfirmSeconds - ini.idleT));
     if (left <= 10) {
       c.fillStyle = H.entryTitleColor;

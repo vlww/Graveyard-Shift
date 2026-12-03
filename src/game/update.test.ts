@@ -30,11 +30,7 @@ function idleInput(): InputCommand {
     closeHelp: false,
     openHelpWarning: false,
     toggleFlash: false,
-    cycleUp: false,
-    cycleDown: false,
-    slotLeft: false,
-    slotRight: false,
-    confirm: false,
+    initialsKeys: "",
   };
 }
 
@@ -122,13 +118,13 @@ const inputArb: fc.Arbitrary<InputCommand> = fc.record({
   // help opened with the warning.
   openHelpWarning: rareArb,
   toggleFlash: rareArb,
-  // Initials edges (read only in the "initials" phase). Confirm is rare so
+  // Initials key codes (read only in the "initials" phase). Enter is rare so
   // the entry screen survives long enough to be exercised.
-  cycleUp: fc.boolean(),
-  cycleDown: fc.boolean(),
-  slotLeft: fc.boolean(),
-  slotRight: fc.boolean(),
-  confirm: rareArb,
+  initialsKeys: fc
+    .array(fc.oneof(fc.constantFrom("A", "Z", "7", "\b", " ", "^", "v", "<", ">", "?"), rareArb.map((r) => (r ? "\n" : ""))), {
+      maxLength: 3,
+    })
+    .map((ks) => ks.join("").slice(0, 8)),
 });
 
 /** An InputCommand that never opens, toggles, or closes help. */
@@ -778,25 +774,29 @@ describe("initials phase", () => {
     expect(r.events.map((e) => e.kind)).toContain("gameOver");
   });
 
-  it("ignores input during the short lock, then cycles, moves, and confirms into the table", () => {
+  it("ignores input during the short lock, then cycles, moves, types, and submits into the table", () => {
     let s = freshInitials(5);
-    // During the lock a confirm does nothing.
-    s = step(s, { ...idleInput(), confirm: true }, MAX_DT).state;
+    // During the lock Enter (and typing) does nothing.
+    s = step(s, { ...idleInput(), initialsKeys: "XYZ\n" }, MAX_DT).state;
     expect(s.phase).toBe("initials");
+    expect(s.initials!.slots).toEqual(["A", "A", "A"]);
     s = idleFor(s, INITIALS_INPUT_LOCK);
-    // Up (also W/D) -> B; down twice -> "?" (wraps through the space).
-    s = step(s, { ...idleInput(), cycleUp: true }, MAX_DT).state;
+    // Up -> B; down twice -> "?" (wraps through the space).
+    s = step(s, { ...idleInput(), initialsKeys: "^" }, MAX_DT).state;
     expect(s.initials!.slots[0]).toBe("B");
-    s = step(s, { ...idleInput(), cycleDown: true }, MAX_DT).state;
-    s = step(s, { ...idleInput(), cycleDown: true }, MAX_DT).state;
+    s = step(s, { ...idleInput(), initialsKeys: "vv" }, MAX_DT).state;
     expect(s.initials!.slots[0]).toBe("?");
     // Right moves the cursor; held move/fire flags change nothing here.
-    s = step(s, { ...idleInput(), slotRight: true, moveLeft: true, fire: true }, MAX_DT).state;
+    s = step(s, { ...idleInput(), initialsKeys: ">", moveLeft: true, fire: true }, MAX_DT).state;
     expect(s.initials!.cursor).toBe(1);
-    s = step(s, { ...idleInput(), cycleDown: true }, MAX_DT).state;
+    s = step(s, { ...idleInput(), initialsKeys: "v" }, MAX_DT).state;
     expect(s.initials!.slots[1]).toBe("?");
+    // Enter on slot 2 advances without submitting.
+    s = step(s, { ...idleInput(), initialsKeys: "\n" }, MAX_DT).state;
+    expect(s.phase).toBe("initials");
+    expect(s.initials!.cursor).toBe(2);
     const score = s.score;
-    const r = step(s, { ...idleInput(), confirm: true }, MAX_DT);
+    const r = step(s, { ...idleInput(), initialsKeys: "\n" }, MAX_DT);
     expect(r.state.phase).toBe("gameOver");
     expect(r.state.initials).toBeNull();
     expect(r.state.hiTable[0]).toEqual({ initials: "??A", score });
@@ -811,11 +811,20 @@ describe("initials phase", () => {
     });
   });
 
-  it("auto-confirms after 25 s idle, and any action resets the idle timer", () => {
+  it("typed keys apply in press order within one frame", () => {
+    let s = idleFor(freshInitials(6), INITIALS_INPUT_LOCK);
+    const r = step(s, { ...idleInput(), initialsKeys: "VL\bR3\n" }, MAX_DT);
+    s = r.state;
+    expect(s.phase).toBe("gameOver");
+    expect(s.hiTable.some((e) => e.initials === "VR3")).toBe(true);
+    expect(r.events.filter((e) => e.kind === "initialsTick")).toHaveLength(5);
+  });
+  it("auto-submits from slot 1 after 25 s idle, and any key resets the idle timer", () => {
     let s = freshInitials(9);
     s = idleFor(s, 20);
     expect(s.phase).toBe("initials");
-    s = step(s, { ...idleInput(), cycleUp: true }, MAX_DT).state;
+    s = step(s, { ...idleInput(), initialsKeys: "^" }, MAX_DT).state;
+    expect(s.initials!.cursor).toBe(0);
     expect(s.initials!.idleT).toBe(0);
     s = idleFor(s, 24.9);
     expect(s.phase).toBe("initials");
@@ -827,7 +836,8 @@ describe("initials phase", () => {
   it("the table survives GAME OVER into attract and the HUD HI is the top entry", () => {
     let s = freshInitials(11);
     s = idleFor(s, INITIALS_INPUT_LOCK);
-    s = step(s, { ...idleInput(), confirm: true }, MAX_DT).state;
+    s = step(s, { ...idleInput(), initialsKeys: "VLR\n" }, MAX_DT).state;
+    expect(s.phase).toBe("gameOver");
     const table = s.hiTable;
     s = idleFor(s, 5.2);
     expect(s.phase).toBe("attract");
@@ -835,11 +845,11 @@ describe("initials phase", () => {
     expect(s.hiScore).toBe(table[0]!.score);
   });
 
-  it("initials edges are ignored outside the initials phase", () => {
+  it("initials key codes are ignored outside the initials phase", () => {
     fc.assert(
       fc.property(seedArb, dtArb, (seed, dt) => {
         const s = freshPlaying(seed);
-        const edges = { cycleUp: true, cycleDown: true, slotLeft: true, slotRight: true, confirm: true };
+        const edges = { initialsKeys: "AD\b\n ^v<>" };
         const a = step(s, idleInput(), dt).state;
         const b = step(s, { ...idleInput(), ...edges }, dt).state;
         expect(b).toEqual(a);

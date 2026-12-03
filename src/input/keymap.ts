@@ -5,7 +5,7 @@
 // Held actions use a bitmask per action, one bit per physical key, so releasing
 // A while ArrowLeft is still down keeps moveLeft true. Edge actions are latched
 // on a fresh keydown (repeat ignored) and cleared by consumeEdges().
-import type { InputCommand } from "../game/types";
+import type { InputCommand, Phase } from "../game/types";
 
 const BIT: Record<string, number> = {
   ArrowLeft: 1,
@@ -29,20 +29,24 @@ const FLASH_CODES = new Set(["KeyF"]);
 /** Escape closes an open help page. */
 const CLOSE_HELP_CODES = new Set(["Escape"]);
 /**
- * Initials entry (Requirement 36.9). These edges are produced in every phase,
- * but the sim reads them only in the "initials" phase, so A/D still move the
- * player in play: there they are held moveLeft/moveRight, and only the
- * initials entry treats a fresh A/D press as a letter cycle. D (like W/Up)
- * steps to the next letter, A (like S/Down) to the previous one; Left/Right
- * arrows move between slots; a fresh fire press (or Enter) confirms.
+ * Initials entry (Requirement 52, design §7): named keys by KeyboardEvent.code.
+ * Letters and digits come from KeyboardEvent.key (see `initialsCodeFor`).
  */
-const CYCLE_UP_CODES = new Set(["ArrowUp", "KeyW", "KeyD"]);
-const CYCLE_DOWN_CODES = new Set(["ArrowDown", "KeyS", "KeyA"]);
-const SLOT_LEFT_CODES = new Set(["ArrowLeft"]);
-const SLOT_RIGHT_CODES = new Set(["ArrowRight"]);
-const CONFIRM_CODES = new Set(["Space", "KeyZ", "KeyX", "Enter", "NumpadEnter"]);
+const INITIALS_NAMED: Record<string, string> = {
+  Backspace: "\b",
+  Enter: "\n",
+  NumpadEnter: "\n",
+  Space: " ",
+  ArrowUp: "^",
+  ArrowDown: "v",
+  ArrowLeft: "<",
+  ArrowRight: ">",
+};
+/** Most initials key codes kept per poll; extra presses in one frame are dropped. */
+export const MAX_INITIALS_KEYS = 8;
 /** Keys whose default action (page scrolling) must be suppressed (§10). */
-const PREVENT_CODES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"]);
+/** Backspace joins them so it never navigates back during the initials entry (Requirement 52.3). */
+const PREVENT_CODES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "Backspace"]);
 
 export interface KeyState {
   leftMask: number;
@@ -53,11 +57,8 @@ export interface KeyState {
   helpEdge: boolean;
   closeHelpEdge: boolean;
   flashEdge: boolean;
-  cycleUpEdge: boolean;
-  cycleDownEdge: boolean;
-  slotLeftEdge: boolean;
-  slotRightEdge: boolean;
-  confirmEdge: boolean;
+  /** Initials key codes typed since the last consumeEdges, in order (<= 8). */
+  initialsKeys: string;
 }
 
 export function createKeyState(): KeyState {
@@ -70,11 +71,7 @@ export function createKeyState(): KeyState {
     helpEdge: false,
     closeHelpEdge: false,
     flashEdge: false,
-    cycleUpEdge: false,
-    cycleDownEdge: false,
-    slotLeftEdge: false,
-    slotRightEdge: false,
-    confirmEdge: false,
+    initialsKeys: "",
   };
 }
 
@@ -89,11 +86,7 @@ export function createCommand(): InputCommand {
     closeHelp: false,
     openHelpWarning: false,
     toggleFlash: false,
-    cycleUp: false,
-    cycleDown: false,
-    slotLeft: false,
-    slotRight: false,
-    confirm: false,
+    initialsKeys: "",
   };
 }
 
@@ -102,8 +95,53 @@ export function shouldPreventDefault(code: string): boolean {
   return PREVENT_CODES.has(code);
 }
 
-/** Apply one key transition. `repeat` is KeyboardEvent.repeat (auto-repeat). */
-export function applyKey(state: KeyState, code: string, down: boolean, repeat: boolean): void {
+/**
+ * The initials key code of one keydown, or null. Letters and digits use
+ * `key` (KeyboardEvent.key, so the printed layout wins), upper-cased; when
+ * `key` is not A-Z / 0-9 (a non-Latin layout, AZERTY's unshifted digit row,
+ * Numpad without NumLock) the physical `code` (KeyA..KeyZ, Digit0..9,
+ * Numpad0..9) is the fallback. Backspace, Enter, Space, and the arrows map by
+ * `code`. A press with Ctrl, Meta, or Alt held types nothing.
+ */
+export function initialsCodeFor(code: string, key: string | undefined, modifier: boolean): string | null {
+  if (modifier) return null;
+  const named = INITIALS_NAMED[code];
+  if (named !== undefined) return named;
+  if (typeof key === "string" && key.length === 1) {
+    const k = key.toUpperCase();
+    if ((k >= "A" && k <= "Z") || (k >= "0" && k <= "9")) return k;
+  }
+  if (code.length === 4 && code.startsWith("Key")) {
+    const k = code[3]!;
+    if (k >= "A" && k <= "Z") return k;
+  }
+  if (code.length === 6 && code.startsWith("Digit")) {
+    const k = code[5]!;
+    if (k >= "0" && k <= "9") return k;
+  }
+  if (code.length === 7 && code.startsWith("Numpad")) {
+    const k = code[6]!;
+    if (k >= "0" && k <= "9") return k;
+  }
+  return null;
+}
+/** Append one initials key code (dropped once MAX_INITIALS_KEYS are queued). */
+export function pushInitialsKey(state: KeyState, ch: string): void {
+  if (state.initialsKeys.length < MAX_INITIALS_KEYS) state.initialsKeys += ch;
+}
+/**
+ * Apply one key transition. `repeat` is KeyboardEvent.repeat (auto-repeat).
+ * `key` (KeyboardEvent.key) and `modifier` (Ctrl, Meta, or Alt held) only
+ * affect the initials key codes.
+ */
+export function applyKey(
+  state: KeyState,
+  code: string,
+  down: boolean,
+  repeat: boolean,
+  key?: string,
+  modifier = false,
+): void {
   const bit = BIT[code] ?? 0;
   if (LEFT_CODES.has(code)) state.leftMask = down ? state.leftMask | bit : state.leftMask & ~bit;
   if (RIGHT_CODES.has(code)) state.rightMask = down ? state.rightMask | bit : state.rightMask & ~bit;
@@ -114,11 +152,8 @@ export function applyKey(state: KeyState, code: string, down: boolean, repeat: b
     if (HELP_CODES.has(code)) state.helpEdge = true;
     if (CLOSE_HELP_CODES.has(code)) state.closeHelpEdge = true;
     if (FLASH_CODES.has(code)) state.flashEdge = true;
-    if (CYCLE_UP_CODES.has(code)) state.cycleUpEdge = true;
-    if (CYCLE_DOWN_CODES.has(code)) state.cycleDownEdge = true;
-    if (SLOT_LEFT_CODES.has(code)) state.slotLeftEdge = true;
-    if (SLOT_RIGHT_CODES.has(code)) state.slotRightEdge = true;
-    if (CONFIRM_CODES.has(code)) state.confirmEdge = true;
+    const ch = initialsCodeFor(code, key, modifier);
+    if (ch !== null) pushInitialsKey(state, ch);
   }
 }
 
@@ -154,20 +189,31 @@ export function consumeEdges(state: KeyState, out: InputCommand): InputCommand {
   // Set by main.ts from the Deterrent_Counter after the poll; never from keys.
   out.openHelpWarning = false;
   out.toggleFlash = state.flashEdge;
-  out.cycleUp = state.cycleUpEdge;
-  out.cycleDown = state.cycleDownEdge;
-  out.slotLeft = state.slotLeftEdge;
-  out.slotRight = state.slotRightEdge;
-  out.confirm = state.confirmEdge;
-  state.cycleUpEdge = false;
-  state.cycleDownEdge = false;
-  state.slotLeftEdge = false;
-  state.slotRightEdge = false;
-  state.confirmEdge = false;
+  // A string copy, not an allocation: "" stays "" on idle frames.
+  out.initialsKeys = state.initialsKeys;
+  state.initialsKeys = "";
   state.coinEdge = false;
   state.cameraEdge = false;
   state.helpEdge = false;
   state.closeHelpEdge = false;
   state.flashEdge = false;
   return out;
+}
+/**
+ * Mask game controls for the phase (Requirement 52.9, design §7 conflict 1).
+ * During Initials_Entry typed letters must not act as controls, so this
+ * clears moveLeft, moveRight, fire, insertCoin, toggleCamera, toggleHelp, and
+ * toggleFlash and keeps initialsKeys and closeHelp. Every other phase is the
+ * identity. The single place main.ts masks typed keys; mutates and returns `cmd`.
+ */
+export function maskForPhase(cmd: InputCommand, phase: Phase): InputCommand {
+  if (phase !== "initials") return cmd;
+  cmd.moveLeft = false;
+  cmd.moveRight = false;
+  cmd.fire = false;
+  cmd.insertCoin = false;
+  cmd.toggleCamera = false;
+  cmd.toggleHelp = false;
+  cmd.toggleFlash = false;
+  return cmd;
 }

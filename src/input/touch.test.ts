@@ -1,7 +1,7 @@
 // Tests for touch input (task 18.1, brief §10). The pure zone mapping is unit
 // and property tested; createTouch / createInputSource are exercised through
 // Node's EventTarget with plain Events carrying PointerEvent fields.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import { touchZones, zoneOf, createTouch } from "./touch";
 import { createInputSource } from "./index";
@@ -177,5 +177,38 @@ describe("initials touch gestures (Requirement 36.9)", () => {
     expect(initialsTouchAction("left", -60, 0.3)).toBe("cycleUp");
     expect(initialsTouchAction("right", 60, 0.9)).toBe("cycleDown");
     expect(initialsTouchAction("fire", 0, 0.8)).toBeNull();
+  });
+});
+describe("initials touch key codes (Requirement 52.10, 52.11)", () => {
+  const g = globalThis as { innerWidth?: number };
+  let saved: number | undefined;
+  beforeEach(() => {
+    saved = g.innerWidth;
+    g.innerWidth = 900;
+    vi.useFakeTimers({ toFake: ["performance"] });
+  });
+  afterEach(() => {
+    g.innerWidth = saved;
+    vi.useRealTimers();
+  });
+  it("a long press in the middle appends Enter once; taps append slot / cycle codes", () => {
+    const t = new EventTarget();
+    const src = createTouch(t);
+    fire(t, "pointerdown", touch(1, 450));
+    expect(src.poll().initialsKeys).toBe("");
+    vi.advanceTimersByTime(600);
+    expect(src.poll().initialsKeys).toBe("\n");
+    vi.advanceTimersByTime(600);
+    expect(src.poll().initialsKeys).toBe(""); // once per touch
+    fire(t, "pointerup", touch(1, 450));
+    expect(src.poll().initialsKeys).toBe(""); // the held touch gives no tap code
+    fire(t, "pointerdown", touch(2, 10));
+    fire(t, "pointerup", touch(2, 10));
+    fire(t, "pointerdown", touch(3, 890));
+    fire(t, "pointerup", touch(3, 890));
+    fire(t, "pointerdown", touch(4, 450));
+    fire(t, "pointerup", touch(4, 450));
+    expect(src.poll().initialsKeys).toBe("<>^");
+    src.dispose();
   });
 });

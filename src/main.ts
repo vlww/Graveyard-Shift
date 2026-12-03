@@ -12,6 +12,7 @@ import { step } from "./game/update";
 import { BROWNOUT_TIME, glitchAmount } from "./game/power";
 import type { GameState, Phase } from "./game/types";
 import { createInputSource } from "./input";
+import { maskForPhase } from "./input/keymap";
 import { createCameraRig, type CameraRig } from "./scene/camera";
 import {
   createLoadingCover,
@@ -838,7 +839,9 @@ function frame(now: number): void {
   const dt = Math.min(Math.max(1e-4, rawDt), 0.05);
   last = now;
 
-  const cmd = input.poll();
+  // During Initials_Entry typed keys are letters, not controls (Requirement
+  // 52.9): the one place move, fire, coin, camera, help, and flash are masked.
+  const cmd = maskForPhase(input.poll(), state.phase);
   if (title && !title.done) {
     // The DOM title follows wall-clock time (capped at 0.25 s per frame), so
     // its ~1.2 s neon-out + 0.4 s black hold keep their length on slow frames.
@@ -897,12 +900,13 @@ function frame(now: number): void {
     deterrentPending = false;
     if (rig.view === "play" && state.phase !== "attract") cmd.openHelpWarning = true;
   }
-  // C toggles the view (unlisted) in every phase except Initials_Entry.
-  if (cmd.toggleCamera && state.phase !== "initials") rig.toggleView();
+  // C toggles the view (unlisted) in every phase except Initials_Entry
+  // (masked above).
+  if (cmd.toggleCamera) rig.toggleView();
   // F toggles Reduce_Flashing and saves it (Requirement 50.4); during
   // Initials_Entry F is a letter, not a control. The How to Play page reads
   // the new value on the next frame through r2d.setReduceFlashing.
-  if (cmd.toggleFlash && state.phase !== "initials") setReduceFlashing(!getReduceFlashing());
+  if (cmd.toggleFlash) setReduceFlashing(!getReduceFlashing());
 
   // Night window: re-checked once per second (wall clock).
   nightCheckT -= Math.min(Math.max(0, rawDt), 0.25);

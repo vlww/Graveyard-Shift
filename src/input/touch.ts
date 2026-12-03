@@ -23,13 +23,15 @@
 // these edges change nothing in play): a short tap in the left / right third
 // moves to the previous / next slot, a short tap in the middle steps the
 // letter forward, a vertical swipe anywhere (>= 40 px) cycles up (swipe up) or
-// down (swipe down), and holding the middle for 0.5 s confirms. Auto-confirm
+// down (swipe down), and holding the middle for 0.5 s acts as Enter (advance,
+// or submit on slot 3; Requirement 52.10). Gestures arrive as initials key
+// codes ("<", ">", "^", "v", "\n") in `initialsKeys`. Auto-confirm
 // after 25 s idle covers everything else.
 //
 // mousePos() is always {0, 0}: touch does not drive camera parallax, so a
 // finger dragging between zones never swings the camera.
 import type { InputCommand, Vec2 } from "../game/types";
-import { createCommand } from "./keymap";
+import { createCommand, MAX_INITIALS_KEYS } from "./keymap";
 import { isUiTarget, overHelp, type HelpPointer } from "./mouse";
 import type { InputSource } from "./types";
 
@@ -129,11 +131,11 @@ export function createTouch(
   const startT: number[] = [];
   const lastY: number[] = [];
   const held: boolean[] = [];
-  let edgeUp = false;
-  let edgeDown = false;
-  let edgeLeft = false;
-  let edgeRight = false;
-  let edgeConfirm = false;
+  // Initials key codes from touch gestures since the last poll (<= 8, in order).
+  let keys = "";
+  const pushKey = (ch: string): void => {
+    if (keys.length < MAX_INITIALS_KEYS) keys += ch;
+  };
   const zones: TouchZones = { left: false, right: false, fire: false };
   const cmd: InputCommand = createCommand();
   const zero: Vec2 = { x: 0, y: 0 };
@@ -213,10 +215,10 @@ export function createTouch(
     if (i >= 0 && !held[i] && e.type === "pointerup") {
       const y = Number.isFinite(p.clientY) ? p.clientY : lastY[i]!;
       const a = initialsTouchAction(startZone[i]!, y - startY[i]!, nowSeconds() - startT[i]!);
-      if (a === "cycleUp") edgeUp = true;
-      else if (a === "cycleDown") edgeDown = true;
-      else if (a === "slotLeft") edgeLeft = true;
-      else if (a === "slotRight") edgeRight = true;
+      if (a === "cycleUp") pushKey("^");
+      else if (a === "cycleDown") pushKey("v");
+      else if (a === "slotLeft") pushKey("<");
+      else if (a === "slotRight") pushKey(">");
     }
     remove(p.pointerId);
   };
@@ -249,22 +251,19 @@ export function createTouch(
       cmd.fire = zones.fire || tapFire;
       cmd.insertCoin = coinEdge;
       cmd.toggleCamera = false;
-      // Hold the middle (without swiping) for holdSeconds: confirm, once per touch.
+      // Hold the middle (without swiping) for holdSeconds: Enter (advance, or
+      // submit on slot 3; Requirement 52.10), once per touch.
       const t = nowSeconds();
       for (let i = 0; i < ids.length; i++) {
         if (held[i] || startZone[i] !== "fire") continue;
         if (Math.abs(lastY[i]! - startY[i]!) >= INITIALS_TOUCH.swipePx) continue;
         if (t - startT[i]! >= INITIALS_TOUCH.holdSeconds) {
           held[i] = true;
-          edgeConfirm = true;
+          pushKey("\n");
         }
       }
-      cmd.cycleUp = edgeUp;
-      cmd.cycleDown = edgeDown;
-      cmd.slotLeft = edgeLeft;
-      cmd.slotRight = edgeRight;
-      cmd.confirm = edgeConfirm;
-      edgeUp = edgeDown = edgeLeft = edgeRight = edgeConfirm = false;
+      cmd.initialsKeys = keys;
+      keys = "";
       coinEdge = tapLeft = tapRight = tapFire = false;
       return cmd;
     },

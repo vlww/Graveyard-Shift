@@ -50,9 +50,9 @@ import {
   insertScore,
   qualifies,
   rankFor,
-  reduceInitials,
+  isInitialsKey,
+  reduceInitialsKey,
   topScore,
-  type InitialsAction,
 } from "./hiscoreTable";
 
 // -- Timing constants (design: Pure game step) -------------------------------
@@ -301,19 +301,11 @@ function maybeEnterInitials(s: GameState, events: GameEvent[]): void {
   events.push({ kind: "initialsStart" });
 }
 
-/** Reused action order for one frame's initials edges. */
-const INITIALS_ACTIONS: ReadonlyArray<[keyof InputCommand, InitialsAction]> = [
-  ["cycleUp", "up"],
-  ["cycleDown", "down"],
-  ["slotLeft", "left"],
-  ["slotRight", "right"],
-  ["confirm", "confirm"],
-];
-
 /**
- * Advance the initials entry: the final brownout plays out, input (only the
- * initials edges; movement and fire held flags are ignored) is applied after
- * the short lock, 25 s without input confirms, and a confirmed entry is
+ * Advance the initials entry: the final brownout plays out, the frame's typed
+ * key codes (`input.initialsKeys`, in press order; movement and fire held
+ * flags are ignored) are applied after the short lock, 25 s without input
+ * submits from any slot (design §7 conflict 3), and a submitted entry is
  * written into the table (`insertScore`) before the GAME OVER screen. MUTATES `s`.
  */
 function advanceInitials(s: GameState, input: InputCommand, dt: number, events: GameEvent[]): void {
@@ -322,17 +314,19 @@ function advanceInitials(s: GameState, input: InputCommand, dt: number, events: 
   let ini = s.initials ?? createInitialsState();
   ini.t += dt;
   let acted = false;
+  const keys = typeof input.initialsKeys === "string" ? input.initialsKeys : "";
   if (ini.t >= INITIALS_INPUT_LOCK) {
-    for (const [flag, action] of INITIALS_ACTIONS) {
-      if (input[flag] !== true || ini.done) continue;
-      ini = reduceInitials(ini, action);
+    for (let i = 0; i < keys.length && !ini.done; i++) {
+      const k = keys[i]!;
+      if (!isInitialsKey(k)) continue;
+      ini = reduceInitialsKey(ini, k);
       acted = true;
-      if (action !== "confirm") events.push({ kind: "initialsTick" });
+      if (!ini.done) events.push({ kind: "initialsTick" });
     }
   }
   if (!acted) {
     ini.idleT += dt;
-    if (ini.idleT >= INITIALS_IDLE_CONFIRM) ini = reduceInitials(ini, "confirm");
+    if (ini.idleT >= INITIALS_IDLE_CONFIRM) ini = { ...ini, done: true };
   }
   if (!ini.done) {
     s.initials = ini;

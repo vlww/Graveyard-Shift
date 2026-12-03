@@ -11,14 +11,14 @@
 // - a qualifying score lands at its sorted index (after existing equal
 //   scores, so an older tie keeps its place);
 // - a non-qualifying score leaves the table unchanged;
-// - initials are always exactly 3 characters from A-Z, space, "?".
+// - initials are always exactly 3 characters from A-Z, 0-9, space, "?".
 import { HISCORE } from "../atmosphere/config";
 import type { HiEntry, InitialsState } from "./types";
 
 export type { HiEntry, InitialsState } from "./types";
 
-/** The allowed initials characters, in cycling order: A-Z, space, "?". */
-export const ALLOWED_INITIALS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ ?";
+/** The allowed initials characters, in cycling order: A-Z, 0-9, space, "?" (Requirement 52.2). */
+export const ALLOWED_INITIALS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ?";
 
 /** Entries kept in the table. */
 export const MAX_ENTRIES = HISCORE.maxEntries;
@@ -148,45 +148,64 @@ export function topScore(table: readonly HiEntry[]): number {
 }
 
 // -- Initials entry (pure reducer) ------------------------------------------------
-
-export type InitialsAction = "up" | "down" | "left" | "right" | "confirm";
-
 /** A fresh entry: "AAA", cursor on the first slot, timers at 0. */
 export function createInitialsState(): InitialsState {
   return { slots: ["A", "A", "A"], cursor: 0, idleT: 0, t: 0, done: false };
 }
-
 function cycleChar(ch: string, delta: number): string {
   const n = ALLOWED_INITIALS.length;
   const i = ALLOWED_INITIALS.indexOf(ch);
   const base = i < 0 ? 0 : i;
   return ALLOWED_INITIALS[(((base + delta) % n) + n) % n]!;
 }
-
 function clampCursor(c: number): 0 | 1 | 2 {
   return c <= 0 ? 0 : c >= 2 ? 2 : 1;
 }
-
+/** True for a typed character (A-Z or 0-9). */
+function isTypedChar(key: string): boolean {
+  if (key.length !== 1) return false;
+  const c = key.charCodeAt(0);
+  return (c >= 65 && c <= 90) || (c >= 48 && c <= 57);
+}
 /**
- * Apply one action. up/down cycle the selected slot through A-Z, space, "?"
- * (wrapping); left/right move between the 3 slots (clamped); confirm sets
- * `done`. Every action resets the idle timer. A finished entry ignores further
- * actions. Pure: returns a new state.
+ * True for a key code `reduceInitialsKey` acts on: A-Z, 0-9, "\b"
+ * (Backspace), "\n" (Enter), " " (Space), "^" / "v" (cycle up / down), "<" /
+ * ">" (previous / next slot).
  */
-export function reduceInitials(s: InitialsState, a: InitialsAction): InitialsState {
+export function isInitialsKey(key: string): boolean {
+  return isTypedChar(key) || (key.length === 1 && "\b\n ^v<>".includes(key));
+}
+/**
+ * Apply one key code (Requirement 52, design §7). A-Z / 0-9 set the slot under
+ * the cursor and advance (staying on slot 3); "\b" clears the slot and moves
+ * back (never below slot 1); "\n" advances on slots 1-2 and submits only on
+ * slot 3; " " advances and never submits; "^" / "v" cycle the slot through
+ * A-Z, 0-9, space, "?"; "<" / ">" move between slots. Every known key resets
+ * the idle timer; unknown codes are ignored. A finished entry ignores further
+ * keys. Pure: returns a new, normalized state.
+ */
+export function reduceInitialsKey(s: InitialsState, key: string): InitialsState {
   const n = initialsOf(s);
   const slots: [string, string, string] = [n[0]!, n[1]!, n[2]!];
-  const cursor = clampCursor(s.cursor);
-  if (s.done) return { slots, cursor, idleT: s.idleT, t: s.t, done: true };
-  const next: InitialsState = { slots, cursor, idleT: 0, t: s.t, done: false };
-  if (a === "up") slots[cursor] = cycleChar(slots[cursor], 1);
-  else if (a === "down") slots[cursor] = cycleChar(slots[cursor], -1);
-  else if (a === "left") next.cursor = clampCursor(cursor - 1);
-  else if (a === "right") next.cursor = clampCursor(cursor + 1);
-  else next.done = true;
+  const cur = clampCursor(s.cursor);
+  if (s.done || !isInitialsKey(key)) return { slots, cursor: cur, idleT: s.idleT, t: s.t, done: s.done === true };
+  const next: InitialsState = { slots, cursor: cur, idleT: 0, t: s.t, done: false };
+  if (isTypedChar(key)) {
+    slots[cur] = key;
+    next.cursor = clampCursor(cur + 1);
+  } else if (key === "\b") {
+    slots[cur] = " ";
+    next.cursor = clampCursor(cur - 1);
+  } else if (key === "\n") {
+    if (cur === 2) next.done = true;
+    else next.cursor = clampCursor(cur + 1);
+  } else if (key === " ") next.cursor = clampCursor(cur + 1);
+  else if (key === "^") slots[cur] = cycleChar(slots[cur], 1);
+  else if (key === "v") slots[cur] = cycleChar(slots[cur], -1);
+  else if (key === "<") next.cursor = clampCursor(cur - 1);
+  else next.cursor = clampCursor(cur + 1);
   return next;
 }
-
 /** The initials an entry state spells (always 3 allowed characters). */
 export function initialsOf(s: InitialsState): string {
   let out = "";

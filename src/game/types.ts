@@ -54,7 +54,7 @@ export type Phase =
 
 // -- High scores (feature brief 2 §6, Requirement 36) ----------------------
 
-/** One high-score table entry. `initials` is exactly 3 chars from A-Z, space, "?". */
+/** One high-score table entry. `initials` is exactly 3 chars from A-Z, 0-9, space, "?". */
 export interface HiEntry {
   initials: string;
   score: number;
@@ -303,15 +303,11 @@ export interface InputCommand {
    */
   toggleFlash: boolean;
   /**
-   * Edges for the initials entry (Requirement 36.9), produced in every phase
-   * but read by the sim only while `phase === "initials"`, so they never
-   * change gameplay elsewhere. Keyboard: ArrowUp/KeyW/KeyD -> cycleUp,
-   * ArrowDown/KeyS/KeyA -> cycleDown, ArrowLeft -> slotLeft, ArrowRight ->
-   * slotRight, a fresh fire press (Space/Z/X/Enter) -> confirm.
+   * The initials-entry key codes typed since the last poll, in press order
+   * (Requirement 52, at most 8): "A".."Z", "0".."9", "\b" Backspace,
+   * "\n" Enter (and the touch long press), " " Space, "^" / "v" ArrowUp /
+   * ArrowDown, "<" / ">" ArrowLeft / ArrowRight. Produced in every phase; the
+   * sim reads it only while `phase === "initials"`. "" when nothing was typed.
    */
-  cycleUp: boolean;
-  cycleDown: boolean;
-  slotLeft: boolean;
-  slotRight: boolean;
-  confirm: boolean;
+  initialsKeys: string;
 }

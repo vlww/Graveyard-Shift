@@ -663,7 +663,7 @@ slogan, which are now intentionally gone.
   - [ ] 41.5 Checkpoint - How to Play centered and readable
     - Run `npx vitest run` and `npm run build`; open help with ? and with three control clicks; confirm through the CRT that the block is centered, readable at 10 px, F flips ON/OFF, and the warning blinks above the title while paused; compare the CRT look against `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
 
-- [-] 42. Click outside the machine to step back (brief §6)
+- [x] 42. Click outside the machine to step back (brief §6)
   - [ ] 42.1 Add the pure click decision
     - Create `src/input/clickDecision.ts` with `ClickContext`, `decideClick`, and `cursorFor` per the design table
     - _Requirements: 49.1, 51.1, 51.2, 51.3, 51.4, 51.5, 51.7, 51.8, 54.3_
@@ -680,7 +680,7 @@ slogan, which are now intentionally gone.
   - [ ] 42.5 Checkpoint - step back and return
     - Run `npx vitest run` and `npm run build`; during a game click the room to step back (the game keeps running), click the machine to return, click the screen (nothing), and in attract click the machine (coin) and the room (nothing); confirm the pointer cursor over the machine in the Wide_View, against `docs/reference/01-attract-row.png`; commit the section; ask the user if it does not match
 
-- [ ] 43. Typing initials (brief §7)
+- [-] 43. Typing initials (brief §7)
   - [ ] 43.1 Add the typing reducer and the wider character set
     - In `src/game/hiscoreTable.ts` set `ALLOWED_INITIALS` to A–Z, 0–9, space, "?"; add `reduceInitialsKey` per the design; delete `reduceInitials` and its callers
     - _Requirements: 52.1, 52.2, 52.3, 52.4, 52.5, 52.6, 52.7, 52.8_

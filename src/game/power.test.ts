@@ -17,11 +17,7 @@ const idle: InputCommand = {
   closeHelp: false,
   openHelpWarning: false,
   toggleFlash: false,
-  cycleUp: false,
-  cycleDown: false,
-  slotLeft: false,
-  slotRight: false,
-  confirm: false,
+  initialsKeys: "",
 };
 
 describe("glitchAmount", () => {

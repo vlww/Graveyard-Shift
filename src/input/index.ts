@@ -11,7 +11,7 @@
 // insertCoin; the sim only reads insertCoin in attract, so that is harmless.
 import type { InputCommand, Vec2 } from "../game/types";
 import { attachKeyboard } from "./keyboard";
-import { consumeEdges, createCommand, createKeyState, requestHelp } from "./keymap";
+import { consumeEdges, createCommand, createKeyState, MAX_INITIALS_KEYS, requestHelp } from "./keymap";
 import { attachMouse, createHelpPointer, type HelpPointer } from "./mouse";
 import { createTouch } from "./touch";
 import type { InputSource } from "./types";
@@ -89,11 +89,8 @@ export function createInputSource(
       cmd.closeHelp = a.closeHelp || b.closeHelp;
       cmd.openHelpWarning = a.openHelpWarning || b.openHelpWarning;
       cmd.toggleFlash = a.toggleFlash || b.toggleFlash;
-      cmd.cycleUp = a.cycleUp || b.cycleUp;
-      cmd.cycleDown = a.cycleDown || b.cycleDown;
-      cmd.slotLeft = a.slotLeft || b.slotLeft;
-      cmd.slotRight = a.slotRight || b.slotRight;
-      cmd.confirm = a.confirm || b.confirm;
+      // Keyboard codes first, then touch; "" + "" stays "" (no allocation when idle).
+      cmd.initialsKeys = b.initialsKeys === "" ? a.initialsKeys : (a.initialsKeys + b.initialsKeys).slice(0, MAX_INITIALS_KEYS);
       return cmd;
     },
     mousePos: () => km.mousePos(),
