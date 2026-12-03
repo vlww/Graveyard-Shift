@@ -1881,6 +1881,408 @@
         "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796278119522
+      },
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796278661397
+      }
+    ],
+    "47. Final checkpoint - polish brief 3 complete": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796278662053
+      },
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279422326
+      }
+    ],
+    "37.1 Add the pure title-motion module": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279433855
+      }
+    ],
+    "37.2 Write property tests for the title-motion plans": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279434909
+      }
+    ],
+    "37.3 Remove the linger letter from the neon flicker": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279435425
+      }
+    ],
+    "37.4 Update the neon-flicker property test": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279436843
+      }
+    ],
+    "37.5 Replace the wobble and drips in `src/title.ts` and `src/title.css`": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279437363
+      }
+    ],
+    "37.6 Remove the old title elements and add the Start_Button": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279438896
+      }
+    ],
+    "37.7 Write unit tests for the title DOM": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279439421
+      }
+    ],
+    "37.8 Checkpoint - title screen at 60 fps": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279440351
+      }
+    ],
+    "38.1 Delete `src/overlay.ts` and its wiring": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279441351
+      }
+    ],
+    "38.2 Write a unit test that no HTML text shows during gameplay": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279442383
+      }
+    ],
+    "38.3 Checkpoint - no HTML chrome": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279442854
+      }
+    ],
+    "39.1 Update the panel constants and clearance helpers": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279444350
+      }
+    ],
+    "39.2 Write unit tests for the panel layout": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279444846
+      }
+    ],
+    "39.3 Rebuild the hero panel in `src/scene/cabinet.ts`": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279445970
+      }
+    ],
+    "39.4 Remove the bezel slogan": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279446853
+      }
+    ],
+    "39.5 Write a unit test that the slogan is gone": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279447911
+      }
+    ],
+    "39.6 Checkpoint - panel from both camera views": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279448897
+      }
+    ],
+    "40.1 Add the pure deterrent counter and the wiggle curve": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279449845
+      }
+    ],
+    "40.2 Write property tests for the deterrent and the wiggle": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279451100
+      }
+    ],
+    "40.3 Add the Help_Warning to the pure sim": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279451875
+      }
+    ],
+    "40.4 Write property tests for the warning": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279452951
+      }
+    ],
+    "40.5 Wire the control clicks, press, wiggle, and buzz": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279453492
+      }
+    ],
+    "40.6 Write unit tests for the denied sound spec": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279454844
+      }
+    ],
+    "40.7 Checkpoint - deterrent": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279455336
+      }
+    ],
+    "41.1 Rewrite the help page layout": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279456353
+      }
+    ],
+    "41.2 Write unit tests for the help layout": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279456920
+      }
+    ],
+    "41.3 Draw the page and the F key": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279458368
+      }
+    ],
+    "41.4 Write unit tests for the F key": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279458842
+      }
+    ],
+    "41.5 Checkpoint - How to Play centered and readable": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279459847
+      }
+    ],
+    "42.1 Add the pure click decision": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279460845
+      }
+    ],
+    "42.2 Write property tests for the click decision": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279461852
+      }
+    ],
+    "42.3 Route clicks through the decision": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279462863
+      }
+    ],
+    "42.4 Update the pointer unit tests": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279463347
+      }
+    ],
+    "42.5 Checkpoint - step back and return": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279464892
+      }
+    ],
+    "43.1 Add the typing reducer and the wider character set": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279465341
+      }
+    ],
+    "43.2 Write property tests for the initials reducer": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279466404
+      }
+    ],
+    "43.3 Produce initials key codes and mask game controls": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279466843
+      }
+    ],
+    "43.4 Write property and unit tests for the input side": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279468627
+      }
+    ],
+    "43.5 Checkpoint - initials entry": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279468903
+      }
+    ],
+    "44.1 Add the pure view mix": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279469843
+      }
+    ],
+    "44.2 Write property tests for the view mix": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279470936
+      }
+    ],
+    "44.3 Route the ambient bus through the view gain and reverb send": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279471937
+      }
+    ],
+    "44.4 Write a unit test for the ambient graph": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279472848
+      }
+    ],
+    "44.5 Checkpoint - hum blend by ear": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279473887
+      }
+    ],
+    "45.1 Add the pure replay logic": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279474846
+      }
+    ],
+    "45.2 Write property tests for quick replay": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279475338
+      }
+    ],
+    "45.3 Wire the replay into the scene, creep, and figure": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279476344
+      }
+    ],
+    "45.4 Write unit tests for the replay wiring": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279477347
+      }
+    ],
+    "45.5 Checkpoint - quick replay": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279478343
+      }
+    ],
+    "46.1 Set the new defaults and the reset path": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279478846
+      }
+    ],
+    "46.2 Write property tests for the reset and the parameter": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279480424
+      }
+    ],
+    "46.3 Update the existing high-score tests for the new defaults": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279480845
+      }
+    ],
+    "46.4 Add the network audit test": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279481841
+      }
+    ],
+    "46.5 Update the README": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279482839
+      }
+    ],
+    "46.6 Checkpoint - high scores": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796279483134
       }
     ]
   }

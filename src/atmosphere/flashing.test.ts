@@ -135,6 +135,18 @@ describe("glitch, marquee, EXIT, haunt mappings", () => {
     );
   });
 
+  it("envelopes stay finite when 2π·t would overflow (t, duration near MAX_VALUE)", () => {
+    const t = 1e308;
+    const d = Number.MAX_VALUE;
+    const e = gentleExitLevel(t, d, false);
+    expect(Number.isFinite(e)).toBe(true);
+    expect(e).toBeGreaterThanOrEqual(1 - REDUCE_FLASHING.exitDipDepth - 1e-12);
+    expect(e).toBeLessThanOrEqual(1);
+    const h = gentleHaunt(t, d, 1);
+    expect(Number.isFinite(h)).toBe(true);
+    expect(h).toBeGreaterThan(0);
+  });
+
   it("EXIT and haunt envelopes stay finite and in range", () => {
     fc.assert(
       fc.property(anyNum, anyNum, fc.boolean(), anyNum, (t, d, hold, level) => {

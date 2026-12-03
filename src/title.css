@@ -254,15 +254,6 @@
   outline-offset: 4px;
 }
 
-.gs-ts-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
 /* Reduced motion: letters hold still, drips are not built (src/title.ts),
    the start button glows on hover without shivering. */
 @media (prefers-reduced-motion: reduce) {

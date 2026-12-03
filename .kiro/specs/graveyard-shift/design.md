@@ -3099,3 +3099,62 @@ lights) and MarqueeLight, plus NightMachineLight at night. Brief 2 adds about
 - Audio (synthesized ambience and SFX) was not checked by ear. Only its unit and
   property tests ran.
 - Touch input on a real device was not tested.
+
+## Polish brief 3 — final status
+
+Checked at task 47 (uncommitted tree on top of the §1–§10 commits).
+
+**Results**
+- `npx tsc --noEmit` clean. `npx vitest run` ran five times in a row: 60 files,
+  496 tests, all green each run. `npm run build` succeeds (JS 1,031.6 kB,
+  325.6 kB gzip; CSS 4.7 kB).
+- Flaky fix: `smoothDip` (`src/atmosphere/flashing.ts`) computed
+  `2π·elapsed / duration`. When `elapsed` was near 1e307 or above, `2π·elapsed`
+  overflowed to Infinity and `cos(Infinity)` gave NaN. It now divides first
+  (the phase is in [0, 1)) and clamps the result. A deterministic regression
+  test pins `t = 1e308, duration = MAX_VALUE`. The same divide-first order
+  is applied to `gentleHaunt`, `bump` in `src/scene/atmosphereMath.ts`, and the
+  camera drift in `src/scene/cameraMath.ts`.
+- No new lights or shadow casters. The only allocations are in the dev-only
+  `__gs` debug helpers.
+
+**Deviations from the brief**
+- The HELP label sits 12.5 mm from the nearest stripe (the brief asks for at
+  least 1 cm).
+- Drip cycles carry a `reach` field (0.55–1 of the full length), so the drip
+  lengths vary.
+- Initials typing reads `e.key` (letters and digits as typed). The controls
+  keep `e.code`.
+- No key auto-repeat during initials entry. Each press sets one slot.
+- A saved table with the legacy 12340 default at the top counts as unsaved and
+  loads the new defaults.
+- The ambient view send goes into the shared reverb, so it also passes through
+  the room wet gain.
+- The "PRESS SPACE TO PLAY AGAIN" blink is timed from the game-over timer, not
+  the render clock.
+- Replay keeps the normal coin delay, so the attract title shows for about
+  0.65 s before the NIGHT 1 banner.
+- Backspace clears the current slot and steps back, as §7 says. On slot 3 it
+  clears slot 3, not slot 2.
+
+**Visual checks (headless SwiftShader, 1280×800)**
+- Title screen: 82 running animations, all on `transform` or `opacity`. No CSS
+  or SVG filter is on the title. With the 3D loop paused, rAF has a median
+  interval of 16.8 ms (p95 33 ms), about 40 fps on average under software
+  compositing. With the 3D loop running it is about 4 fps. Card wording and
+  the BEGIN YOUR SHIFT button (Creepster, 43.5 px) match §1.5–§1.6.
+- Panel: nothing overlaps from the wide view or from
+  `?cam=0.10,1.53,1.12,0.02,1.27,0.12`.
+- How to Play is centered with and without the blinking warning.
+- Click outside steps back and a click on the hero steps in. A click on the
+  screen in the play view does nothing. Initials typing, the 1 s replay lock,
+  and Space replay all work. A fresh profile shows HI 049450. There is no HTML
+  text during play. The console shows only the known ReadPixels warning, and
+  there is no NaN in the state.
+
+**Unverifiable here**
+- 60 fps on a real mid-range laptop. Headless software rendering cannot show it.
+- Audio by ear: the denied buzz, the ambient wide-view blend, and the replay coin.
+- Hover cursors and the button's hover shiver were not checked with a real
+  mouse.
+- Touch on a real device was not tested.

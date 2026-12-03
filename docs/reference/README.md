@@ -6,12 +6,13 @@ for Graveyard Shift. Match them as closely as possible.
 - `01-attract-row.png` — Wide shot: hero machine centered in the attract state,
   dead machines (KRAKEN visible) flanking it, blue checker floor, red coin-door
   glow, overlay chips "Enter or click — insert coin" / "C camera".
+  *Polish brief 3 §2 removed all HTML chrome: those chips no longer appear.*
 - `02-play-night1-ghosts.png` — Play view: CRT showing SCORE / HI 012340 / NIGHT 1
   HUD, ghost + bat formation, pale-green moon top-right, "NIGHT 1" banner, lantern
   life icons bottom-left, control panel with red joystick and purple/green/orange
   buttons, a printed line of bezel text under the screen. *That bezel text was
   removed by polish brief 3 §3.2; the bezel keeps only its orange and purple
-  frame lines.*
+  frame lines. On a fresh profile the HUD now reads HI 049450 (§10 defaults).*
 - `03-play-night1-bats.png` — Play view variant: bats formation across the top,
   lit green fire button, "MOVE" / "FIRE" / "1P" labels on the control panel.
   *Polish brief 3 §3.1 removed the hero's 1P button and "1P" label; the amber

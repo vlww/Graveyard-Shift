@@ -117,7 +117,9 @@ export function exitLevel(t: number, duration: number, offPulses: number, seed: 
 
 /** Soft in/out envelope over [0, duration]: 0 at both ends, 1 in the middle. */
 function bump(t: number, duration: number): number {
-  return Math.sqrt(Math.max(0, Math.sin((Math.PI * t) / duration)));
+  // Divide first so π·t can't overflow to Infinity (sin(Infinity) is NaN).
+  const s = Math.sin(Math.PI * (t / duration));
+  return s > 0 ? Math.sqrt(s) : 0;
 }
 
 /**

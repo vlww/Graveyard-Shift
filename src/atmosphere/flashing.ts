@@ -20,7 +20,11 @@ export function smoothDip(elapsed: number, duration: number, depth: number): num
   if (!(duration > 0) || !Number.isFinite(duration)) return 1;
   if (!(elapsed >= 0) || !(elapsed < duration)) return 1;
   const d = clamp01(depth);
-  return 1 - d * (0.5 - 0.5 * Math.cos((2 * Math.PI * elapsed) / duration));
+  // Divide first: the phase is in [0, 1), so 2π·phase can't overflow even when
+  // elapsed and duration are both near Number.MAX_VALUE (2π·elapsed would).
+  const phase = elapsed / duration;
+  const v = 1 - d * (0.5 - 0.5 * Math.cos(2 * Math.PI * phase));
+  return Number.isFinite(v) ? (v < 1 - d ? 1 - d : v > 1 ? 1 : v) : 1;
 }
 
 /**
@@ -89,5 +93,5 @@ export function gentleExitLevel(t: number, duration: number, hold: boolean): num
 export function gentleHaunt(t: number, duration: number, level: number): number {
   if (!(duration > 0) || !Number.isFinite(duration)) return 0;
   if (!(t >= 0) || !(t < duration)) return 0;
-  return clamp01(clamp01(level) * Math.sin((Math.PI * t) / duration));
+  return clamp01(clamp01(level) * Math.sin(Math.PI * (t / duration)));
 }

@@ -75,9 +75,10 @@ export function goalPosition(
 ): Vec3 {
   const v = VIEWS[view];
   const t = finiteOr(time, 0);
-  const driftX = v.driftX * Math.sin((2 * Math.PI * t) / DRIFT_PERIOD_X);
+  // Divide first so 2π·t can't overflow to Infinity for huge t (sin -> NaN).
+  const driftX = v.driftX * Math.sin(2 * Math.PI * (t / DRIFT_PERIOD_X));
   // A different period from x (not a phase shift) keeps drift exactly 0 at t = 0.
-  const driftY = v.driftY * Math.sin((2 * Math.PI * t) / DRIFT_PERIOD_Y);
+  const driftY = v.driftY * Math.sin(2 * Math.PI * (t / DRIFT_PERIOD_Y));
   out.x = v.position.x + driftX + clampUnit(mouseX) * v.parallaxX;
   out.y = v.position.y + driftY + clampUnit(mouseY) * v.parallaxY;
   out.z = v.position.z;
