@@ -8,6 +8,7 @@
 
 import type { Bolt, Enemy, GameEvent, GameState, Rect, Shot, Vec2 } from "./types";
 import { pointsFor } from "./scoring";
+import { REPLAY } from "./replay";
 
 /** White-flash-on-hit duration (seconds) applied to an enemy when a bolt hits. */
 export const FLASH_TIME = 0.12;
@@ -29,8 +30,11 @@ export const BURST_LIFETIME = 0.5;
 const INVULN_TIME = 2.4;
 /** Hit-brownout flicker duration (seconds); see power/brownout mechanic (§8). */
 const BROWNOUT_TIME = 0.7;
-/** Game-over screen hold (seconds). */
-export const GAME_OVER_TIME = 5.0;
+/**
+ * Game-over screen timer start (seconds): 8 s without input returns to attract;
+ * its first second is the Replay_Lockout (Requirement 54, supersedes 16.3).
+ */
+export const GAME_OVER_TIME: number = REPLAY.timeout;
 
 // -- Sprite collision sizes (pixels) -----------------------------------------
 //

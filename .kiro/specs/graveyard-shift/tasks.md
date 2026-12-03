@@ -698,7 +698,7 @@ slogan, which are now intentionally gone.
   - [ ] 43.5 Checkpoint - initials entry
     - Run `npx vitest run` and `npm run build`; reach a high score (lower the table with `?resetScores=1` after task 46 or seed it in the console) and type letters and digits, Backspace, Space, arrows, and Enter; confirm Enter submits only on slot 3 and that A, D, C, H, and F type instead of acting; commit the section; ask the user if it does not match
 
-- [-] 44. Ambient hum follows the camera (brief §8)
+- [x] 44. Ambient hum follows the camera (brief §8)
   - [ ] 44.1 Add the pure view mix
     - Add `AMBIENT_VIEW` and `ambientViewMix` to `src/audio/ambientSpec.ts`
     - _Requirements: 53.2, 53.3, 53.5_
@@ -715,7 +715,7 @@ slogan, which are now intentionally gone.
   - [ ] 44.5 Checkpoint - hum blend by ear
     - Run `npx vitest run` and `npm run build`; toggle between the views and confirm the hum drops to about 55–60% with a bit more reverb in the Wide_View and blends smoothly during the glide; commit the section; ask the user if it does not match
 
-- [ ] 45. Quick replay after game over (brief §9)
+- [-] 45. Quick replay after game over (brief §9)
   - [ ] 45.1 Add the pure replay logic
     - Create `src/game/replay.ts` (`REPLAY`, `gameOverAge`, `replayReady`, `stepGameOver`); set `GAME_OVER_TIME` to `REPLAY.timeout`; use `stepGameOver` in `update.ts`; reset `gameOverT` to the timeout after initials submit
     - _Requirements: 54.1, 54.2, 54.4, 54.8, 54.10_

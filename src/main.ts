@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { loadFonts } from "./fonts";
 import { createRenderer2D } from "./game/render2d";
 import { loadHiTable, saveHiTable } from "./game/hiscore";
-import { createInitialsState, topScore } from "./game/hiscoreTable";
+import { createInitialsState, qualifies, topScore } from "./game/hiscoreTable";
+import { REPLAY, replayReady } from "./game/replay";
 import { createHiscoreNote, type HiscoreNote } from "./scene/hiscoreNote";
 import { createPenScratch } from "./audio/pen";
 import { HISCORE_NOTE } from "./atmosphere/config";
@@ -473,8 +474,8 @@ function fillCtx(p: HeroPick, titleShown: boolean): ClickContext {
   clickCtx.hitHero = p.hitHero;
   clickCtx.hitScreen = p.hitScreen;
   clickCtx.control = p.control;
-  // Quick replay (Requirement 54.3) arrives with task 45's Replay_Lockout.
-  clickCtx.replayReady = false;
+  // Quick replay (Requirement 54.3): a hero click restarts after the lockout.
+  clickCtx.replayReady = replayReady(state);
   clickCtx.titleShown = titleShown;
   return clickCtx;
 }
@@ -509,7 +510,7 @@ function onControlClick(hit: HeroControl): void {
 let helpPressT = Number.POSITIVE_INFINITY;
 /** Cursor state last applied to the page (only written on change). */
 let helpCursor = false;
-/** Phase seen last frame, to detect gameOver -> attract (camera returns). */
+/** Phase seen last frame, to detect the end of game over (camera returns on -> attract). */
 let prevPhase: Phase = state.phase;
 /** Smoothed joystick tilt in [-1, 1]. */
 let stick = 0;
@@ -714,7 +715,7 @@ if (import.meta.env.DEV) {
 //
 // Stepped each frame (with simDt, so help freezes it) from the displayed
 // power, the atmosphere's moon factor, the night window and the
-// gameOver -> attract edge. One state, one input and one frame object are
+// end-of-game-over edge (to attract or a quick replay). One state, one input and one frame object are
 // reused (no per-frame garbage).
 //
 // `?figure=0|1|2` (demo param) seeds the starting station.
@@ -788,6 +789,24 @@ if (import.meta.env.DEV) {
     rig.setView("play");
     audio.play({ kind: "initialsStart" });
   };
+  /**
+   * `__gs.forceGameOver(score?)` ends the current game with `score` (default
+   * 1000) exactly as a fatal hit would: a top-3 score opens the initials entry,
+   * otherwise GAME OVER with the full 8 s timer (camera to play view).
+   */
+  gs.forceGameOver = (score?: unknown): void => {
+    const sc = typeof score === "number" && Number.isFinite(score) && score >= 0 ? Math.floor(score) : 1000;
+    const base = { ...state, lives: 0, score: sc, help: false, bolts: [], enemyShots: [], danger: 0 };
+    if (qualifies(state.hiTable, sc)) {
+      state = { ...base, phase: "initials", gameOverT: 0, initials: createInitialsState() };
+      audio.play({ kind: "initialsStart" });
+    } else {
+      state = { ...base, phase: "gameOver", gameOverT: REPLAY.timeout, initials: null };
+      audio.play({ kind: "gameOver" });
+    }
+    rig.setView("play");
+  };
+  gs.replayReady = (): boolean => replayReady(state);
   /** Client-space corners of the note's paper and of the screen hole (framing checks). */
   gs.noteClient = () => {
     if (!note || !hero) return null;
@@ -963,12 +982,16 @@ function frame(now: number): void {
   if (debugHit) onPlayerHit();
 
   // The camera stays in the play view through game over and returns to the
-  // attract view when the sim goes back to attract.
+  // attract view when the sim goes back to attract. Any exit from gameOver
+  // other than to Initials_Entry ends the game over for the figure and creep,
+  // including a quick replay (gameOver -> coinInserted, Requirement 54.9);
+  // the replay's coin event keeps the camera in (or returns it to) the play
+  // view via onCoinInserted (design conflict 15).
   const phase = state.phase;
   let gameOverEnded = false;
   if (phase !== prevPhase) {
-    gameOverEnded = phase === "attract" && prevPhase === "gameOver";
-    if (gameOverEnded) rig.setView("attract");
+    gameOverEnded = prevPhase === "gameOver" && phase !== "initials";
+    if (prevPhase === "gameOver" && phase === "attract") rig.setView("attract");
     prevPhase = phase;
   }
   const attractUi = phase === "attract" || phase === "coinInserted";

@@ -197,10 +197,12 @@ describe("step — Property 1: score monotonicity (Validates: Requirements 22.1)
           const prevScore = s.score;
           const prevPhase = s.phase;
           const next = step(s, input, dt).state;
-          // The only path that lowers score is the gameOver -> attract reset,
-          // which rebuilds a fresh state (score 0). Within a single game score
-          // is monotonic.
-          const resetToAttract = prevPhase === "gameOver" && next.phase === "attract";
+          // The only paths that lower score leave game over: the reset to
+          // attract and the quick replay (Requirement 54), both of which
+          // rebuild a fresh state (score 0). Within a single game score is
+          // monotonic.
+          const resetToAttract =
+            prevPhase === "gameOver" && (next.phase === "attract" || next.phase === "coinInserted");
           if (!resetToAttract) {
             expect(next.score).toBeGreaterThanOrEqual(prevScore);
           }
@@ -839,7 +841,7 @@ describe("initials phase", () => {
     s = step(s, { ...idleInput(), initialsKeys: "VLR\n" }, MAX_DT).state;
     expect(s.phase).toBe("gameOver");
     const table = s.hiTable;
-    s = idleFor(s, 5.2);
+    s = idleFor(s, 8.2);
     expect(s.phase).toBe("attract");
     expect(s.hiTable).toEqual(table);
     expect(s.hiScore).toBe(table[0]!.score);

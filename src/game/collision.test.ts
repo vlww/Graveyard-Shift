@@ -208,7 +208,7 @@ describe("resolveCollisions: enemy shots vs player", () => {
 
     expect(s.lives).toBe(0);
     expect(s.phase).toBe("gameOver");
-    expect(s.gameOverT).toBe(5.0);
+    expect(s.gameOverT).toBe(8);
     expect(events).toContainEqual({ kind: "playerHit" });
     expect(events).toContainEqual({ kind: "gameOver" });
   });

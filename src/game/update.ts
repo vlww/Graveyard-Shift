@@ -41,7 +41,7 @@ import { updateDanger } from "./danger";
 import { updatePower } from "./power";
 import { buildFormation } from "./waves";
 import { waveClearBonus } from "./scoring";
-import { createInitialState } from "./state";
+import { COIN_DELAY, startCoin, stepGameOver } from "./replay";
 import { helpRequested, openHelpWithWarning, toggleHelp } from "./help";
 import { HISCORE, SHIFT_INTRO } from "../atmosphere/config";
 import {
@@ -60,7 +60,7 @@ import {
 /** Maximum simulation timestep in seconds; the render loop clamps to this. */
 export const MAX_DT = 0.05;
 /** Coin-insert delay before the first wave starts (requirement 18.4). */
-export const COIN_DELAY = 0.65;
+export { COIN_DELAY };
 /** "NIGHT n" banner hold in seconds (requirement 16.2). */
 export const BANNER_TIME = 2.0;
 /** "YOUR SHIFT / HAS BEGUN" hold before NIGHT 1 in the night window (Requirement 35.6). */
@@ -267,17 +267,6 @@ function updateInvuln(s: GameState, dt: number): void {
   }
 }
 
-/** Reset to a fresh attract-phase state after game over, preserving hiScore. */
-function resetToAttract(s: GameState): GameState {
-  // Carry the (already-advanced) rng and hiScore forward so the attract screen
-  // does not replay an identical sequence and the best score survives.
-  const fresh = createInitialState(s.hiScore, undefined, s.hiTable);
-  fresh.rng = s.rng;
-  fresh.time = s.time;
-  fresh.nightWindow = s.nightWindow;
-  return fresh;
-}
-
 // -- Initials entry (feature brief 2 §6, Requirement 36.8-36.10) ---------------
 
 /** Seconds of no input before the initials auto-confirm. */
@@ -392,11 +381,7 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
 
   // 1. Phase transitions.
   if (s.phase === "attract") {
-    if (input.insertCoin) {
-      s.phase = "coinInserted";
-      s.coinT = COIN_DELAY;
-      events.push({ kind: "coin" });
-    }
+    if (input.insertCoin) startCoin(s, events);
   } else if (s.phase === "coinInserted") {
     s.coinT -= dt;
     if (s.coinT <= 0) {
@@ -405,16 +390,13 @@ export function step(state: GameState, input: InputCommand, dt: number): StepRes
   } else if (s.phase === "initials") {
     advanceInitials(s, input, dt, events);
   } else if (s.phase === "gameOver") {
-    // Let the final hit's brownout play out (and power recover toward 1)
-    // instead of freezing a mid-flicker power/glitch for the whole game over.
-    // lives === 0 here, so no self-brownout dips start.
-    updatePower(s, dt);
-    s.gameOverT -= dt;
-    if (s.gameOverT <= 0) {
-      const attract = resetToAttract(s);
-      attract.time += dt;
-      attract.hiScore = Math.max(attract.hiScore, attract.score);
-      return { state: attract, events };
+    // Quick replay (Requirement 54): 1 s lockout, then a coin edge starts a
+    // new game; 8 s without one returns to attract.
+    const next = stepGameOver(s, input, dt, events);
+    if (next !== s) {
+      next.time += dt;
+      next.hiScore = Math.max(next.hiScore, next.score);
+      return { state: next, events };
     }
   }
 

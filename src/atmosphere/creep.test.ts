@@ -197,10 +197,26 @@ describe("stepCreep examples", () => {
     expect(s.creep).toBeCloseTo(atEnd + 0.06, 3);
   });
 
-  it("inserting a coin during the attract ease returns to normal rules", () => {
+  it("inserting a coin during the attract ease keeps easing to 0.15 (design conflict 13)", () => {
     const s = { ...createCreepState(), creep: 1, displayCreep: 1, mode: "ease" as const, modeT: 1, modeFrom: 1 };
     stepCreep(s, 0.016, inputs({ phase: "coinInserted" }), s);
+    expect(s.mode).toBe("ease");
+    run(s, 5.1, inputs({ phase: "playing" }));
     expect(s.mode).toBe("normal");
+    expect(s.creep).toBeCloseTo(0.15, 2);
+  });
+  it("a quick replay (gameOver -> coinInserted) enters the ease and reaches 0.15 (Requirement 54.9)", () => {
+    const s = createCreepState();
+    run(s, 3, inputs({ phase: "gameOver", lives: 0 }));
+    expect(s.mode).toBe("rise");
+    expect(s.creep).toBe(1);
+    stepCreep(s, 0.016, inputs({ phase: "coinInserted" }), s);
+    expect(s.mode).toBe("ease");
+    run(s, 0.6, inputs({ phase: "coinInserted" }));
+    run(s, 2, inputs({ phase: "night" }));
+    run(s, 3.5, inputs({ phase: "playing" }));
+    expect(s.mode).toBe("normal");
+    expect(s.creep).toBeCloseTo(0.15, 2);
   });
 
   it("dt = 0 (help open) freezes creep, displayCreep and the game-over timer", () => {

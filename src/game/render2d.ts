@@ -28,6 +28,7 @@ import { decayHitFlash, hitFlashAlpha } from "./hitFlash";
 import { decayKillFlash, killFlashAlpha, pokeKillFlash } from "./killFlash";
 import { ATTRACT_AWAKE, HISCORE, SHIFT_INTRO, reduceFlashCap } from "../atmosphere/config";
 import { rankFor, topScore } from "./hiscoreTable";
+import { REPLAY_PROMPT, replayPromptOn } from "./replay";
 import {
   HELP_CELL,
   HELP_FONT_FAMILY,
@@ -321,7 +322,7 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
       }
 
       // 7) GAME OVER: dim overlay + red Creepster title + final score, held for
-      //    the sim-managed gameOverT (~5 s).
+      //    the sim-managed gameOverT (8 s; the replay prompt after 1 s).
       if (state.phase === "gameOver" && fontsLoaded) {
         drawGameOver(ctx, state);
       }
@@ -559,6 +560,12 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     c.fillStyle = "#ffe08a";
     c.font = HUD_FONT;
     c.fillText(gameOverScoreText(state.score), SCREEN_W / 2, SCREEN_H / 2 + 22);
+    // Quick replay (Requirement 54.7): once the 1 s lockout is over, a 1 Hz
+    // blinking prompt under the score (25 glyphs x 8 px = 200 px wide).
+    if (replayPromptOn(state)) {
+      c.fillStyle = "#c8b8e0";
+      c.fillText(REPLAY_PROMPT, SCREEN_W / 2, SCREEN_H / 2 + 44);
+    }
     c.restore();
   }
 

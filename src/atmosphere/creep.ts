@@ -12,11 +12,13 @@
 //   "rise"    entered when the phase becomes "gameOver": creep goes from its
 //             value at entry to 1.0 over 2 s (ease-out, so it rises quickly),
 //             then holds at 1.0 for the rest of the game-over screen.
-//   "ease"    entered when the phase goes from "gameOver" (mode "rise") to
-//             "attract": creep goes from its value at entry (1.0) to 0.15 over
-//             6 s (smoothstep). When the 6 s are up the mode returns to
-//             "normal" and creep grows normally from 0.15. Inserting a coin
-//             during the ease also returns to "normal".
+//   "ease"    entered when the phase leaves "gameOver" (mode "rise") for any
+//             phase except "initials": "attract", or "coinInserted" for a
+//             quick replay (Requirement 54.9). Creep goes from its value at
+//             entry (1.0) to 0.15 over 6 s (smoothstep). When the 6 s are up
+//             the mode returns to "normal" and creep grows normally from 0.15.
+//             The ease runs to completion in every phase except "gameOver"
+//             (a coin during the ease keeps easing; design conflict 13).
 //
 // Light and kills are ignored during "rise" and "ease" (scripted curves).
 //
@@ -130,16 +132,18 @@ export function stepCreep(
         from = c;
       }
     } else if (mode === "rise") {
-      if (phase === "attract") {
+      // Leaving game over ends it, to attract or straight into a quick replay
+      // (Requirement 54.9): ease back to 0.15. Initials_Entry is not an end.
+      if (phase !== "initials") {
         mode = "ease";
         t = 0;
         from = c;
       } else {
         mode = "normal";
       }
-    } else if (mode === "ease" && phase !== "attract") {
-      mode = "normal";
     }
+    // An ease runs to completion in every phase except gameOver (which
+    // re-enters the rise above), so a coin or a replay keeps easing.
 
     if (mode === "rise") {
       t = Math.min(t + h, CREEP.gameOverRiseSeconds);

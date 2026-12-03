@@ -26,8 +26,9 @@
 // One strobing brownout is therefore one appearance, not several. When an
 // appearance ends the figure moves one station closer (0 → 1 → 2, capped at 2).
 //
-// Resets: station 0 when a game over finishes (`gameOverEnded`, the
-// gameOver → attract edge) and when `idleT` (seconds without an appearance)
+// Resets: station 0 when a game over finishes (`gameOverEnded`: any exit
+// from gameOver except to initials, i.e. to attract or a quick replay,
+// Requirement 54.9) and when `idleT` (seconds without an appearance)
 // reaches FIGURE.idleResetSeconds (3 min). A reset wins over an advance on the
 // same step.
 //
@@ -50,7 +51,7 @@ export interface FigureInputs {
   moonFactor: number;
   /** Night window (§5): power threshold 0.7 instead of 0.6. */
   isNightWindow: boolean;
-  /** True on the step the sim goes from gameOver back to attract. */
+  /** True on the step the sim leaves gameOver (to attract or a quick replay; not to initials). */
   gameOverEnded: boolean;
 }
 
