@@ -3,9 +3,11 @@
 // Keys (KeyboardEvent.code): ArrowLeft/KeyA move left, ArrowRight/KeyD move
 // right, Space/KeyZ/KeyX fire (held), Enter/Space/Digit1/Numpad1 insert coin
 // (edge), KeyC toggle camera (edge), KeyH / Slash ("?") toggle help (edge),
-// Escape close help (edge). A primary click/tap outside `[data-ui]` overlay
-// elements inserts a coin, unless it lands on the 3D help button (the scene's
-// hit test in `help.test`), which toggles help instead. Space is both fire and
+// Escape close help (edge). A primary mouse/pen click outside `[data-ui]`
+// overlay elements is recorded in `help.click` for main.ts's click decision
+// (src/input/clickDecision.ts); it never inserts a coin by itself. A touch tap
+// still inserts a coin, unless it lands on the 3D help button (the scene's hit
+// test in `help.test`), which toggles help instead. Space is both fire and
 // insertCoin; the sim only reads insertCoin in attract, so that is harmless.
 import type { InputCommand, Vec2 } from "../game/types";
 import { attachKeyboard } from "./keyboard";
@@ -19,7 +21,7 @@ export type { HelpPointer } from "./mouse";
 
 /** An InputSource that also takes help-toggle requests and a help-button hit test. */
 export interface HelpInputSource extends InputSource {
-  /** Hit-test slot for the 3D help button: set `.test`; read `.hover`. */
+  /** Pointer slot: set `.test` (touch help taps); read and clear `.clickPending` / `.hoverMoved`. */
   readonly help: HelpPointer;
   /** Latch a help-toggle edge (e.g. from a UI control outside the 3D scene). */
   requestHelp(): void;

@@ -647,7 +647,7 @@ slogan, which are now intentionally gone.
   - [ ] 40.7 Checkpoint - deterrent
     - Run `npx vitest run` and `npm run build`; in the Play_View click the joystick and FIRE: each click presses or wiggles and buzzes without moving or firing, and the third click within 8 s opens How to Play with "PLAY WITH YOUR KEYBOARD!" (the warning row is drawn in task 41); commit the section; ask the user if it does not match
 
-- [-] 41. How to Play screen (brief §5)
+- [x] 41. How to Play screen (brief §5)
   - [ ] 41.1 Rewrite the help page layout
     - In `src/game/helpPage.ts` set the 10 px cell, 296 px width, 37 px title; replace the rows with the controls, point table, diving, flash, and return groups of Requirement 50.1; remove the two old lines; add `helpLayout({ warning, reduceFlashing })` with the centered block and `splitToFit`
     - _Requirements: 50.1, 50.2, 50.3, 50.5, 50.6, 50.7_
@@ -663,7 +663,7 @@ slogan, which are now intentionally gone.
   - [ ] 41.5 Checkpoint - How to Play centered and readable
     - Run `npx vitest run` and `npm run build`; open help with ? and with three control clicks; confirm through the CRT that the block is centered, readable at 10 px, F flips ON/OFF, and the warning blinks above the title while paused; compare the CRT look against `docs/reference/02-play-night1-ghosts.png`; commit the section; ask the user if it does not match
 
-- [ ] 42. Click outside the machine to step back (brief §6)
+- [-] 42. Click outside the machine to step back (brief §6)
   - [ ] 42.1 Add the pure click decision
     - Create `src/input/clickDecision.ts` with `ClickContext`, `decideClick`, and `cursorFor` per the design table
     - _Requirements: 49.1, 51.1, 51.2, 51.3, 51.4, 51.5, 51.7, 51.8, 54.3_

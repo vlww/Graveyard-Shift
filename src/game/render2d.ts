@@ -639,10 +639,11 @@ export function createRenderer2D(fontsReady: Promise<void>): Renderer2D {
     flashOn: boolean,
     clock: number,
   ): void {
-    // Dim the frozen frame so the page reads, but keep the sky's color so the
-    // CRT still lights the room.
+    // Dim the frozen frame almost fully (0.95) so no game text competes with
+    // the page; the page's own amber/green text and rule keep the CRT
+    // lighting the room.
     c.save();
-    c.fillStyle = "rgba(6,3,14,0.86)";
+    c.fillStyle = "rgba(6,3,14,0.95)";
     c.fillRect(0, 0, SCREEN_W, SCREEN_H);
     // A thin amber rule frames the page, like a printed instruction card.
     c.strokeStyle = "rgba(255,176,32,0.38)";

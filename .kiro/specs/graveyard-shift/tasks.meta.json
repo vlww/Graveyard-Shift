@@ -107,6 +107,10 @@
     "40.4 Write property tests for the warning": {
       "status": "passed",
       "lastRunTimestamp": 1796275050793
+    },
+    "42.2 Write property tests for the click decision": {
+      "status": "passed",
+      "lastRunTimestamp": 1796276295917
     }
   },
   "executionHistory": {
@@ -1797,6 +1801,18 @@
         "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
         "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
         "timestamp": 1796275508163
+      },
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796275977984
+      }
+    ],
+    "42. Click outside the machine to step back (brief §6)": [
+      {
+        "executionId": "2d5eac4c-3f93-4c2e-a088-350d9a8eb88c",
+        "chatSessionId": "sess_b6062833-a27a-47c1-9bf2-644d6f674c7e",
+        "timestamp": 1796275978556
       }
     ]
   }

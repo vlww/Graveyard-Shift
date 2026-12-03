@@ -153,9 +153,9 @@ describe("createKeyboardMouse", () => {
     expect(src.poll().fire).toBe(false);
     expect(src.poll().moveLeft).toBe(false);
 
-    fire(t, "pointerdown", { button: 0, isPrimary: true, clientX: 0, clientY: 0 });
+    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "touch", clientX: 0, clientY: 0 });
     expect(src.poll().insertCoin).toBe(true);
-    fire(t, "pointerdown", { button: 2, isPrimary: true, clientX: 0, clientY: 0 });
+    fire(t, "pointerdown", { button: 2, isPrimary: true, pointerType: "touch", clientX: 0, clientY: 0 });
     expect(src.poll().insertCoin).toBe(false);
 
     const pos = src.mousePos();
@@ -189,58 +189,62 @@ describe("createKeyboardMouse", () => {
     src.dispose();
   });
 
-  it("a click over the help button toggles help and never inserts a coin", () => {
+  it("a touch tap over the help button toggles help and never inserts a coin", () => {
     const t = new EventTarget();
     const src = createKeyboardMouse(t);
     // Hit test: the help button covers the right half of the viewport.
     src.help.test = (ndc) => ndc.x > 0;
     const w = (globalThis as { innerWidth?: number }).innerWidth ?? 1;
     const h = (globalThis as { innerHeight?: number }).innerHeight ?? 1;
-    fire(t, "pointerdown", { button: 0, isPrimary: true, clientX: w, clientY: h / 2 });
+    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "touch", clientX: w, clientY: h / 2 });
     let c = src.poll();
     expect(c.toggleHelp).toBe(true);
     expect(c.insertCoin).toBe(false);
-    fire(t, "pointerdown", { button: 0, isPrimary: true, clientX: 0, clientY: h / 2 });
+    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "touch", clientX: 0, clientY: h / 2 });
     c = src.poll();
     expect(c.toggleHelp).toBe(false);
     expect(c.insertCoin).toBe(true);
-    // Hover follows pointermove.
-    fire(t, "pointermove", { clientX: w, clientY: h / 2 });
-    expect(src.help.hover).toBe(true);
-    fire(t, "pointermove", { clientX: 0, clientY: h / 2 });
-    expect(src.help.hover).toBe(false);
     src.dispose();
   });
 
-  it("a mouse click on the painted controls reacts but never coins, moves, or fires (Requirement 49.5)", () => {
+  it("a mouse or pen press latches no edge and records one click position per press (Requirement 51.3)", () => {
     const t = new EventTarget();
     const src = createKeyboardMouse(t);
-    // Joystick on the left third, FIRE on the right third.
-    src.help.control = (ndc) => (ndc.x < -0.33 ? "stick" : ndc.x > 0.33 ? "fire" : null);
-    const hits: string[] = [];
-    src.help.onControl = (hit) => hits.push(hit);
+    src.help.test = () => true; // even over the help button: main.ts decides
     const w = (globalThis as { innerWidth?: number }).innerWidth ?? 1;
     const h = (globalThis as { innerHeight?: number }).innerHeight ?? 1;
-    for (const x of [0, w]) {
-      fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "mouse", clientX: x, clientY: h / 2 });
+    for (const pointerType of ["mouse", "pen", undefined]) {
+      fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType, clientX: w, clientY: 0 });
       const c = src.poll();
       expect(c.insertCoin).toBe(false);
-      expect(c.fire).toBe(false);
-      expect(c.moveLeft || c.moveRight).toBe(false);
-      expect(c.openHelpWarning).toBe(false);
+      expect(c.toggleHelp).toBe(false);
+      expect(c.fire || c.moveLeft || c.moveRight).toBe(false);
+      expect(src.help.clickPending).toBe(true);
+      expect(src.help.click).toEqual({ x: 1, y: 1 });
+      src.help.clickPending = false; // main.ts consumes it
     }
-    expect(hits).toEqual(["stick", "fire"]);
-    // A miss still coins; a touch on a control keeps tap-to-coin.
-    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "mouse", clientX: w / 2, clientY: h / 2 });
+    // A second press records the new position; a right click records nothing.
+    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "mouse", clientX: 0, clientY: h });
+    expect(src.help.click).toEqual({ x: -1, y: -1 });
+    src.help.clickPending = false;
+    fire(t, "pointerdown", { button: 2, isPrimary: true, pointerType: "mouse", clientX: w, clientY: 0 });
+    expect(src.help.clickPending).toBe(false);
+    // A touch tap keeps tap-to-coin and records no click.
+    src.help.test = null;
+    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "touch", clientX: 0, clientY: 0 });
     expect(src.poll().insertCoin).toBe(true);
-    fire(t, "pointerdown", { button: 0, isPrimary: true, pointerType: "touch", clientX: 0, clientY: h / 2 });
-    expect(src.poll().insertCoin).toBe(true);
-    expect(hits).toEqual(["stick", "fire"]);
-    // Hover over a control.
-    fire(t, "pointermove", { pointerType: "mouse", clientX: 0, clientY: h / 2 });
-    expect(src.help.controlHover).toBe(true);
-    fire(t, "pointermove", { pointerType: "mouse", clientX: w / 2, clientY: h / 2 });
-    expect(src.help.controlHover).toBe(false);
+    expect(src.help.clickPending).toBe(false);
+    src.dispose();
+  });
+
+  it("a mouse move marks hover for main.ts; a touch move does not", () => {
+    const t = new EventTarget();
+    const src = createKeyboardMouse(t);
+    fire(t, "pointermove", { pointerType: "touch", clientX: 0, clientY: 0 });
+    expect(src.help.hoverMoved).toBe(false);
+    fire(t, "pointermove", { pointerType: "mouse", clientX: 0, clientY: 0 });
+    expect(src.help.hoverMoved).toBe(true);
+    expect(src.help.hoverUi).toBe(false);
     src.dispose();
   });
 });

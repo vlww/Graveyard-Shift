@@ -1,50 +1,45 @@
-// Pointer listener: tracks the pointer for camera parallax and turns a primary
-// click/tap into an insert-coin edge ("click/tap in attract", brief §10).
+// Pointer listener: tracks the pointer for camera parallax and records mouse /
+// pen clicks and hover for the click decision (polish brief 3 §6,
+// Requirement 51).
+//
+// Mouse and pen: a primary pointerdown no longer inserts a coin. It records
+// the press position (NDC) as a one-shot click edge in `HelpPointer`
+// (`clickPending` + `click`); `main.ts` raycasts it against the hero machine
+// and applies `decideClick` (coin only on the hero in attract, step back /
+// step in during a game, help button, joystick / FIRE deterrent). A
+// pointermove records the hover position (`pos`) and sets `hoverMoved`, so
+// `main.ts` raycasts hover only when something changed.
 //
 // Clicks on overlay UI are ignored: any element that has (or sits inside) an
-// element with a `data-ui` attribute, e.g. the Title_Screen, does not insert
-// a coin. On pointerleave the last position is kept; the camera rig's own lerp
-// smooths any jump when the pointer re-enters.
+// element with a `data-ui` attribute, e.g. the Title_Screen, records nothing.
+// Hover over overlay UI sets `hoverUi` (default cursor). On pointerleave the
+// last position is kept; the camera rig's own lerp smooths any jump when the
+// pointer re-enters.
 //
-// Touch pointers (pointerType "touch") do not move the parallax position, so a
-// finger dragging between touch zones never swings the camera. A touch
-// pointerdown still latches the coin edge here (keeps tap-to-coin working with
-// keyboard/mouse alone); when merged with the touch source the edges are ORed
-// into one poll, so the double latch yields a single insertCoin.
-//
-// Help button gate (Requirement 30.2-30.3): the scene registers a hit test
-// (`HelpPointer.test`, a raycast against the 3D help button in NDC). A primary
-// pointerdown over the button latches a help-toggle edge INSTEAD of a coin; a
-// pointermove updates `HelpPointer.hover` (the scene shows a pointer cursor).
-//
-// Painted-controls gate (polish brief 3 §4, Requirement 49): the scene also
-// registers `HelpPointer.control`, a raycast against the hero joystick and
-// FIRE button that returns null outside the Play_View or in attract. A mouse
-// or pen pointerdown on a control calls `onControl` (press, buzz, deterrent)
-// and latches NOTHING, so the click never inserts a coin, moves, or fires.
-// Touch keeps tap-to-coin. `controlHover` drives the pointer cursor.
+// Touch (pointerType "touch") keeps tap-to-coin (design conflict 11): a tap
+// over the 3D help button (`HelpPointer.test`) toggles help, any other tap
+// latches the coin edge. Touches never move the parallax position. When
+// merged with the touch source the edges are ORed into one poll, so the double
+// latch yields a single insertCoin.
 import type { Vec2 } from "../game/types";
 import { requestCoin, requestHelp, type KeyState } from "./keymap";
 
-/** Which painted control a pointer is over. */
-export type ControlHit = "stick" | "fire" | null;
-
-/** Shared help-button hit-test slot (set by the scene once the button exists). */
+/** Shared pointer slot between the input layer and the scene. */
 export interface HelpPointer {
-  /** NDC (x right, y up, [-1, 1]) -> true when over the help button. Null = no button. */
+  /** NDC (x right, y up, [-1, 1]) -> true when over the help button (touch taps). Null = no button. */
   test: ((ndc: Vec2) => boolean) | null;
-  /** Last pointermove result (mouse/pen only). */
-  hover: boolean;
-  /** NDC -> the painted control under the pointer, or null (also when clicks on them are off). */
-  control: ((ndc: Vec2) => ControlHit) | null;
-  /** Last pointermove result for `control` (mouse/pen only). */
-  controlHover: boolean;
-  /** Called on a mouse/pen primary press over a control (instead of a coin). */
-  onControl: ((hit: "stick" | "fire") => void) | null;
+  /** A mouse/pen primary press not yet consumed by main.ts. */
+  clickPending: boolean;
+  /** NDC of the latest mouse/pen primary press. */
+  click: Vec2;
+  /** A mouse/pen pointermove since main.ts last cleared it. */
+  hoverMoved: boolean;
+  /** The pointer is over overlay UI (`[data-ui]`). */
+  hoverUi: boolean;
 }
 
 export function createHelpPointer(): HelpPointer {
-  return { test: null, hover: false, control: null, controlHover: false, onControl: null };
+  return { test: null, clickPending: false, click: { x: 0, y: 0 }, hoverMoved: false, hoverUi: false };
 }
 
 /** True when the pointer at client (x, y) is over the help button. Writes `scratch`. */
@@ -116,29 +111,25 @@ export function attachMouse(
     if (p.pointerType === "touch") return;
     normalizePointer(p.clientX, p.clientY, w, h, pos);
     if (help) {
-      const ui = isUiTarget(p.target);
-      help.hover = !ui && help.test !== null && help.test(pos);
-      help.controlHover = !ui && !help.hover && help.control !== null && help.control(pos) !== null;
+      help.hoverUi = isUiTarget(p.target);
+      help.hoverMoved = true;
     }
   };
   const onDown = (e: Event): void => {
     const p = e as unknown as PointerLike;
     if (p.button !== 0 || p.isPrimary === false) return;
     if (isUiTarget(p.target)) return;
-    // Over the help button: toggle help, never insert a coin.
-    if (overHelp(help, p.clientX, p.clientY, scratch)) {
-      requestHelp(state);
+    if (p.pointerType === "touch") {
+      // Touch keeps tap-to-coin; a tap on the help button toggles help instead.
+      if (overHelp(help, p.clientX, p.clientY, scratch)) requestHelp(state);
+      else requestCoin(state);
       return;
     }
-    // Over the joystick or FIRE (mouse/pen): react, never insert a coin.
-    if (help && help.control && p.pointerType !== "touch") {
-      const hit = help.control(normalizePointer(p.clientX, p.clientY, w, h, scratch));
-      if (hit !== null) {
-        help.onControl?.(hit);
-        return;
-      }
+    // Mouse / pen: record the click for main.ts's decision (never a coin here).
+    if (help) {
+      normalizePointer(p.clientX, p.clientY, w, h, help.click);
+      help.clickPending = true;
     }
-    requestCoin(state);
   };
   const win = typeof window !== "undefined" ? window : undefined;
 

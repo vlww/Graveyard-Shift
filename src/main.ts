@@ -45,6 +45,7 @@ import { displayPower } from "./atmosphere/flashing";
 import { HELP } from "./atmosphere/config";
 import { FIRE_CLICK_SECONDS, SCREEN, helpPressAmount, stickWiggle } from "./scene/cabinetParts";
 import { createDeterrent, registerClick } from "./input/deterrent";
+import { cursorFor, decideClick, type ClickContext, type HeroControl } from "./input/clickDecision";
 import { simDt } from "./game/help";
 import { createCreepState, stepCreep, type CreepInputs } from "./atmosphere/creep";
 import { TENDRIL_SHADER } from "./atmosphere/config";
@@ -379,73 +380,129 @@ let lastSample: ScreenSample = createScreenSample();
  */
 const input = createInputSource(window);
 
-// -- Help button (feature brief 2 §4, Requirement 30) --------------------------
+// -- Hero machine picking (polish brief 3 §4 + §6, Requirements 30, 49, 51) ----
 //
-// The input layer asks `input.help.test(ndc)` on pointer move and pointerdown;
-// a press over the button toggles help instead of inserting a coin. The test
-// raycasts only against the help button's cap and ring, with one reused
-// Raycaster / Vector2 / hit array (no allocation unless the ray hits). It is
-// off while the Title_Screen is up.
+// Mouse and pen clicks no longer insert a coin by themselves: `mouse.ts`
+// records the press in `input.help.click`, and once per frame `main.ts`
+// raycasts it against `heroPickMeshes` (every hero cabinet mesh, the
+// HiScore_Note included, minus the Screen_Halo plane; design conflict 18),
+// fills a ClickContext, and applies `decideClick`:
+//   insertCoin / replay -> coin edge; stepIn / stepBack -> camera view;
+//   toggleHelp -> help edge; deterrent -> press / wiggle, buzz, and count.
+// Hover runs the same raycast only after a pointer move or while the camera is
+// still settling, and `cursorFor` sets the cursor. One reused Raycaster,
+// Vector2, and hit array; the sets below tag the screen and the controls.
+// Touch taps keep tap-to-coin through `input.help.test` (help button only).
 const helpRay = new THREE.Raycaster();
 const helpNdc = new THREE.Vector2();
 const helpHits: THREE.Intersection[] = [];
+/** Hero meshes a click can hit (no Screen_Halo, no invisible helpers). */
+const heroPickMeshes: THREE.Object3D[] = [];
+/** Control tag per pick mesh (absent = "none"). */
+const heroControlOf = new Map<THREE.Object3D, HeroControl>();
+let heroScreenMesh: THREE.Object3D | null = null;
 /** True while help input is accepted (every phase, but not on the Title_Screen). */
 let helpEnabled = true;
 if (hero) {
-  const targets = (hero as Cabinet).helpButton?.hitTargets ?? null;
-  if (targets) {
+  const h = hero as Cabinet;
+  const haloMesh = halo ? (halo as ScreenHalo).mesh : null;
+  const visit = (o: THREE.Object3D): void => {
+    if (o === haloMesh || !o.visible) return;
+    if ((o as THREE.Mesh).isMesh) heroPickMeshes.push(o);
+    for (const c of o.children) visit(c);
+  };
+  visit(h.group);
+  heroScreenMesh = h.screenMesh;
+  for (const o of h.helpButton?.hitTargets ?? []) heroControlOf.set(o, "help");
+  for (const o of h.controlTargets?.stick ?? []) heroControlOf.set(o, "stick");
+  for (const o of h.controlTargets?.fire ?? []) heroControlOf.set(o, "fire");
+  const helpTargets = h.helpButton?.hitTargets ?? null;
+  if (helpTargets) {
     input.help.test = (ndc) => {
       if (!helpEnabled) return false;
       helpNdc.set(ndc.x, ndc.y);
       helpRay.setFromCamera(helpNdc, rig.camera);
       helpHits.length = 0;
-      helpRay.intersectObjects(targets, false, helpHits);
-      return helpHits.length > 0;
+      helpRay.intersectObjects(helpTargets, false, helpHits);
+      const hit = helpHits.length > 0;
+      helpHits.length = 0;
+      return hit;
     };
   }
 }
 
+/** Raycast hit flags for one pointer position (reused objects). */
+interface HeroPick {
+  hitHero: boolean;
+  hitScreen: boolean;
+  control: HeroControl;
+}
+const hoverPick: HeroPick = { hitHero: false, hitScreen: false, control: "none" };
+const clickPick: HeroPick = { hitHero: false, hitScreen: false, control: "none" };
+/** Raycast NDC (x, y) against the hero's pick meshes; the nearest hit decides. */
+function pickHero(x: number, y: number, out: HeroPick): void {
+  out.hitHero = false;
+  out.hitScreen = false;
+  out.control = "none";
+  if (heroPickMeshes.length === 0) return;
+  helpNdc.set(x, y);
+  helpRay.setFromCamera(helpNdc, rig.camera);
+  helpHits.length = 0;
+  helpRay.intersectObjects(heroPickMeshes, false, helpHits);
+  const first = helpHits[0];
+  helpHits.length = 0;
+  if (!first) return;
+  out.hitHero = true;
+  out.hitScreen = first.object === heroScreenMesh;
+  out.control = heroControlOf.get(first.object) ?? "none";
+}
+/** Reused decision context (filled each frame). */
+const clickCtx: ClickContext = {
+  view: "attract",
+  phase: "attract",
+  hitHero: false,
+  hitScreen: false,
+  control: "none",
+  replayReady: false,
+  titleShown: false,
+};
+function fillCtx(p: HeroPick, titleShown: boolean): ClickContext {
+  clickCtx.view = rig.view;
+  clickCtx.phase = state.phase;
+  clickCtx.hitHero = p.hitHero;
+  clickCtx.hitScreen = p.hitScreen;
+  clickCtx.control = p.control;
+  // Quick replay (Requirement 54.3) arrives with task 45's Replay_Lockout.
+  clickCtx.replayReady = false;
+  clickCtx.titleShown = titleShown;
+  return clickCtx;
+}
+/** Frames left to re-run the hover raycast (after a move or a camera glide). */
+let hoverFrames = 0;
+/** Camera progress seen last frame (a change means the camera is moving). */
+let lastPlayProgress = -1;
+/** A mouse/pen pointer has moved over the page (no hover pick before that). */
+let pointerSeen = false;
+
 // -- Painted controls (polish brief 3 §4, Requirement 49) ----------------------
 //
-// In the Play_View outside attract, a mouse/pen click on the hero joystick
+// In the Play_View during a game, a mouse/pen click on the hero joystick
 // (ball, shaft, base) or FIRE (cap, ring) presses or wiggles it, buzzes, and
-// feeds the Deterrent_Counter; the input layer then latches nothing, so the
-// click never coins, moves, or fires. The third counted click within 8 s opens
-// How to Play with the Help_Warning (`cmd.openHelpWarning` on the next step).
-// The raycast reuses the help button's Raycaster / Vector2 / hit array.
-/** True while clicks on the painted controls are handled (set each frame). */
-let controlsEnabled = false;
+// feeds the Deterrent_Counter (`decideClick` -> "deterrent"); it never coins,
+// moves, or fires. The third counted click within 8 s opens How to Play with
+// the Help_Warning (`cmd.openHelpWarning` on the next step).
 const deterrent = createDeterrent();
 /** Wall-clock seconds since the last joystick / FIRE click (drive the wiggle and press). */
 let stickClickT = Number.POSITIVE_INFINITY;
 let fireClickT = Number.POSITIVE_INFINITY;
 /** The Deterrent_Counter signaled; the next sim step opens help with the warning. */
 let deterrentPending = false;
-const controlTargets = hero ? (hero as Cabinet).controlTargets : null;
-if (controlTargets) {
-  /** Nearest hit distance against `targets`, or +Infinity. Reuses `helpHits`. */
-  const nearest = (targets: THREE.Object3D[]): number => {
-    helpHits.length = 0;
-    helpRay.intersectObjects(targets, false, helpHits);
-    return helpHits.length > 0 ? helpHits[0]!.distance : Number.POSITIVE_INFINITY;
-  };
-  input.help.control = (ndc) => {
-    if (!controlsEnabled) return null;
-    helpNdc.set(ndc.x, ndc.y);
-    helpRay.setFromCamera(helpNdc, rig.camera);
-    const ds = nearest(controlTargets.stick);
-    const df = nearest(controlTargets.fire);
-    helpHits.length = 0;
-    if (ds === Number.POSITIVE_INFINITY && df === Number.POSITIVE_INFINITY) return null;
-    return ds <= df ? "stick" : "fire";
-  };
-  input.help.onControl = (hit) => {
-    if (hit === "stick") stickClickT = 0;
-    else fireClickT = 0;
-    audio.denied();
-    // Held at zero while help is open (Requirement 49.8).
-    if (registerClick(deterrent, performance.now() / 1000, state.help)) deterrentPending = true;
-  };
+function onControlClick(hit: HeroControl): void {
+  if (hit === "stick") stickClickT = 0;
+  else fireClickT = 0;
+  audio.denied();
+  // Held at zero while help is open (Requirement 49.8).
+  if (registerClick(deterrent, performance.now() / 1000, state.help)) deterrentPending = true;
 }
 /** Seconds since the last help press (wall clock); drives the 3 mm press. */
 let helpPressT = Number.POSITIVE_INFINITY;
@@ -546,7 +603,7 @@ if (import.meta.env.DEV) {
     cap.getWorldPosition(v).project(rig.camera);
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   };
-  gs.helpHover = (): boolean => input.help.hover;
+  gs.helpHover = (): boolean => hoverPick.control === "help";
   /** Client-space centers of the hero joystick ball and FIRE cap (deterrent checks). */
   const clientOf = (o: THREE.Object3D | undefined): { x: number; y: number } | null => {
     if (!o) return null;
@@ -556,7 +613,11 @@ if (import.meta.env.DEV) {
   };
   gs.joystickClient = () => clientOf(hero?.controlTargets?.stick[0]);
   gs.fireClient = () => clientOf(hero?.controlTargets?.fire[0]);
-  gs.controlHover = (): boolean => input.help.controlHover;
+  gs.controlHover = (): boolean => hoverPick.control === "stick" || hoverPick.control === "fire";
+  /** Client-space center of the hero screen, and the last hover pick (click checks). */
+  gs.screenClient = () => clientOf(hero?.screenMesh);
+  gs.hoverPick = (): HeroPick => ({ ...hoverPick });
+  gs.view = (): string => rig.view;
   /** The 320x240 game canvas (pixel checks of what the CRT shows). */
   gs.gameCanvas = r2d.canvas;
   gs.cursor = (): string => document.body.style.cursor;
@@ -793,20 +854,51 @@ function frame(now: number): void {
     cmd.closeHelp = false;
   }
   helpEnabled = !title || title.done;
-  controlsEnabled =
-    helpEnabled && rig.view === "play" && state.phase !== "attract" && state.phase !== "coinInserted";
-  const hoverHelp = helpEnabled && input.help.hover;
-  const hoverControl = controlsEnabled && input.help.controlHover;
-  const pointerCursor = hoverHelp || hoverControl;
+  const titleShown = !helpEnabled;
+  // Hover: re-pick every frame for a moment after a pointer move or while the
+  // camera glides (the parallax lerp trails the pointer), then every 8th frame
+  // for the Wide_View's slow drift. Never every frame while idle (a hit
+  // allocates Three's Intersection objects).
+  const pp = rig.playProgress;
+  if (input.help.hoverMoved || pp !== lastPlayProgress) {
+    if (input.help.hoverMoved) pointerSeen = true;
+    input.help.hoverMoved = false;
+    hoverFrames = 20;
+  }
+  lastPlayProgress = pp;
+  if (pointerSeen && (hoverFrames > 0 || (frameNo & 7) === 0)) {
+    if (hoverFrames > 0) hoverFrames--;
+    const m = input.mousePos();
+    pickHero(m.x, m.y, hoverPick);
+  }
+  if (input.help.hoverUi) {
+    hoverPick.hitHero = false;
+    hoverPick.hitScreen = false;
+    hoverPick.control = "none";
+  }
+  const hoverHelp = !titleShown && hoverPick.control === "help";
+  const pointerCursor = cursorFor(fillCtx(hoverPick, titleShown)) === "pointer";
   if (pointerCursor !== helpCursor) {
     helpCursor = pointerCursor;
     document.body.style.cursor = pointerCursor ? "pointer" : "";
   }
+  // Click: one raycast per press, then the decision table (Requirement 51).
+  if (input.help.clickPending) {
+    input.help.clickPending = false;
+    pickHero(input.help.click.x, input.help.click.y, clickPick);
+    const action = decideClick(fillCtx(clickPick, titleShown));
+    if (action === "insertCoin" || action === "replay") cmd.insertCoin = true;
+    else if (action === "toggleHelp") cmd.toggleHelp = true;
+    else if (action === "stepIn") rig.setView("play");
+    else if (action === "stepBack") rig.setView("attract");
+    else if (action === "deterrent") onControlClick(clickPick.control);
+  }
   if (deterrentPending) {
     deterrentPending = false;
-    if (controlsEnabled) cmd.openHelpWarning = true;
+    if (rig.view === "play" && state.phase !== "attract") cmd.openHelpWarning = true;
   }
-  if (cmd.toggleCamera) rig.toggleView();
+  // C toggles the view (unlisted) in every phase except Initials_Entry.
+  if (cmd.toggleCamera && state.phase !== "initials") rig.toggleView();
   // F toggles Reduce_Flashing and saves it (Requirement 50.4); during
   // Initials_Entry F is a letter, not a control. The How to Play page reads
   // the new value on the next frame through r2d.setReduceFlashing.
