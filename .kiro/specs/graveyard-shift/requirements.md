@@ -2025,3 +2025,26 @@ it myself.
    `vlww/Graveyard-Shift` on vercel.com as project `playgraveyardshift` with
    automatic deploys on every push to `main`, and SHALL omit instructions to
    replace the `og:image` URL.
+
+### Requirement 59: More space under the title
+
+**User Story:** As the owner, I want more vertical space between the GRAVEYARD
+SHIFT title and the Controls_Card below it, so that the title and its drips
+have room to breathe.
+
+> **Terms.** The Title_Drip_Zone is the area below the SHIFT letters that a
+> drip's stream and Drip_Bulb occupy at full reach (falling bulbs excluded).
+> The Title_Gap is the vertical distance from the lower of the SHIFT ink bottom
+> and the Title_Drip_Zone bottom to the top of the Controls_Card. The
+> Baseline_Gap is the Title_Gap measured at 1280x800 before this change.
+
+#### Acceptance Criteria
+
+1. THE Title_Screen SHALL keep the Title_Drip_Zone fully above the
+   Controls_Card, with a Title_Gap of at least 1.8 times the Baseline_Gap at
+   1280x800, set by a `clamp()` with a `vh` middle term so the Title_Gap
+   scales with viewport height.
+2. WHILE the viewport is 1280x800 or 390x844, THE Title_Screen SHALL show the
+   title, the Controls_Card, and the Start_Button with no vertical scrolling.
+3. THE Title_Screen SHALL keep the title, Controls_Card, and Start_Button
+   size, content, color, and motion as they were before Requirement 59.

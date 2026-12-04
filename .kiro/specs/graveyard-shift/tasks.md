@@ -858,6 +858,21 @@ slogan, which are now intentionally gone.
     - Run `npx tsc --noEmit`, `npx vitest run`, and `npm run build`; confirm `dist/index.html` still has the absolute `og:image`, `twitter:image`, `og:url`, and canonical URLs; ensure all tests pass, ask the user if questions arise
     - _Requirements: 58.3_
 
+## More space under the title
+
+- [x] 51. More space under the title (Requirement 59)
+  - [x] 51.1 Widen the gap between the title and the Controls_Card
+    - First record the Baseline_Gap at 1280x800 with `npm run shot -- --size 1280x800 --wait 2500 --eval "<js>" --shot` (Controls_Card top minus the lower of the SHIFT ink bottom and the lowest `.gs-ts-drip` bottom at full reach) and keep the screenshot
+    - In `src/title.css` change `.gs-ts-title` `padding-bottom` from 0.1em to 0.32em (keep the top and side padding), and add `margin-top: clamp(24px, 6vh, 64px)` to `.gs-ts-col`; no other rule, script, or config changes
+    - _Requirements: 59.1, 59.3_
+  - [x]* 51.2 Add a stylesheet test for the gap
+    - In `src/title.test.ts` read `./title.css?raw`; assert the `.gs-ts-col` rule has a `margin-top` `clamp()` whose middle term uses `vh`, and the `.gs-ts-title` bottom padding is at least 0.32em
+    - _Requirements: 59.1_
+  - [x] 51.3 Checkpoint - Title gap and fit check
+    - With the same `--eval` measurement as 51.1, confirm the Title_Gap is at least 1.8× that, no drip zone overlaps the Controls_Card, and `document.querySelector('.gs-ts').scrollHeight <= clientHeight` at both `--size 1280x800` and `--size 390x844`; compare a new `--shot` at 1280x800 with the 51.1 baseline screenshot to confirm only the spacing changed
+    - Run `npx tsc --noEmit` and `npx vitest run`; ensure all tests pass, ask the user if questions arise
+    - _Requirements: 59.1, 59.2, 59.3_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Task 17
@@ -1016,7 +1031,10 @@ slogan, which are now intentionally gone.
     { "id": 136, "tasks": ["49.9"] },
     { "id": 137, "tasks": ["50.1", "50.2"] },
     { "id": 138, "tasks": ["50.3"] },
-    { "id": 139, "tasks": ["50.4"] }
+    { "id": 139, "tasks": ["50.4"] },
+    { "id": 140, "tasks": ["51.1"] },
+    { "id": 141, "tasks": ["51.2"] },
+    { "id": 142, "tasks": ["51.3"] }
   ]
 }
 ```

@@ -3569,3 +3569,37 @@ deploy on push to `main`) and drops the "replace `og:image`" instructions.
 directory, and the `/assets/` Cache-Control header; and checks the README links
 the Site_URL and no longer contains the replace-`og:image` placeholder. These
 are example tests, not property tests: the inputs are fixed files.
+
+## More space under the title
+
+Specified as Requirement 59 and built in task 51.
+
+**Element order.** In `src/title.ts`, `root` (`.gs-ts`, a centered flex
+column) holds `h1.gs-ts-title`, then `.gs-ts-col`; the column holds
+`.gs-ts-card` (the Controls_Card), then `button.gs-ts-start`. So the element
+right under the title is the Controls_Card, not the Start_Button.
+
+**Current gap.** `.gs-ts` has no flex `gap` and `.gs-ts-col` no margin, so the
+only space is the title's `padding-bottom: 0.1em` (about 23 px at 1280x800,
+where the title font is `min(19.2vw, 29vh)` = 232 px). A drip at full reach
+ends about 0.3 em (stream) plus about 0.04 em (Drip_Bulb) below its tucked
+spot, which can reach past the h1 box into the Controls_Card.
+
+**Change (CSS only, `src/title.css`).**
+- `.gs-ts-title`: `padding-bottom` 0.1em → 0.32em, so the h1 box contains the
+  Title_Drip_Zone. Padding is not painted, so the letters do not move or
+  change; only the box below them grows.
+- `.gs-ts-col`: add `margin-top: clamp(24px, 6vh, 64px)` (48 px at 800 px tall,
+  about 2× the Baseline_Gap; 51 px at 844 px tall).
+
+Layout budget at 1280x800: before ≈ 610 px of content, after ≈ 710 px, under
+800 px. At 390x844 the title font is 75 px, so the added space is about 75 px
+and the screen keeps several hundred pixels to spare. No script, timing, or
+drip math changes.
+
+**Tests.** A `src/title.test.ts` example test reads `./title.css?raw` and
+checks the `.gs-ts-col` `margin-top` is a `clamp()` with a `vh` middle term
+and the `.gs-ts-title` bottom padding is at least 0.32em. jsdom does no
+layout, so the measured gap and no-scroll checks run in the checkpoint with
+`scripts/screenshot.mjs --eval` at both sizes. Example tests only: the input
+is one fixed stylesheet, so there is no property to quantify.

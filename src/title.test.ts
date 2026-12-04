@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTitleScreen, type TitleScreen, type TitleScreenOptions } from "./title";
 
 let screen: TitleScreen | null = null;
@@ -177,5 +177,40 @@ describe("slow, realistic drips (Requirement 56)", () => {
     expect(delays.filter((d) => d <= 1).length).toBeGreaterThanOrEqual(Math.min(3, delays.length));
     // A whole cycle takes at least grow 8 s + hold 1 s + retract 4 s.
     for (const c of streams) expect(Number(c.opts.duration)).toBeGreaterThanOrEqual(13000);
+  });
+});
+
+describe("more space under the title (Requirement 59)", () => {
+  // Vitest stubs CSS modules to "" (even with ?raw or import.meta.glob), so
+  // read the stylesheet from disk. The project has no Node types; the
+  // non-literal specifier keeps tsc from resolving "node:fs".
+  let titleCss = "";
+  beforeAll(async () => {
+    const fs = (await import(/* @vite-ignore */ ["node", "fs"].join(":"))) as {
+      readFileSync(path: string, encoding: "utf8"): string;
+    };
+    titleCss = fs.readFileSync("src/title.css", "utf8"); // Vitest runs from the project root
+  });
+  /** Body of the first top-level rule whose selector is exactly `sel`. */
+  const rule = (sel: string): string => {
+    const m = new RegExp(`(?:^|\\n)${sel.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`).exec(titleCss);
+    if (!m) throw new Error(`no ${sel} rule`);
+    return m[1]!;
+  };
+
+  it(".gs-ts-col margin-top is a clamp() with a vh middle term (59.1)", () => {
+    const m = /margin-top:\s*clamp\(([^,]+),([^,]+),([^)]+)\)/.exec(rule(".gs-ts-col"));
+    expect(m).not.toBeNull();
+    expect(m![2]!.trim()).toMatch(/^[\d.]+vh$/);
+  });
+
+  it(".gs-ts-title bottom padding is at least 0.32em (59.1)", () => {
+    const m = /padding:\s*([^;]+);/.exec(rule(".gs-ts-title"));
+    expect(m).not.toBeNull();
+    const parts = m![1]!.trim().split(/\s+/);
+    // CSS shorthand: 1-2 values reuse the first value for bottom; 3-4 use the third.
+    const bottom = parts.length >= 3 ? parts[2]! : parts[0]!;
+    expect(bottom).toMatch(/em$/);
+    expect(parseFloat(bottom)).toBeGreaterThanOrEqual(0.32);
   });
 });
