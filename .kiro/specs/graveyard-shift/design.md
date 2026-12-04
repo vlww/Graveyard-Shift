@@ -3603,3 +3603,12 @@ and the `.gs-ts-title` bottom padding is at least 0.32em. jsdom does no
 layout, so the measured gap and no-scroll checks run in the checkpoint with
 `scripts/screenshot.mjs --eval` at both sizes. Example tests only: the input
 is one fixed stylesheet, so there is no property to quantify.
+
+**Amendment (task 52, Requirement 59.4).** Task 51 measured a Title_Gap of
+about 146 px at 1280x800; the target is now 85–95 px. Change only these two
+values in `src/title.css`: lower the `.gs-ts-col` `margin-top` clamp (keep a
+`vh` middle term), and if that alone cannot reach the range, lower the
+`.gs-ts-title` `padding-bottom` from 0.32em (not below 0.1em). The implementer
+measures with the task 51 `--eval` and tunes until the gap is 85–95 px, no
+fully grown drip overlaps the Controls_Card, and neither 1280x800 nor 390x844
+scrolls. The stylesheet test changes to match the chosen values.

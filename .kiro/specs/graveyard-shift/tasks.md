@@ -873,6 +873,21 @@ slogan, which are now intentionally gone.
     - Run `npx tsc --noEmit` and `npx vitest run`; ensure all tests pass, ask the user if questions arise
     - _Requirements: 59.1, 59.2, 59.3_
 
+## Smaller title gap
+
+- [x] 52. Reduce the title gap (Requirement 59.4)
+  - [x] 52.1 Shrink the gap between the title and the Controls_Card
+    - In `src/title.css` lower the `.gs-ts-col` `margin-top` clamp (keep a `vh` middle term); if needed also lower `.gs-ts-title` `padding-bottom` from 0.32em (not below 0.1em); no other rule, script, or config changes
+    - Measure with the task 51 `--eval` at `--size 1280x800` and tune until the Title_Gap is 85–95 px
+    - _Requirements: 59.1, 59.3, 59.4_
+  - [x]* 52.2 Update the stylesheet test for the gap
+    - In `src/title.test.ts` keep the `margin-top` `clamp()` / `vh` assertion and change the `.gs-ts-title` bottom-padding assertion to match the value chosen in 52.1
+    - _Requirements: 59.4_
+  - [x] 52.3 Checkpoint - Title gap and fit check
+    - With the task 51 `--eval`, confirm the Title_Gap is 85–95 px at 1280x800, no fully grown drip overlaps the Controls_Card, and `document.querySelector('.gs-ts').scrollHeight <= clientHeight` at both `--size 1280x800` and `--size 390x844`; compare a `--shot` with task 51's to confirm only the spacing changed
+    - Run `npx tsc --noEmit` and `npx vitest run`; ensure all tests pass, ask the user if questions arise
+    - _Requirements: 59.1, 59.2, 59.3, 59.4_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Task 17
@@ -1034,7 +1049,10 @@ slogan, which are now intentionally gone.
     { "id": 139, "tasks": ["50.4"] },
     { "id": 140, "tasks": ["51.1"] },
     { "id": 141, "tasks": ["51.2"] },
-    { "id": 142, "tasks": ["51.3"] }
+    { "id": 142, "tasks": ["51.3"] },
+    { "id": 143, "tasks": ["52.1"] },
+    { "id": 144, "tasks": ["52.2"] },
+    { "id": 145, "tasks": ["52.3"] }
   ]
 }
 ```

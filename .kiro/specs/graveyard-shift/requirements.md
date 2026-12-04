@@ -2048,3 +2048,12 @@ have room to breathe.
    title, the Controls_Card, and the Start_Button with no vertical scrolling.
 3. THE Title_Screen SHALL keep the title, Controls_Card, and Start_Button
    size, content, color, and motion as they were before Requirement 59.
+4. THE Title_Screen SHALL show a Title_Gap of 85 to 95 px at 1280x800, set by
+   a `clamp()` with a `vh` middle term, with the Title_Drip_Zone fully above
+   the Controls_Card.
+
+> **Amendment (task 52).** The owner found task 51's Title_Gap (about 146 px
+> at 1280x800) too large. Criterion 4 supersedes the "at least 1.8 times the
+> Baseline_Gap" size in criterion 1. The new target sits roughly halfway
+> between the original 48 px and task 51's 146 px. Criteria 2 and 3 and the
+> Title_Drip_Zone clearance in criterion 1 still apply; nothing else changes.

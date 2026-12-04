@@ -204,13 +204,13 @@ describe("more space under the title (Requirement 59)", () => {
     expect(m![2]!.trim()).toMatch(/^[\d.]+vh$/);
   });
 
-  it(".gs-ts-title bottom padding is at least 0.32em (59.1)", () => {
+  it(".gs-ts-title bottom padding is 0.2em, within the 0.1em floor (59.4)", () => {
     const m = /padding:\s*([^;]+);/.exec(rule(".gs-ts-title"));
     expect(m).not.toBeNull();
     const parts = m![1]!.trim().split(/\s+/);
     // CSS shorthand: 1-2 values reuse the first value for bottom; 3-4 use the third.
     const bottom = parts.length >= 3 ? parts[2]! : parts[0]!;
     expect(bottom).toMatch(/em$/);
-    expect(parseFloat(bottom)).toBeGreaterThanOrEqual(0.32);
+    expect(parseFloat(bottom)).toBe(0.2);
   });
 });
