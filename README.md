@@ -4,8 +4,7 @@
 
 <p align="center">
   <b>It's midnight in an abandoned arcade, and only one machine is still running.</b><br>
-  A retro arcade shooter played on the glowing CRT of a 3D cabinet, and that screen is the only light in the room.<br>
-  <i>Don't let the lights go out.</i>
+  A retro arcade shooter played on the glowing CRT of a 3D cabinet.<br> <i>Don't let the lights go out.</i>
 </p>
 
 <p align="center">
